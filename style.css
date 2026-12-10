@@ -227,3 +227,9 @@ details > summary::-webkit-details-marker { display: none; }
 @media (prefers-color-scheme: light) { .shadow { opacity: .18; } .hot { mix-blend-mode: multiply; } }
 
 [hidden] { display: none !important; }
+
+/* realistic video demos */
+.stage.isvid .svgw { background: #1b1f24; }
+.stage .svgw video.demo { width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 60%; }
+.stage.isvid .tempo { background: linear-gradient(transparent, rgba(0,0,0,.55)); }
+.ex .thumb img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; display: block; }

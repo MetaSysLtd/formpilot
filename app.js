@@ -237,6 +237,33 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && location.hash.startsWith('#/ex')) keepAwake(); if (document.visibilityState === 'visible' && timer) tickTimer(); });
 
   // ---------------- router ----------------
+  // Plays a real demo clip with the same controls as the drawn animation (pause, speed, tempo bar, voice coach).
+  class VideoDemo {
+    constructor(el, v) {
+      this.v = v; this.speed = 1; this.playing = true; this.last = -1;
+      el.innerHTML = `<video class="demo" src="${v.src}" muted loop playsinline autoplay preload="auto"></video>`;
+      this.vid = el.firstChild; this.vid.muted = true;
+      const dur = v.dur;
+      const st = v.steps.map((s, i) => ({ at: s[0], label: s[1], kind: s[2], d: +(((v.steps[i + 1] ? v.steps[i + 1][0] : dur) - s[0]).toFixed(1)) }));
+      this.tl = { steps: st, cycle: false };
+      const tick = () => {
+        if (this.dead) return;
+        const t = this.vid.currentTime || 0;
+        let i = st.length - 1; while (i > 0 && t < st[i].at) i--;
+        if (i !== this.last) { this.last = i; if (this.onStep && this.playing) this.onStep(st[i]); }
+        const s = st[i];
+        if (this.onTick) this.onTick({ step: s, stepIdx: i, stepT: Math.min(1, (t - s.at) / (s.d || 1)), remain: Math.max(0, s.at + s.d - t) }, this.tl);
+        this.raf = requestAnimationFrame(tick);
+      };
+      this.raf = requestAnimationFrame(tick);
+      const p = this.vid.play(); if (p && p.catch) p.catch(() => {});
+    }
+    toggle() { this.playing = !this.playing; if (this.playing) this.vid.play(); else this.vid.pause(); return this.playing; }
+    setSpeed(s) { this.speed = s; this.vid.playbackRate = s; }
+    destroy() { this.dead = true; cancelAnimationFrame(this.raf); try { this.vid.pause(); this.vid.removeAttribute('src'); this.vid.load(); } catch (e) { } }
+  }
+  const VIDS = window.FP_VIDEOS || {};
+
   let anims = [];
   function clearAnims() { anims.forEach((a) => a.destroy()); anims = []; }
   function route() {
@@ -449,7 +476,9 @@
     const views = [];
     if (ex.altAnims) Object.keys(ex.altAnims).forEach((k) => views.push(['alt:' + k, k]));
     else { if (ex.anim.side) views.push(['side', 'Side']); if (ex.anim.front) views.push(['front', 'Front']); }
-    return `<div class="stage"><div class="svgw" id="stage"></div>
+    const vid = VIDS[Object.keys(X).find((k) => X[k] === ex)];
+    if (vid) { views.unshift(['video', 'Video']); views.forEach((v) => { if (v[0] === 'side' || v[0] === 'front') v[1] += ' angles'; }); }
+    return `<div class="stage${vid ? ' hasvid' : ''}"><div class="svgw" id="stage"></div>
       <div class="ctrls"><div class="seg" id="views">${views.length > 1 ? views.map((v, i) => `<button data-view="${v[0]}" class="${i === 0 ? 'on' : ''}">${v[1]}</button>`).join('') : `<button class="on">${views[0][1]} view</button>`}</div>
       <div class="seg"><button data-ctl="play">❚❚</button><button data-ctl="speed">1×</button><button data-ctl="coach" class="${S.settings.coach ? 'on' : ''}">🔊 Coach</button></div></div>
       <div class="tempo"><div class="lab"><div><div class="small mute" id="tsum">Tempo</div><div class="big" id="tlabel">—</div></div><div class="cnt" id="tcount"></div></div><div class="tbar" id="tbar"></div></div></div>
@@ -702,7 +731,7 @@
 
   // ---------------- mount: wire events ----------------
   function mountThumbs() {
-    $$('[data-thumb]').forEach((el) => { const ex = X[el.dataset.thumb]; const an = ex.altAnims ? Object.values(ex.altAnims)[0] : ex.anim; const v = an.side || an.front; anims.push(new FPAnim.Animator(el, v, { tempo: ex.tempo, mini: true })); });
+    $$('[data-thumb]').forEach((el) => { const ex = X[el.dataset.thumb]; const vd = VIDS[el.dataset.thumb]; if (vd && vd.poster) { el.innerHTML = `<img src="${vd.poster}" alt="" loading="lazy">`; return; } const an = ex.altAnims ? Object.values(ex.altAnims)[0] : ex.anim; const v = an.side || an.front; anims.push(new FPAnim.Animator(el, v, { tempo: ex.tempo, mini: true })); });
   }
   function mountStage(exId) {
     const ex = X[exId]; const el = $('#stage'); if (!el) return;
@@ -710,7 +739,8 @@
     const pick = (key) => { if (key.startsWith('alt:')) { const an = ex.altAnims[key.slice(4)]; return an.side || an.front; } return ex.anim[key]; };
     const start = (key) => {
       if (cur) cur.destroy();
-      cur = new FPAnim.Animator(el, pick(key), { tempo: ex.tempo }); cur.setSpeed(speed); anims.push(cur);
+      $('.stage').classList.toggle('isvid', key === 'video'); $('.legend') && ($('.legend').hidden = key === 'video');
+      cur = key === 'video' ? new VideoDemo(el, VIDS[exId]) : new FPAnim.Animator(el, pick(key), { tempo: ex.tempo }); cur.setSpeed(speed); anims.push(cur);
       const bar = $('#tbar'), lab = $('#tlabel'), cnt = $('#tcount');
       $('#tsum').textContent = cur.tl.cycle ? 'Steady rhythm' : 'Tempo · ' + cur.tl.steps.filter((x) => x.kind !== 'rest' && x.label).map((x) => `${x.label.toLowerCase()} ${x.d} s`).join(' · ');
       bar.innerHTML = cur.tl.cycle ? '<div style="flex:1"><i></i></div>' : cur.tl.steps.map((s) => `<div style="flex:${s.d}"><i></i></div>`).join('');
