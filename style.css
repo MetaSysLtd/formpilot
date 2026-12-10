@@ -22,7 +22,7 @@
   --page: hsl(205 20% 94%);
   --bg: hsl(205 14% 93%); --bg2: hsl(0 0% 100%); --card: hsl(0 0% 100% / .86); --line: hsl(203 55% 12% / .09);
   --text: hsl(203 55% 12%); --mute: hsl(205 11% 36%);
-  --acc: #0E8FA3; --acc2: #0F9F8A; --energy: #D9831C; --accInk: #fff;
+  --acc: #0B7285; --acc2: #0B7A6A; --energy: #D9831C; --accInk: #fff; /* white text on these passes 4.5:1 */
   --warn: hsl(33 88% 36%); --bad: hsl(2 68% 47%); --good: hsl(168 58% 30%); --hot: #E8952A;
   --fig: #0f9f7c; --fig2: #8fcfbd; --eq: #cfd7e4; --metal: #64748b;
   --shadow: 0 1px 0 hsl(0 0% 100% / .9) inset, 0 1px 2px hsl(203 55% 12% / .05), 0 12px 28px -16px hsl(203 60% 20% / .22);
@@ -55,7 +55,7 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 .card.tight { padding: 10px 12px; }
 .btn { appearance: none; border: 0; border-radius: 14px; min-height: 48px; padding: 0 18px; font-family: inherit; font-weight: 600; font-size: 16px; background: var(--bg2); color: var(--text); border: 1px solid var(--line); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
 .btn.pri { background: linear-gradient(135deg, var(--acc), var(--acc2)); color: var(--accInk); border: 0; }
-.btn.bad { background: var(--bad); color: #fff; border: 0; }
+.btn.bad { background: var(--bad); color: var(--accInk); border: 0; } /* dark text on the light dark-theme red, white on the light-theme red */
 .btn.ghost { background: transparent; }
 .btn.sm { min-height: 38px; padding: 0 12px; font-size: 14px; border-radius: 11px; }
 .btn.block { width: 100%; }
@@ -146,7 +146,8 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 /* svg figure classes */
 .limb { stroke: var(--fig); stroke-linecap: round; fill: none; }
 .limb.far { stroke: var(--fig2); }
-.ghost, .limb.ghost { stroke: var(--text); opacity: .10; }
+/* scoped to the SVG demos: a bare .ghost rule used to make every .btn.ghost button nearly invisible */
+svg .ghost { stroke: var(--text); opacity: .10; }
 .torso { fill: var(--fig); stroke: var(--fig); stroke-width: 4; stroke-linejoin: round; }
 .torso.ghost { fill: var(--text); stroke: var(--text); opacity: .08; }
 .head { fill: var(--fig); }
@@ -182,6 +183,8 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 
 #hurt { position: fixed; right: 14px; bottom: calc(84px + var(--safe-b)); z-index: 19; border: 0; border-radius: 999px; padding: 12px 16px; font-family: inherit; font-weight: 700; font-size: 14px; color: #fff; background: #dc2626; box-shadow: 0 8px 24px rgba(220, 38, 38, .35); cursor: pointer; }
 #hurt::before { content: "🩹 "; }
+/* the rest timer sheet must never hide the pain button: it moves above the sheet, top right */
+body.sheet-open #hurt { z-index: 45; bottom: auto; top: calc(64px + var(--safe-t)); }
 
 /* sheet & modal */
 #sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--bg2); border-top: 1px solid var(--line); border-radius: 24px 24px 0 0; padding: 14px 16px calc(16px + var(--safe-b)); box-shadow: 0 -10px 40px rgba(0, 0, 0, .35); animation: up .25s ease; max-width: 640px; margin: 0 auto; }
@@ -273,3 +276,325 @@ details > summary::-webkit-details-marker { display: none; }
 .iconbtn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--text); display: grid; place-items: center; cursor: pointer; padding: 0; box-shadow: var(--shadow); }
 .iconbtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .hero .greet { font-size: 15px; color: var(--mute); margin-top: 2px; }
+
+/* ---------- integration: shared bits used by app.js ---------- */
+.btn:disabled { opacity: .55; cursor: default; }
+.btn:disabled:active { transform: none; }
+.btn.ghost.fp-danger, .fp-danger { color: var(--bad); }
+.fp-teaser { display: inline-flex; gap: 8px; color: var(--text); border-color: color-mix(in srgb, var(--acc) 45%, transparent); }
+.fp-email { word-break: break-all; }
+.daytile .d[aria-hidden] { font-size: 20px; }
+
+/* ========== profile.js: onboarding quiz (.fpq) and profile screen (.fpf) ========== */
+/* profile.js: onboarding quiz (.fpq) and the #/profile screen (.fpf). Uses only theme tokens, so light and dark both work. */
+
+/* quiz shell */
+.fpq-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -6px 0 6px; min-height: 40px; }
+.fpq-back { appearance: none; background: transparent; border: 0; color: var(--acc); font: inherit; font-size: 15px; font-weight: 600; padding: 8px 6px 8px 0; min-height: 40px; cursor: pointer; }
+.fpq-back.fpq-hide { visibility: hidden; }
+.fpq-bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--mute) 22%, transparent); overflow: hidden; margin-bottom: 16px; }
+.fpq-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--acc), var(--acc2)); transition: width .3s ease; }
+.fpq-body h2 { margin: 0 0 4px; outline: none; }
+.fpq-sub { margin: 0 0 12px; font-size: 14px; }
+.fpq-hello { font-size: 40px; line-height: 1; margin-bottom: 8px; }
+.fpq-next { margin-top: 16px; }
+.fpq-next:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+/* choice rows */
+.fpq-list { display: grid; gap: 8px; }
+.fpq-opt { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 58px; transition: border-color .15s, background-color .15s; }
+.fpq-opt .grow > span { display: block; margin-top: 1px; }
+.fpq-opt .grow .row span { display: inline-flex; }
+.fpq-opt.on { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 12%, var(--card)); box-shadow: 0 0 0 1px var(--acc) inset; }
+.fpq-tick { width: 22px; height: 22px; flex: none; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--mute) 55%, transparent); display: grid; place-items: center; }
+.fpq-multi .fpq-tick { border-radius: 7px; }
+.fpq-opt.on .fpq-tick { border-color: var(--acc); background: var(--acc); }
+.fpq-opt.on .fpq-tick::after { content: ""; width: 6px; height: 11px; border: solid var(--accInk); border-width: 0 2.5px 2.5px 0; transform: translateY(-1px) rotate(45deg); }
+
+/* full-width segmented rows (quiz and profile) */
+.seg.fpq-full, .seg.fpf-full { display: flex; width: 100%; }
+.seg.fpq-full button, .seg.fpf-full button { flex: 1; min-height: 40px; padding: 7px 4px; }
+
+/* recommended plan */
+.fpq-plan { margin: 4px 0 2px; }
+.fpq-planname { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; margin-top: 2px; }
+.fpq-why { margin: 10px 0 0; }
+.fpq-link { appearance: none; background: none; border: 0; color: var(--acc); font: inherit; font-size: 15px; font-weight: 600; padding: 10px 0; min-height: 44px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+/* profile screen */
+.fpf-note { margin-top: 6px; }
+.fpf-limit { appearance: none; width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; background: transparent; border: 0; border-bottom: 1px solid var(--line); color: var(--text); font: inherit; padding: 12px 0; cursor: pointer; }
+.fpf-limit:last-of-type { border-bottom: 0; }
+.fpf-limit b { display: block; font-size: 16px; }
+.fpf-limit .small { display: block; margin-top: 2px; }
+.fpf-switch { position: relative; width: 46px; height: 28px; flex: none; border-radius: 14px; background: color-mix(in srgb, var(--mute) 35%, transparent); transition: background-color .2s; }
+.fpf-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .2s; }
+.fpf-limit.on .fpf-switch { background: var(--acc); }
+.fpf-limit.on .fpf-switch::after { transform: translateX(18px); }
+
+/* keyboard focus */
+.fpq-opt:focus-visible, .fpq-back:focus-visible, .fpq-link:focus-visible, .fpf-limit:focus-visible, .seg.fpq-full button:focus-visible, .seg.fpf-full button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fpq-bar i, .fpq-opt, .fpf-switch, .fpf-switch::after { transition: none; }
+}
+
+/* .opt styles every span as a muted caption; keep the label column at normal text size and colour */
+.fpq-opt > .grow { font-size: inherit; color: var(--text); }
+
+/* ========== plans.js: plans list and builder (.fpp) ========== */
+/* FormPilot plans screen + plan builder. Uses the shared theme tokens, so light and dark both work.
+   Integration merges this file into style.css. */
+.fpp h3 { margin: 0 0 6px; }
+.fpp .fpp-kicker { text-transform: uppercase; letter-spacing: .12em; font-size: 12px; font-weight: 700; color: var(--acc); }
+.fpp-active h2 { margin: 4px 0 8px; }
+.fpp-active { border-color: color-mix(in srgb, var(--acc) 40%, var(--line)); }
+.fpp-plan.is-active { border-color: color-mix(in srgb, var(--good) 55%, var(--line)); }
+.fpp-chips-s { gap: 6px; margin: 4px 0 2px; }
+.fpp-blurb { margin: 8px 0; color: var(--text); }
+.fpp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.fpp-actions .btn { min-height: 44px; }
+.fpp-actions .btn[disabled] { opacity: .6; cursor: default; }
+.fpp-build { margin-top: 12px; }
+.fpp-freenote { margin: 10px 2px 0; }
+.fpp-emptycard { line-height: 1.5; }
+.fpp-draftnote .row { flex-wrap: wrap; }
+
+/* week strip: M T W T F S S */
+.fpp-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 8px 0 6px; max-width: 320px; }
+.fpp-strip span { height: 28px; border-radius: 8px; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--mute); background: var(--bg2); border: 1px solid var(--line); }
+.fpp-strip span.on { background: linear-gradient(135deg, var(--acc), var(--acc2)); color: var(--accInk); border-color: transparent; }
+.fpp-strip span.today { box-shadow: 0 0 0 2px var(--text) inset; }
+.fpp-strip span.on.today { box-shadow: 0 0 0 2px var(--accInk) inset; }
+
+/* template preview */
+.fpp-prev { margin-top: 6px; }
+.fpp-prev > summary { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--acc); }
+.fpp-prev > summary::after { content: "›"; margin-left: 6px; font-size: 18px; transition: transform .2s; }
+.fpp-prev[open] > summary::after { transform: rotate(90deg); }
+.fpp-pd { padding: 8px 0; border-top: 1px solid var(--line); }
+.fpp-pd-h { font-size: 14px; }
+.fpp-pd-h b { display: inline-block; min-width: 38px; color: var(--acc); }
+
+/* builder: weekday toggles */
+.fpp-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.fpp-wd { appearance: none; min-height: 58px; padding: 6px 0; border-radius: 14px; border: 1px solid var(--line); background: var(--bg2); color: var(--text); font-family: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.fpp-wd b { font-size: 14px; }
+.fpp-wd span { font-size: 11px; color: var(--mute); font-weight: 600; }
+.fpp-wd.on { background: linear-gradient(135deg, var(--acc), var(--acc2)); color: var(--accInk); border-color: transparent; }
+.fpp-wd.on span { color: var(--accInk); opacity: .85; }
+.fpp-wd:active, .fpp-tab:active, .fpp-ib:active, .fpp-pick:active, .fpp-fc:active { transform: scale(.96); }
+.fpp-hint { margin: 8px 2px 4px; }
+
+/* builder: day tabs */
+.fpp-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 14px 2px 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.fpp-tabs::-webkit-scrollbar { display: none; }
+.fpp-tab { appearance: none; flex: none; min-width: 64px; min-height: 52px; padding: 6px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--text); font-family: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.fpp-tab b { font-size: 15px; }
+.fpp-tab small { font-size: 11px; color: var(--mute); }
+.fpp-tab.on { border: 2px solid var(--acc); background: color-mix(in srgb, var(--acc) 12%, var(--card)); }
+.fpp-day { margin-top: 10px; }
+.fpp-day .grid2 > div { min-width: 0; }
+.fpp-emptyday { padding: 14px; text-align: center; border: 1px dashed var(--line); border-radius: 14px; }
+.fpp-add { margin-top: 10px; border-style: dashed; }
+.fpp-add[disabled] { opacity: .5; }
+
+/* builder: exercise rows */
+.fpp-item { padding: 10px; margin: 8px 0; border-radius: 16px; background: var(--bg); border: 1px solid var(--line); }
+.fpp-item-h { display: flex; align-items: flex-start; gap: 10px; }
+.fpp-item .nm { font-weight: 650; line-height: 1.3; padding-top: 2px; }
+.fpp-item .chip { margin-top: 4px; }
+.fpp-n { color: var(--mute); font-weight: 800; font-variant-numeric: tabular-nums; }
+.fpp-move { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.fpp-ib { appearance: none; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg2); color: var(--text); font-size: 15px; font-family: inherit; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.fpp-move .fpp-ib { height: 40px; }
+.fpp-ib[disabled] { opacity: .3; cursor: default; }
+.fpp-rm { color: var(--bad); flex: none; }
+.fpp-item-c { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.fpp-step { min-width: 0; height: 52px; }
+.fpp-step button { width: 44px; flex: none; }
+.fpp-val { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.fpp-val b { font-size: 16px; white-space: nowrap; }
+.fpp-val small { font-size: 11px; color: var(--mute); margin: 1px 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.fpp-fixed { display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.25; padding: 0 6px; border-radius: 12px; border: 1px dashed var(--line); }
+
+/* builder: cardio switch, note, save bar */
+.fpp-switch { display: flex; align-items: center; gap: 12px; min-height: 52px; margin-top: 14px; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg2); cursor: pointer; }
+.fpp-switch input { width: 24px; height: 24px; accent-color: var(--acc); flex: none; margin: 0; }
+.fpp-switch span { display: flex; flex-direction: column; }
+.fpp-switch small { font-size: 12px; }
+.fpp-cardio { margin-top: 4px; align-items: end; }
+.fpp-cardio .f { display: block; font-size: 13px; color: var(--mute); margin: 8px 0 4px; }
+.fpp-cardio .fpp-step { height: 48px; }
+.fpp-note { width: 100%; min-height: 64px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg2); color: var(--text); font-family: inherit; font-size: 16px; padding: 10px 12px; resize: vertical; }
+.fpp-savebar { position: sticky; bottom: calc(84px + var(--safe-b)); z-index: 5; display: flex; gap: 8px; margin-top: 16px; padding: 10px; border-radius: 18px; background: color-mix(in srgb, var(--bg2) 88%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.fpp-savebar .btn { min-height: 50px; }
+.fpp-del { color: var(--bad); }
+/* style.css has a bare .ghost rule (opacity .1) meant for SVG figures; keep ghost buttons readable here */
+.fpp .btn.ghost, #modal .fpp-picker .btn.ghost { opacity: 1; }
+
+/* exercise picker (inside #modal) */
+.fpp-picker { margin: -18px; }
+.fpp-pk-head { position: sticky; top: -18px; z-index: 2; padding: 18px 18px 8px; background: var(--bg2); border-bottom: 1px solid var(--line); }
+.fpp-search { width: 100%; min-height: 48px; margin-top: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-family: inherit; font-size: 16px; padding: 0 14px; -webkit-appearance: none; appearance: none; }
+.fpp-search:focus, .fpp-note:focus, .fpp .f + input:focus, .fpp select:focus { outline: 2px solid var(--acc); outline-offset: 1px; }
+.fpp-fchips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.fpp-fchips::-webkit-scrollbar { display: none; }
+.fpp-fc { appearance: none; flex: none; min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--mute); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.fpp-fc.on { background: var(--acc); border-color: var(--acc); color: var(--accInk); }
+.fpp-count { margin-top: 6px; }
+.fpp-pk-list { padding: 8px 18px 18px; }
+.fpp-pick { appearance: none; width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px; margin: 6px 0; border-radius: 16px; border: 1px solid var(--line); background: var(--card); color: var(--text); font-family: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.fpp-pick .thumb { width: 64px; height: 60px; flex: none; border-radius: 12px; background: var(--bg); overflow: hidden; display: grid; place-items: center; }
+.fpp-pick .thumb svg, .fpp-pick .thumb img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.fpp-ini { font-weight: 800; font-size: 16px; color: var(--mute); letter-spacing: .04em; }
+.fpp-pick .nm { font-weight: 650; line-height: 1.3; }
+.fpp-eq { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fpp-pk-st { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; font-weight: 700; border: 1px solid var(--line); background: var(--bg2); color: var(--acc); }
+.fpp-pick.on { border-color: color-mix(in srgb, var(--good) 60%, var(--line)); background: color-mix(in srgb, var(--good) 8%, var(--card)); }
+.fpp-pick.on .fpp-pk-st { background: var(--good); border-color: var(--good); color: var(--accInk); }
+.fpp-none { text-align: center; padding: 24px 8px; }
+
+.fpp button:focus-visible, .fpp a:focus-visible, .fpp-picker button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+
+@media (max-width: 420px) {
+  .fpp-sel2 { grid-template-columns: 1fr; gap: 0; }
+}
+@media (max-width: 360px) {
+  .fpp-week { gap: 3px; }
+  .fpp-wd { min-height: 54px; border-radius: 12px; }
+  .fpp-wd b { font-size: 13px; }
+  .fpp-step button { width: 38px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fpp-prev > summary::after { transition: none; }
+  .fpp-wd:active, .fpp-tab:active, .fpp-ib:active, .fpp-pick:active, .fpp-fc:active { transform: none; }
+}
+
+/* ========== account.js: account, Pro page, paywall, import (.fpa) ========== */
+/* Account, Pro page, paywall, import and migration (account.js). Uses the shared theme tokens, so light and dark both work. */
+.fpa .fpa-input, .fpa input[type=email] {
+  width: 100%; min-height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg2); color: var(--text);
+  font-family: inherit; font-size: 16px; padding: 0 12px;
+}
+.fpa .fpa-input:focus, .fpa input[type=email]:focus { outline: 2px solid color-mix(in srgb, var(--acc) 60%, transparent); outline-offset: 1px; }
+.fpa .fpa-err { color: var(--bad); margin-top: 6px; }
+/* typed 6-digit sign-in code (iPhone home-screen apps cannot use the emailed link) */
+.fpa .fpa-code-form { margin: 10px 0 4px; }
+.fpa .fpa-code-form label.f { font-weight: 600; line-height: 1.4; }
+.fpa .fpa-input.fpa-code {
+  min-height: 56px; text-align: center; font-size: 28px; font-weight: 700; letter-spacing: .4em; padding-left: .4em;
+  font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.fpa .fpa-input.fpa-code:focus { outline: 2px solid color-mix(in srgb, var(--acc) 60%, transparent); outline-offset: 1px; }
+.fpa .fpa-input.fpa-code::placeholder { color: var(--mute, currentColor); opacity: .35; }
+.fpa .fpa-center { text-align: center; }
+.fpa .fpa-email { word-break: break-all; }
+.fpa .fpa-line { margin: 4px 0; }
+.fpa .btn:disabled { opacity: .55; cursor: default; }
+.fpa .btn:disabled:active { transform: none; }
+.fpa .fpa-danger { color: var(--bad); }
+.fpa .yellowcard, .fpa .infocard, .fpa .warncard { margin: 10px 0; }
+
+/* tick list */
+.fpa-ticks { list-style: none; padding: 0; margin: 8px 0; }
+.fpa-ticks li { position: relative; padding: 3px 0 3px 24px; }
+.fpa-ticks li::before {
+  content: ""; position: absolute; left: 3px; top: .62em; width: 10px; height: 5px;
+  border-left: 2px solid var(--good); border-bottom: 2px solid var(--good); transform: rotate(-45deg);
+}
+
+/* Pro page: compare table */
+.fpa-table-wrap { padding: 4px 10px; overflow-x: auto; }
+.fpa-table { font-size: 13px; }
+.fpa-table th, .fpa-table td { padding: 9px 6px; vertical-align: top; }
+.fpa-table td:first-child { font-weight: 600; width: 38%; }
+.fpa-table tr:last-child td { border-bottom: 0; }
+.fpa-table .fpa-pro-col { color: var(--acc); font-weight: 600; }
+.fpa-table th.fpa-pro-col { color: var(--acc); }
+
+/* Pro page: plan picker */
+.fpa-plans { display: grid; gap: 8px; margin: 14px 0 6px; }
+.fpa-plan {
+  position: relative; display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name price" "sub sub"; align-items: baseline; gap: 2px 10px;
+  text-align: left; padding: 14px; border-radius: 16px; background: var(--card); border: 1.5px solid var(--line); color: var(--text);
+  font: inherit; cursor: pointer; box-shadow: var(--shadow);
+}
+.fpa-plan b { grid-area: name; font-size: 16px; }
+.fpa-plan .fpa-price { grid-area: price; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fpa-plan .small { grid-area: sub; }
+.fpa-plan.on { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 9%, var(--card)); }
+.fpa-plan.on::after {
+  content: ""; position: absolute; right: 12px; bottom: 12px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--acc); box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--acc) 30%, var(--bg2));
+}
+.fpa-plan:disabled { opacity: .5; cursor: default; }
+.fpa-plan:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.fpa-badge {
+  position: absolute; top: -9px; right: 14px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+  padding: 2px 8px; border-radius: 999px; background: linear-gradient(135deg, var(--acc), var(--acc2)); color: var(--accInk);
+}
+.fpa-pro [data-fpa=checkout] { margin-top: 4px; }
+
+/* paywall modal */
+.fpa-paywall h2 { margin: 2px 0 8px; }
+.fpa-kicker { text-transform: uppercase; letter-spacing: .12em; font-size: 11px; font-weight: 700; color: var(--acc); }
+
+/* import summary */
+.fpa-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0; }
+.fpa-stats div { background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; padding: 10px; text-align: center; }
+.fpa-stats b { display: block; font-size: 22px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.fpa-stats span { font-size: 12px; color: var(--mute); }
+
+/* migration banner */
+.fpa-migrate h3 { margin-bottom: 4px; }
+.fpa-migrate p { margin: 6px 0 10px; }
+
+/* small spinner */
+.fpa-spin {
+  display: inline-block; width: 14px; height: 14px; vertical-align: -2px; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--acc) 30%, transparent); border-top-color: var(--acc); animation: fpa-spin .8s linear infinite;
+}
+@keyframes fpa-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .fpa-spin { animation-duration: 2.4s; } }
+
+/* ========== ads.js: ad slot (.fpad) ========== */
+/* FormPilot ad slot (FPAds). Fixed height so filling it never moves the page.
+   Uses the shared theme tokens, so light and dark both work. */
+.fpad {
+  position: relative;
+  height: 132px;              /* label row + 100px unit + padding; same for AdSense and the house card */
+  margin: 18px 0 6px;
+  padding: 22px 10px 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--bg2) 55%, transparent);
+  overflow: hidden;
+  contain: layout paint;
+}
+.fpad-label {
+  position: absolute; top: 5px; left: 12px;
+  font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--mute); opacity: .85; pointer-events: none;
+}
+.fpad-body { height: 100px; display: flex; align-items: center; justify-content: center; }
+.fpad-unit { display: inline-block; width: 320px; max-width: 100%; height: 100px; }
+.fpad-unit[data-ad-status="unfilled"] { display: none; }
+
+/* house card shown when AdSense is not configured, blocked, or has nothing to show */
+.fpad-house {
+  display: flex; align-items: center; gap: 12px;
+  width: 100%; height: 100%; padding: 0 8px 0 4px;
+  color: var(--text); text-decoration: none; border-radius: 12px;
+}
+.fpad-house:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.fpad-house-icon {
+  flex: none; width: 38px; height: 38px; border-radius: 12px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--acc); background: color-mix(in srgb, var(--acc) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--acc) 30%, transparent);
+}
+.fpad-house-icon svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.fpad-house-text { flex: 1; min-width: 0; font-size: 14px; line-height: 1.35; color: var(--mute); }
+.fpad-house-go { flex: none; font-size: 22px; line-height: 1; color: var(--mute); }
+.fpad-house:active .fpad-house-text, .fpad-house:hover .fpad-house-text { color: var(--text); }

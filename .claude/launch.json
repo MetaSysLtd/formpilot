@@ -1,0 +1,1 @@
+{"version": "0.0.1", "configurations": [{"name": "formpilot-dev", "runtimeExecutable": "node", "runtimeArgs": ["dev-server.mjs"], "port": 5174}]}

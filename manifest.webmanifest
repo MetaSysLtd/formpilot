@@ -1,8 +1,8 @@
 {
-  "name": "FormPilot — Personal Trainer",
+  "name": "FormPilot: Personal Trainer",
   "short_name": "FormPilot",
   "description": "Guided workouts with animated form demos, set logging, rest timers and progress. Works offline.",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

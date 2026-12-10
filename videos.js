@@ -1,6 +1,34 @@
-/* Realistic demo clips (AI-generated with ElevenLabs, each one checked frame by frame for safe form before it is added).
-   dur: clip length in seconds. steps: [startSecond, label, kind] drive the tempo bar and the voice coach in time with the clip. */
+/* Realistic exercise demo clips (AI-generated, each checked for safe form by two independent reviewers).
+   steps: [secondsFromStart, label, kind]; kind is up (effort), hold, down (return) or rest. */
 window.FP_VIDEOS = {
   goblet_squat: { src: 'demos/goblet_squat.mp4', poster: 'demos/goblet_squat.jpg', dur: 6.04,
     steps: [[0, 'SIT BACK', 'down'], [2.2, 'HOLD', 'hold'], [4.2, 'STAND', 'up'], [5.4, 'RESET', 'rest']] },
+  leg_curl: { src: 'demos/leg_curl.mp4', poster: 'demos/leg_curl.jpg', dur: 6.04,
+    steps: [[0, "CURL", "up"], [1.1, "SQUEEZE", "hold"], [3.6, "LOWER", "down"], [5.3, "RESET", "rest"]] },
+  calf_raise: { src: 'demos/calf_raise.mp4', poster: 'demos/calf_raise.jpg', dur: 6.04,
+    steps: [[0, "RISE", "up"], [1.2, "HOLD", "hold"], [3.8, "LOWER", "down"], [4.5, "RESET", "rest"]] },
+  chest_press_machine: { src: 'demos/chest_press_machine.mp4', poster: 'demos/chest_press_machine.jpg', dur: 6.04,
+    steps: [[0, "PUSH", "up"], [1.6, "SQUEEZE", "hold"], [3.3, "RETURN", "down"], [4.4, "RESET", "rest"]] },
+  push_up: { src: 'demos/push_up.mp4', poster: 'demos/push_up.jpg', dur: 6.04,
+    steps: [[0, "LOWER", "down"], [2.0, "HOLD", "hold"], [4.4, "PUSH", "up"], [5.6, "RESET", "rest"]] },
+  db_lateral_raise: { src: 'demos/db_lateral_raise.mp4', poster: 'demos/db_lateral_raise.jpg', dur: 6.04,
+    steps: [[0, "RAISE", "up"], [1.6, "HOLD", "hold"], [3.4, "LOWER", "down"], [5.4, "RESET", "rest"]] },
+  plank: { src: 'demos/plank.mp4', poster: 'demos/plank.jpg', dur: 6.04,
+    steps: [[0, "BRACE + BREATHE", "hold"]] },
+  bird_dog: { src: 'demos/bird_dog.mp4', poster: 'demos/bird_dog.jpg', dur: 6.04,
+    steps: [[0, "REACH", "up"], [1.6, "HOLD", "hold"], [4.2, "RETURN", "down"], [5.5, "RESET", "rest"]] },
+  glute_bridge: { src: 'demos/glute_bridge.mp4', poster: 'demos/glute_bridge.jpg', dur: 6.04,
+    steps: [[0, "DRIVE UP", "up"], [1.9, "SQUEEZE", "hold"], [3.9, "LOWER", "down"], [5.4, "RESET", "rest"]] },
+  rowing_machine: { src: 'demos/rowing_machine.mp4', poster: 'demos/rowing_machine.jpg', dur: 5.04,
+    steps: [[0, "EASY PACE", "rest"]] },
+  neutral_pulldown: { src: 'demos/neutral_pulldown.mp4', poster: 'demos/neutral_pulldown.jpg', dur: 6.04,
+    steps: [[0, "PULL", "up"], [1.6, "SQUEEZE", "hold"], [3.9, "RELEASE", "down"], [5.4, "RESET", "rest"]] },
+  floor_cable_row: { src: 'demos/floor_cable_row.mp4', poster: 'demos/floor_cable_row.jpg', dur: 6.04,
+    steps: [[0, "PULL", "up"], [1.5, "SQUEEZE", "hold"], [3.5, "RETURN", "down"], [5.0, "RESET", "rest"]] },
+  db_curl: { src: 'demos/db_curl.mp4', poster: 'demos/db_curl.jpg', dur: 6.04,
+    steps: [[0, "CURL", "up"], [1.5, "SQUEEZE", "hold"], [3.2, "LOWER", "down"], [5.1, "RESET", "rest"]] },
+  hammer_curl: { src: 'demos/hammer_curl.mp4', poster: 'demos/hammer_curl.jpg', dur: 6.04,
+    steps: [[0, "CURL", "up"], [1.5, "SQUEEZE", "hold"], [3.1, "LOWER", "down"], [5.1, "RESET", "rest"]] },
+  single_arm_row: { src: 'demos/single_arm_row.mp4', poster: 'demos/single_arm_row.jpg', dur: 6.04,
+    steps: [[0, "PULL", "up"], [2.1, "SQUEEZE", "hold"], [3.3, "RETURN", "down"], [5.2, "RESET", "rest"]] },
 };

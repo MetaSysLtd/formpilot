@@ -1,0 +1,103 @@
+# FormPilot Phase 1 build spec (shared contract for all builders)
+
+Owner decisions (2026-12-10, approved): Pro $2.99/mo and $19.99/yr with a 7-day trial, founders lifetime $39 for the first 200 buyers; host on Vercel + Neon at `https://formpilot.metasysltd.com`; a mild ad for free users on non-workout screens only; keep the brother's current data.
+
+Read `LAUNCH-PLAN.md` for the product picture. This file is the technical contract. If something here is impossible, do the closest safe thing and say so in your report. Never change another builder's files.
+
+## Ground rules (everyone)
+
+- The front end stays **vanilla JS, no build step, no framework**, served as static files. Every new front-end module is an IIFE that sets one `window.*` global, loaded by `<script>` before `app.js`.
+- Existing code: `app.js` (one IIFE, ~960 lines; state `S` in localStorage key `formpilot.v1`; hash router `route()` that renders `viewX()` into `#app` then calls `mount(p,a,b)`), `data.js` (`window.FP`: `exercises` (41), `days` (0 to 6 keyed by weekday, 0 = Sunday rest), `warmups`, `cooldowns`, `suggestions`, `chains`, `caps`, `finisherDays`...), `anim.js`, `videos.js`, `style.css` (theme tokens: `--page --bg --bg2 --card --line --text --mute --acc --acc2 --accInk --warn --bad --good --energy --shadow`; classes `.card .btn .btn.pri .btn.sm .btn.ghost .btn.block .chip .seg .opt .grid2 .infocard .warncard .yellowcard .ex .mute .small .row .between .grow`). Reuse these classes so new screens match. Light and dark both must work (`html[data-theme="light"]`).
+- `window.FPApp` (set at the end of app.js) exposes `S()` (getter), `save()`, `route()`. Integration will extend it with `modal(html,onMount)`, `closeModal()`, `toast(text)`, `esc(s)`, `X` (exercises), `todayKey()`. Modules must only touch `FPApp` **at call time**, never at load time, and must tolerate a missing sibling module (`window.FPAccount && ...`).
+- Copy style: plain, friendly, short. **No em dashes (—) anywhere in user-facing text.** No hype words, no "unlock your potential". Prices: `$2.99/month`, `$19.99/year`, `$39 once`.
+- **Safety features are never paywalled**: pain button, lower-back warnings, weight caps, form cues, rest timer, video demos, set logging, export/import.
+- Never write secrets anywhere. Config comes from env vars (server) or `config.js` (public values only).
+- Each front-end module ships its styles in its own CSS file (listed below); integration merges them into `style.css`.
+
+## Data model additions (client state `S`)
+
+```js
+S.profile = { name: '', units: 'kg', level: 'new'|'returning'|'some', goal: 'strength'|'fat_loss'|'general',
+  daysPerWeek: 3..6, minutes: 30|45|60|75, equipment: 'gym'|'dumbbells'|'home',
+  limits: { back: false, knees: false, shoulders: false, neck: false }, _u: 0 }   // _u = Date.now() of last edit
+S.plans = { active: 'tpl:back_friendly_6', custom: { [id]: { id, name, days: {0..6: Day}, createdAt, _u } }, _u: 0 }
+S.updatedAt = Date.now()            // stamped by save()
+S.sessions[dateKey].u = Date.now()  // stamped whenever that day's session changes
+```
+
+`Day` uses exactly the `FP.days[n]` shape: `{ name, focus, mins, warm, cool, finisher, items: [{ ex, sets?, reps? }], cardio?: { ex, minutes, note } }` or a rest day `{ name: 'Rest', focus, rest: true, items: [], cool: 'sunday', note }`. `warm` must be a key of `FP.warmups` (`upper pull lower glute cardio`), `cool` a key of `FP.cooldowns` (`upper pull lower cardio sunday light`), `ex` a key of `FP.exercises`.
+
+Account cache (separate key `formpilot.acct`): `{ user: {id,email,name}|null, entitlement: { pro, plan, status, until }, checkedAt }`.
+
+## Server (Vercel functions + Neon)
+
+- Node 20+ ESM. `package.json` `"type": "module"`. Dependencies: `@neondatabase/serverless`, `stripe`. Dev dependency: `@electric-sql/pglite` (local dev and tests use an in-memory Postgres; production uses Neon via `DATABASE_URL`).
+- Functions in `api/**.js`, each `export default async function handler(req, res)` (Vercel Node runtime). Shared code in `lib/server/`. Schema in `db/schema.sql` (idempotent `CREATE TABLE IF NOT EXISTS`), applied by `npm run db:migrate`.
+- Env vars (document all in `.env.example`): `DATABASE_URL`, `SESSION_SECRET` (32+ random bytes), `APP_URL` (e.g. https://formpilot.metasysltd.com), `RESEND_API_KEY`, `MAIL_FROM` (e.g. `FormPilot <hello@metasysltd.com>`), `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_YEARLY`, `STRIPE_PRICE_LIFETIME`, `FOUNDERS_LIMIT` (default 200), `COMP_EMAILS` (comma list; those users get Pro free, plan `comp`), `MIGRATE_ORIGINS` (default `https://metasysltd.github.io`).
+- Endpoints (all JSON; state-changing ones require `Content-Type: application/json` and header `X-FP: 1`, and an `Origin` equal to `APP_URL` when an Origin header is present; this is the CSRF defence together with SameSite=Lax cookies):
+  - `POST /api/auth/start {email}` → validate email, rate limit (5 per email per hour, 20 per IP per hour), store sha256 of a 32-byte random token with 15 min expiry, email the link `${APP_URL}/api/auth/verify?t=<token>` through Resend's HTTP API (`fetch`, no SDK). If `RESEND_API_KEY` is unset and `NODE_ENV !== 'production'`, return `{ ok: true, devLink }` instead of emailing. Always answer `{ ok: true }` for valid emails (no account enumeration).
+  - `GET /api/auth/verify?t=` → one-time use, not expired → upsert user by lowercased email, set cookie `fp_session` = `base64url(userId).exp.sig` (HMAC-SHA256 with `SESSION_SECRET`, plus the user's `session_version` inside the signed payload), `HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=7776000`, then 302 to `${APP_URL}/#/account?signedin=1`. Bad or expired token → 302 to `${APP_URL}/#/account?signin=expired`.
+  - `POST /api/auth/logout` → bump `session_version` (signs out everywhere) and clear the cookie.
+  - `GET /api/me` → `{ user: {id,email,name}|null, entitlement: { pro, plan: 'monthly'|'yearly'|'lifetime'|'comp'|null, status, until }, foundersLeft }`. Never 401; signed-out returns `user: null`.
+  - `PATCH /api/me {name}` → update display name.
+  - `GET /api/sync` → `{ rev, state, updatedAt }` (`rev: 0, state: null` if none). `PUT /api/sync { baseRev, state }` → if `baseRev !== current rev` answer `409 { rev, state }`; else store and answer `{ rev: rev+1 }`. Max 1.5 MB body. Requires sign-in (401) and Pro (402 `{error:'pro_required'}`).
+  - `POST /api/checkout { plan: 'monthly'|'yearly'|'lifetime' }` → requires sign-in. Reuse or create the Stripe customer (store `stripe_customer_id`). Subscriptions get `subscription_data.trial_period_days = 7` only if the user never had a trial. Lifetime uses `mode: 'payment'` and is refused (`409 {error:'founders_sold_out'}`) once lifetime purchases reach `FOUNDERS_LIMIT`. `client_reference_id = user.id`, `allow_promotion_codes: true`, success `${APP_URL}/#/account?checkout=success`, cancel `${APP_URL}/#/pro`. Returns `{ url }`. If Stripe env is missing → `503 {error:'payments_not_configured'}`.
+  - `POST /api/portal` → Stripe billing portal session for the user's customer, return `{ url }`.
+  - `POST /api/stripe-webhook` → read the **raw** body (disable body parsing: `export const config = { api: { bodyParser: false } }`), verify with `stripe.webhooks.constructEvent`, dedupe by event id (`stripe_events` table), handle `checkout.session.completed`, `customer.subscription.created|updated|deleted`, `invoice.payment_failed`, `charge.refunded` (refund of lifetime removes it). Write the `entitlements` row. Return 200 fast.
+  - `DELETE /api/account` → cancel any active Stripe subscription immediately, delete all the user's rows, clear the cookie.
+  - `GET /api/export` → everything the server holds for the user as a JSON download.
+  - `POST /api/migrate { state }` (CORS allowed only from `MIGRATE_ORIGINS`, no sign-in, max 1.5 MB, 20 per IP per hour) → store under the sha256 of a random 16-byte code with 48 h expiry, return `{ code }`. `GET /api/migrate?code=` (same origin) → return `{ state }` once and delete it.
+- Entitlement rule: `pro = comp email OR lifetime row OR subscription status in (trialing, active, past_due) with current_period_end > now()`.
+- Tables: `users(id uuid pk default gen_random_uuid(), email text unique not null, name text, stripe_customer_id text, had_trial bool default false, session_version int default 1, created_at timestamptz default now())`, `login_tokens(token_hash text pk, email text, expires_at timestamptz, used_at timestamptz)`, `sync_state(user_id uuid pk references users on delete cascade, rev int, state jsonb, updated_at timestamptz)`, `entitlements(user_id uuid pk references users on delete cascade, plan text, status text, current_period_end timestamptz, stripe_subscription_id text, updated_at timestamptz)`, `stripe_events(id text pk, received_at timestamptz default now())`, `migrations(code_hash text pk, state jsonb, expires_at timestamptz)`, `rate_limits(key text, window_start timestamptz, count int, primary key(key, window_start))`.
+- `dev-server.mjs` (`npm run dev`, port 5174): serves the static app from the repo root and routes `/api/*` to the handlers with an in-memory PGlite DB and the schema applied; prints magic links to the console. `npm test` runs `node --test` over `tests/*.test.mjs` with PGlite and a fake Stripe (inject through a small `lib/server/stripe.js` factory that tests can replace).
+- `vercel.json`: `cleanUrls: true`; `Cache-Control: no-cache` for `/sw.js`, `/index.html`, `/config.js`; security headers (`X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy`).
+
+## Front-end modules
+
+### `config.js` (integration writes it)
+`window.FP_CONFIG = { api: '', adsenseClient: '', adsenseSlot: '', appUrl: 'https://formpilot.metasysltd.com' }`. On `metasysltd.github.io` the `api` becomes `https://formpilot.metasysltd.com` (only `/api/migrate` is called from there).
+
+### `account.js` + `account.css` → `window.FPAccount`
+- `init()`: read the cache, refresh `/api/me` in the background when online (ignore network errors), handle `?signedin=1`, `?signin=expired`, `?checkout=success` on `#/account` (after checkout, poll `/api/me` a few times until Pro shows).
+- `isPro()`: cached entitlement `pro === true` and `checkedAt` within 30 days (offline grace). `user()`, `entitlement()`.
+- `signIn(email)`, `signOut()`, `startCheckout(plan)` (redirects to Stripe), `openPortal()`, `deleteAccount()` (double confirm).
+- Sync (Pro and signed in only): `scheduleSync()` (debounced 4 s; also on `online` and `visibilitychange` to hidden), `syncNow()`. Pull first; if the server has a newer rev, `mergeState(local, remote)` then push with the new baseRev; handle 409 by merge and retry once. Never lose a logged set: merge sessions per date key preferring higher `u`, and when `u` is missing or equal take the union of logged sets per exercise (longest array wins per exercise); `body` and `log` arrays are unioned and deduped; `profile`, `plans`, `settings` take the side with the higher `_u` / `updatedAt`. Merge writes back into `FPApp.S()` in place (the app holds a reference) and calls `FPApp.save()` without triggering another immediate sync loop.
+- `paywall(featureKey)`: modal explaining what Pro adds for that feature plus a button to `#/pro`. Feature keys: `plans` (switching to a 2nd ready-made plan), `builder` (a 2nd custom plan or more than 4 training days), `coach` (full tempo voice coach), `history` (history older than 28 days), `body` (body measurements log), `progression` (smart weight suggestions), `swaps` (exercise swaps and suggestions), `sync` (cloud backup).
+- Views (return HTML strings; integration routes to them, then calls the matching mount): `viewAccount()` for `#/account` (signed-out: email form + what an account gives you; signed-in: email, plan, renewal or trial end, Manage billing, Sync now with last-synced time, Export my cloud data, Sign out, Delete account), `viewPro()` for `#/pro` (paywall page: Free vs Pro table, yearly preselected and labelled best value, monthly, founders lifetime with `foundersLeft` shown, 7-day free trial note, "Cancel any time in two taps", restore = sign in), `viewImport(code)` for `#/import/<code>`. Matching `mountAccount()`, `mountPro()`, `mountImport(code)`.
+- Migration from the old address: `maybeMigrateBanner()` returns HTML only when `location.hostname === 'metasysltd.github.io'`: "FormPilot has a new home" card with a button that POSTs the full local state to `/api/migrate`, then opens `${appUrl}/#/import/<code>`. `mountImport(code)` fetches it, shows what will be imported (days logged, last workout), and on confirm replaces local state (after keeping a backup copy under `formpilot.v1.bak`).
+- Works fully offline: every network call wrapped, friendly errors, never blocks the workout screens.
+
+### `templates.js` + `plans.js` + `plans.css` → `window.FP_TEMPLATES`, `window.FPPlans`
+- `FP_TEMPLATES`: array of `{ id, name, blurb, level, daysPerWeek, equipment: 'gym'|'dumbbells', goal, backFriendly: bool, days }`. Templates: `back_friendly_6` (its `days` is `FP.days`, by reference, the brother's original plan), `full_body_3` (Mon, Wed, Fri), `upper_lower_4` (Mon, Tue, Thu, Fri), `db_home_3` (dumbbells and floor only; Mon, Wed, Fri). Use only existing exercise, warmup and cooldown ids. Sensible beginner volume. Rest days use the rest-day shape.
+- `FPPlans.days()` → the active plan's `days` (custom or template), falling back to `FP.days`. `FPPlans.active()` → `{ id, name, kind: 'template'|'custom' }`. `FPPlans.isLegacy()` → true when the active plan is `back_friendly_6` (the brother-specific suggestions, rotation and finisher features only run then). `FPPlans.activate(id)` with the free limit: free users may activate any one plan; switching away from their first chosen plan asks `FPAccount.paywall('plans')` unless Pro. (Store `S.plans.firstChoice`.) Changing plan keeps all history.
+- Views: `viewPlans()` for `#/plans` (active plan card, ready-made plans list with blurb, days, equipment, "back-friendly" chip; my custom plans; "Build your own"), `viewBuilder(id|'new')` for `#/plans/edit/<id>` and `#/plans/new`: plan name; tap weekdays to make them training days (free: max 4 training days and 1 custom plan, else `paywall('builder')`); per day: name, focus, warm-up and cool-down pickers, exercise list with up/down reorder and remove, sets and reps steppers, "Add exercise" opening a searchable picker (filter by muscle group and equipment, shows a thumbnail placeholder `<div class="thumb" data-thumb="<exId>">` which the app fills); optional cardio finisher. Save validates (at least 1 training day, each training day at least 1 exercise) and stamps `_u`. Delete with confirm. Matching `mountPlans()`, `mountBuilder(id)`.
+
+### `profile.js` + `profile.css` → `window.FPProfile`
+- `get()`, `set(patch)` (stamps `_u`), `limits()`, `units()`, `fmtW(kg)` (display in kg or lb, 1 decimal max, lb = kg × 2.20462, rounded to 0.5 lb), `toKg(v)`, `capsActive()` (true when `limits.back || limits.knees`).
+- `recommend(profile)` → template id (back limit or new and 6 days → `back_friendly_6`; dumbbells or home → `db_home_3`; 4+ days → `upper_lower_4`; else `full_body_3`).
+- `onboardingQuiz(onDone)`: replaces the old welcome modal for **new** users. One question per screen inside the existing `#modal` with a progress bar and back button: 1 name (optional) and units, 2 experience, 3 goal, 4 days per week and minutes, 5 equipment, 6 limitations (multi-select, "None" option) and the health disclaimer, then the recommended plan with a one-line why and a "Pick a different plan" link, then the start-week choice (this week / next Monday / last week) and the iPhone install tip when not standalone. Sets `S.profile`, `S.plans.active`, `S.plans.firstChoice`, `S.startDate`, `S.onboarded = true`.
+- Existing users (brother) with `S.onboarded === true` and no `S.profile`: `ensureProfileForExisting()` silently creates a profile with `limits.back = true`, `equipment: 'gym'`, `daysPerWeek: 6`, keeps `S.plans.active = 'tpl:back_friendly_6'` and `firstChoice` the same, so nothing changes for him and his plan stays free.
+- `viewProfile()` for `#/profile` and `mountProfile()`: edit every field; limitations explain what they switch on.
+
+### `ads.js` + `ads.css` → `window.FPAds`
+- `slot(placement)` → HTML for placements `plan`, `progress`, `library` only; empty string when Pro, when on any other route, or when offline. One slot per screen, placed by integration at the end of the screen content.
+- `mountSlots()`: if `FP_CONFIG.adsenseClient` and `adsenseSlot` are set, load the AdSense script once (async) and push the unit; otherwise (or if the script fails or is blocked) render a small, quiet house card: "Go Pro: no ads, the full voice coach and cloud backup. $19.99/year." linking `#/pro`. Fixed height container (no layout jump), label "Ad". No pop-ups, no sound, no interstitials, never during a workout, a timer, a video or the pain flow.
+- Consent: AdSense in the EEA/UK needs Google's certified consent tool, which the owner switches on in the AdSense dashboard (Privacy and messaging); do not build a custom consent banner. Note this in your report.
+
+### `welcome.html`, `privacy.html`, `terms.html`, `landing.css`
+- Landing page at `/welcome` (the app itself stays at `/` because installed home-screen icons point there). Mobile-first, MetaSys theme tokens copied into `landing.css` (light and dark via `prefers-color-scheme`), Inter with system fallback, no external JS. Sections: hero (headline, one-line promise, "Open the app" button to `/`, the poster images `demos/*.jpg` that exist), how it works (3 steps), safety first, voice coach, progress, pricing (Free vs Pro, the three prices, 7-day trial), FAQ (offline? iPhone install? cancel? is it medical advice?), footer with Privacy, Terms, "by MetaSys". Open Graph and Twitter meta, canonical `https://formpilot.metasysltd.com/welcome`, favicon.
+- `privacy.html` and `terms.html`: plain-language, accurate to this spec: what is stored on the phone; what the server stores when signed in (email, name, synced workout data, subscription status); processors (Vercel hosting, Neon database, Stripe payments, Resend sign-in email, Google AdSense for free users with its own cookies and consent); no selling of data; export and deletion; health disclaimer (not medical advice; stop on sharp pain); subscriptions, trial, renewal, cancellation, refunds through Stripe; founders lifetime meaning "for as long as FormPilot runs". Use the placeholders `[COMPANY LEGAL NAME]`, `[CONTACT EMAIL]`, `[COUNTRY/STATE]` where the owner must fill in facts. Effective date 2026-12-10.
+
+## Integration (one builder, after the others)
+
+Wire everything into `app.js`, `index.html`, `sw.js`, `style.css`, write `config.js`:
+- Load order in `index.html`: `config.js data.js templates.js videos.js anim.js profile.js plans.js account.js ads.js app.js`.
+- Replace every `FP.days` use in app.js with the active plan's days (`planDays()` → `FPPlans.days()`); brother-only features (`FP.suggestions`, rotation, `FP.finisherDays`, `slot` logic) run only when `FPPlans.isLegacy()`.
+- Routes: `account`, `pro`, `plans` (`plans`, `plans/new`, `plans/edit/<id>`), `profile`, `import/<code>`; keep the four bottom tabs (Plan tab highlights for `plans`, Settings tab for `account`, `pro`, `profile`).
+- Gates: full tempo coach (the Coach button) → `paywall('coach')` for free users, but the rest-timer voice stays free; progress history beyond 28 days and the body log → `history` / `body`; progression suggestions and exercise swaps/suggestion cards → `progression` / `swaps`. Lower-back warnings show in full when `FPProfile.limits().back` is on and as a chip otherwise; weight caps apply when `FPProfile.capsActive()`.
+- `save()` stamps `S.updatedAt`; every change to a day's session stamps `s.u`; after save call `FPAccount.scheduleSync()` when present.
+- Settings: Account and Pro card at the top (status, Go Pro or Manage), Profile and Plans links; the "stored only on this phone" text changes when sync is on.
+- `FPAds.slot()` at the end of Plan, Progress and Library screens; `FPAds.mountSlots()` in mount.
+- The old welcome modal is replaced by `FPProfile.onboardingQuiz()`; existing users get `ensureProfileForExisting()`.
+- Merge the module CSS files into `style.css` (then delete the separate CSS files); bump the service-worker cache, cache the new scripts, and make the service worker **never** cache or intercept `/api/` requests.
+- Units: show weights through `FPProfile.fmtW` and convert inputs with `toKg` in the set logger and history.

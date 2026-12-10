@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#11171a" id="themecolor">
+<!-- The Content-Security-Policy in vercel.json allows this inline script by its sha256 hash. Editing it means updating that hash. -->
 <script>
   /* Apply the saved theme before first paint so there is no flash. Settings: system | light | dark. */
   (function () {
@@ -17,7 +18,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="FormPilot">
-<meta name="description" content="Your pocket personal trainer: guided workouts, animated form demos, progress tracking. Works offline.">
+<meta name="description" content="Your pocket personal trainer: guided workouts, video form demos, a voice coach and progress tracking. Works offline.">
 <title>FormPilot</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -40,9 +41,15 @@
 <div id="sheet" hidden></div>
 <div id="modal" hidden></div>
 <div id="toast" hidden></div>
+<script src="config.js"></script>
 <script src="data.js"></script>
+<script src="templates.js"></script>
 <script src="videos.js"></script>
-  <script src="anim.js"></script>
+<script src="anim.js"></script>
+<script src="profile.js"></script>
+<script src="plans.js"></script>
+<script src="account.js"></script>
+<script src="ads.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
