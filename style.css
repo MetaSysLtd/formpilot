@@ -1,19 +1,48 @@
+/* MetaSys theme (same tokens as the MetaSys ERP). Dark is the default; html[data-theme="light"] switches.
+   The app sets data-theme from Settings (System / Light / Dark) before first paint. */
 :root {
-  --bg: #0b0f17; --bg2: #121826; --card: #151c2b; --line: #232c3f; --text: #e9edf5; --mute: #8b96ab;
-  --acc: #5eead4; --acc2: #22d3ee; --accInk: #04201c; --warn: #fbbf24; --bad: #f87171; --good: #4ade80; --hot: #ff8a3d;
+  --page: hsl(205 18% 8%);
+  --bg: hsl(205 16% 11%); --bg2: hsl(205 14% 15.5%); --card: hsl(205 14% 15.5% / .78); --line: hsl(0 0% 100% / .09);
+  --text: hsl(200 18% 97%); --mute: hsl(203 10% 68%);
+  --acc: #17B4CC; --acc2: #2DD4BF; --energy: #E8952A; --accInk: hsl(203 45% 8%);
+  --warn: hsl(40 92% 67%); --bad: hsl(4 85% 71%); --good: hsl(166 58% 58%); --hot: #E8952A;
   --fig: #7cf5c4; --fig2: #3f7d68; --eq: #2a3448; --metal: #c8d0dc;
+  --shadow: 0 1px 0 hsl(0 0% 100% / .05) inset, 0 10px 30px -18px hsl(203 85% 3% / .8);
+  --frame-bg:
+    radial-gradient(146% 102% at 6% -14%, hsl(202 30% 22% / .9), transparent 56%),
+    radial-gradient(82% 64% at 90% 2%, hsl(190 92% 46% / .22), transparent 62%),
+    radial-gradient(76% 82% at 104% 88%, hsl(216 84% 40% / .24), transparent 64%),
+    radial-gradient(66% 56% at 18% 110%, hsl(198 80% 30% / .16), transparent 62%),
+    radial-gradient(54% 46% at 60% 50%, hsl(178 66% 44% / .09), transparent 68%),
+    hsl(205 18% 8%);
   --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px);
   color-scheme: dark;
 }
-@media (prefers-color-scheme: light) {
-  :root { --bg: #f4f6fb; --bg2: #ffffff; --card: #ffffff; --line: #e1e6f0; --text: #0f172a; --mute: #5b6577; --acc: #0d9488; --acc2: #0891b2; --accInk: #ffffff; --fig: #0f9f7c; --fig2: #8fcfbd; --eq: #cfd7e4; --metal: #64748b; color-scheme: light; }
+:root[data-theme="light"] {
+  --page: hsl(205 20% 94%);
+  --bg: hsl(205 14% 93%); --bg2: hsl(0 0% 100%); --card: hsl(0 0% 100% / .86); --line: hsl(203 55% 12% / .09);
+  --text: hsl(203 55% 12%); --mute: hsl(205 11% 36%);
+  --acc: #0E8FA3; --acc2: #0F9F8A; --energy: #D9831C; --accInk: #fff;
+  --warn: hsl(33 88% 36%); --bad: hsl(2 68% 47%); --good: hsl(168 58% 30%); --hot: #E8952A;
+  --fig: #0f9f7c; --fig2: #8fcfbd; --eq: #cfd7e4; --metal: #64748b;
+  --shadow: 0 1px 0 hsl(0 0% 100% / .9) inset, 0 1px 2px hsl(203 55% 12% / .05), 0 12px 28px -16px hsl(203 60% 20% / .22);
+  --frame-bg:
+    radial-gradient(148% 104% at 6% -14%, hsl(0 0% 100% / .96), transparent 56%),
+    radial-gradient(82% 64% at 90% 2%, hsl(190 92% 46% / .2), transparent 62%),
+    radial-gradient(76% 82% at 104% 88%, hsl(214 80% 44% / .2), transparent 64%),
+    radial-gradient(66% 56% at 18% 110%, hsl(201 72% 40% / .14), transparent 62%),
+    radial-gradient(54% 46% at 60% 50%, hsl(178 66% 46% / .075), transparent 68%),
+    hsl(205 20% 94%);
+  color-scheme: light;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+html, body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.45 Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+/* the page ground: a fixed layer so it also works on iOS, which ignores background-attachment: fixed */
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--frame-bg); pointer-events: none; }
 body { padding-top: var(--safe-t); padding-bottom: calc(76px + var(--safe-b)); overscroll-behavior-y: none; }
 #app { max-width: 640px; margin: 0 auto; padding: 12px 14px 24px; }
 a { color: var(--acc); }
-h1 { font-size: 28px; margin: 4px 0 2px; letter-spacing: -0.02em; }
+h1 { font-size: 30px; margin: 4px 0 2px; letter-spacing: -0.025em; font-weight: 700; }
 h2 { font-size: 19px; margin: 22px 0 10px; letter-spacing: -0.01em; }
 h3 { font-size: 16px; margin: 0 0 6px; }
 .mute { color: var(--mute); }
@@ -22,7 +51,7 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 .between { justify-content: space-between; }
 .wrap { flex-wrap: wrap; }
 .grow { flex: 1; min-width: 0; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px; margin: 10px 0; }
+.card { background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 18px; padding: 14px; margin: 10px 0; }
 .card.tight { padding: 10px 12px; }
 .btn { appearance: none; border: 0; border-radius: 14px; min-height: 48px; padding: 0 18px; font-family: inherit; font-weight: 600; font-size: 16px; background: var(--bg2); color: var(--text); border: 1px solid var(--line); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
 .btn.pri { background: linear-gradient(135deg, var(--acc), var(--acc2)); color: var(--accInk); border: 0; }
@@ -57,7 +86,7 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 .check .tip { font-size: 13px; color: var(--mute); margin-top: 2px; }
 .tbtn { min-width: 64px; }
 
-.ex { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); margin: 8px 0; text-decoration: none; color: inherit; position: relative; overflow: hidden; }
+.ex { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); margin: 8px 0; text-decoration: none; color: inherit; position: relative; overflow: hidden; box-shadow: var(--shadow); }
 .ex .thumb { width: 74px; height: 70px; flex: none; border-radius: 12px; background: var(--bg); overflow: hidden; }
 .ex .thumb svg { width: 100%; height: 100%; }
 .ex .nm { font-weight: 650; }
@@ -146,7 +175,7 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 .pill.info rect { stroke: #60a5fa; }
 
 /* tabs */
-#tabs { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-around; padding: 6px 8px calc(6px + var(--safe-b)); background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-top: 1px solid var(--line); z-index: 20; }
+#tabs { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-around; padding: 6px 8px calc(6px + var(--safe-b)); background: color-mix(in srgb, var(--bg2) 72%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-top: 1px solid var(--line); z-index: 20; }
 #tabs a { flex: 1; max-width: 120px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; text-decoration: none; color: var(--mute); font-size: 11px; font-weight: 600; }
 #tabs a svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #tabs a.on { color: var(--acc); }
@@ -181,7 +210,7 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 
 /* progress */
 .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-.tile { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
+.tile { background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 16px; padding: 12px; }
 .tile b { display: block; font-size: 26px; letter-spacing: -0.02em; }
 .tile span { font-size: 12px; color: var(--mute); }
 .heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: 3px; }
@@ -204,7 +233,7 @@ th { color: var(--mute); font-weight: 600; font-size: 12px; }
 details > summary { list-style: none; cursor: pointer; }
 details > summary::-webkit-details-marker { display: none; }
 .sugcard { border: 1px dashed color-mix(in srgb, var(--acc) 55%, transparent); border-radius: 18px; padding: 12px 14px; margin: 10px 0; background: color-mix(in srgb, var(--acc) 5%, var(--card)); }
-.daytile { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); margin: 8px 0; color: inherit; text-decoration: none; }
+.daytile { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); margin: 8px 0; color: inherit; text-decoration: none; }
 .daytile .d { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; font-weight: 800; background: var(--bg2); border: 1px solid var(--line); }
 .daytile.today .d { background: linear-gradient(135deg, var(--acc), var(--acc2)); color: var(--accInk); border: 0; }
 .celebrate { font-size: 56px; text-align: center; animation: pop .5s ease; }
@@ -224,7 +253,7 @@ details > summary::-webkit-details-marker { display: none; }
 .shadow { fill: #000; opacity: .35; }
 .eye { fill: #1b1b1b; }
 .hot { mix-blend-mode: screen; }
-@media (prefers-color-scheme: light) { .shadow { opacity: .18; } .hot { mix-blend-mode: multiply; } }
+[data-theme="light"] .shadow { opacity: .18; } [data-theme="light"] .hot { mix-blend-mode: multiply; }
 
 [hidden] { display: none !important; }
 
@@ -233,3 +262,14 @@ details > summary::-webkit-details-marker { display: none; }
 .stage .svgw video.demo { width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 60%; }
 .stage.isvid .tempo { background: linear-gradient(transparent, rgba(0,0,0,.55)); }
 .ex .thumb img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; display: block; }
+
+/* app bar: brand + theme toggle (MetaSys ERP style) */
+#appbar { max-width: 640px; margin: 0 auto; padding: 10px 14px 0; display: flex; align-items: center; justify-content: space-between; }
+#appbar .brand { display: flex; align-items: center; gap: 9px; text-decoration: none; color: var(--text); }
+#appbar .brand img { width: 30px; height: 30px; border-radius: 9px; }
+#appbar .brand b { font-size: 19px; font-weight: 650; letter-spacing: -0.02em; }
+#appbar .brand small { display: block; font-size: 10px; color: var(--mute); letter-spacing: .08em; text-transform: uppercase; margin-top: -2px; }
+#appbar .icons { display: flex; gap: 6px; }
+.iconbtn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--text); display: grid; place-items: center; cursor: pointer; padding: 0; box-shadow: var(--shadow); }
+.iconbtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.hero .greet { font-size: 15px; color: var(--mute); margin-top: 2px; }

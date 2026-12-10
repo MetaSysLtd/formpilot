@@ -3,8 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0f17" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f4f6fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#11171a" id="themecolor">
+<script>
+  /* Apply the saved theme before first paint so there is no flash. Settings: system | light | dark. */
+  (function () {
+    var pref = 'system'; try { pref = (JSON.parse(localStorage.getItem('formpilot.v1')) || {}).settings.theme || 'system'; } catch (e) {}
+    var light = pref === 'light' || (pref === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
+    document.documentElement.dataset.theme = light ? 'light' : 'dark';
+    document.getElementById('themecolor').content = light ? '#ecf0f3' : '#11171a';
+  })();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -17,6 +25,10 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<header id="appbar">
+  <a class="brand" href="#/"><img src="icons/icon-192.png" alt=""><span><b>FormPilot</b><small>by MetaSys</small></span></a>
+  <div class="icons"><button class="iconbtn" id="themebtn" aria-label="Switch light or dark mode"></button></div>
+</header>
 <div id="app"></div>
 <nav id="tabs">
   <a href="#/" data-tab="today"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3.5"/></svg><span>Today</span></a>

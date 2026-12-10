@@ -22,7 +22,7 @@
   // ---------------- state ----------------
   const defaults = () => ({
     v: 1, created: todayKey(), onboarded: false, startDate: mondayOf(todayKey()),
-    settings: { rest: 75, coach: false, voice: true, rotWeeks: 5, caps: { leg_press: 30, leg_extension: 20, leg_curl: 30, calf_raise: 0 } },
+    settings: { rest: 75, coach: false, voice: true, theme: 'system', rotWeeks: 5, caps: { leg_press: 30, leg_extension: 20, leg_curl: 30, calf_raise: 0 } },
     sessions: {}, body: [], rot: {}, rotStart: {}, custom: {}, sugHide: {}, log: [], daily: {},
   });
   let S;
@@ -266,6 +266,20 @@
 
   let anims = [];
   function clearAnims() { anims.forEach((a) => a.destroy()); anims = []; }
+  // ---------------- theme (System / Light / Dark) ----------------
+  const SUN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  const MOON = '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
+  const mqLight = window.matchMedia ? matchMedia('(prefers-color-scheme: light)') : null;
+  function applyTheme() {
+    const pref = S.settings.theme || 'system';
+    const light = pref === 'light' || (pref === 'system' && mqLight && mqLight.matches);
+    document.documentElement.dataset.theme = light ? 'light' : 'dark';
+    const tc = $('#themecolor'); if (tc) tc.content = light ? '#ecf0f3' : '#11171a';
+    const b = $('#themebtn'); if (b) b.innerHTML = light ? MOON : SUN;
+  }
+  if (mqLight && mqLight.addEventListener) mqLight.addEventListener('change', applyTheme);
+  function toggleTheme() { S.settings.theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; save(); applyTheme(); if (location.hash.startsWith('#/settings')) route(); }
+
   function route() {
     clearAnims();
     const h = location.hash.replace(/^#\/?/, '');
@@ -682,6 +696,7 @@
       <div class="small mute" style="margin-top:6px">You're in week ${week()}. Weeks 1–2 use 2 sets per exercise.</div>
       <label class="f">Default rest between sets</label><div class="seg" id="restseg">${[60, 75, 90].map((v) => `<button data-rest="${v}" class="${st.rest === v ? 'on' : ''}">${v}s</button>`).join('')}</div>
       <label class="f">Suggest exercise rotation every</label><div class="seg">${[4, 5, 6].map((v) => `<button data-rotw="${v}" class="${st.rotWeeks === v ? 'on' : ''}">${v} weeks</button>`).join('')}</div>
+      <label class="f">Appearance</label><div class="seg">${[['system', 'Match phone'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button data-theme-pref="${v}" class="${(st.theme || 'system') === v ? 'on' : ''}">${l}</button>`).join('')}</div>
       <label class="f">Voice cues (tempo coach & timers)</label><div class="seg">${[['1', 'On'], ['0', 'Off']].map(([v, l]) => `<button data-voice="${v}" class="${(st.voice ? '1' : '0') === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
       <div class="card"><h3>🔒 Leg weight caps</h3><div class="small mute">Safety limits from your plan. The app won't suggest going above these until you raise them here yourself.</div>
       ${Object.entries(FP.caps).map(([k, c]) => `<label class="f">${esc(c.label)} — max kg</label><input type="number" inputmode="decimal" data-cap="${k}" value="${st.caps[k]}">`).join('')}</div>
@@ -902,6 +917,7 @@
     $$('[data-rest]').forEach((b) => (b.onclick = () => { S.settings.rest = Number(b.dataset.rest); save(); route(); }));
     $$('[data-rotw]').forEach((b) => (b.onclick = () => { S.settings.rotWeeks = Number(b.dataset.rotw); save(); route(); }));
     $$('[data-voice]').forEach((b) => (b.onclick = () => { S.settings.voice = b.dataset.voice === '1'; save(); route(); }));
+    $$('[data-theme-pref]').forEach((b) => (b.onclick = () => { S.settings.theme = b.dataset.themePref; save(); applyTheme(); route(); }));
     $$('[data-cap]').forEach((inp) => (inp.onchange = () => {
       const k = inp.dataset.cap, v = Math.max(0, Number(inp.value || 0));
       if (v > S.settings.caps[k]) logEvent('cap_raised', { cap: k, from: S.settings.caps[k], to: v });
@@ -937,6 +953,8 @@
   // date rollover while the app stays open
   let lastDay = todayKey();
   setInterval(() => { if (todayKey() !== lastDay) { lastDay = todayKey(); if (!location.hash.startsWith('#/ex')) route(); } }, 60000);
+  applyTheme();
+  $('#themebtn').onclick = toggleTheme;
   route();
   onboarding();
   window.FPApp = { S: () => S, save, route };
