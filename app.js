@@ -1,0 +1,867 @@
+/* FormPilot app. All data stays on this device (localStorage). */
+(function () {
+  'use strict';
+  const FP = window.FP, X = FP.exercises;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const DAYN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const DAYF = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const KEY = 'formpilot.v1';
+
+  // ---------------- dates ----------------
+  const pad = (n) => String(n).padStart(2, '0');
+  const keyOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const fromKey = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+  const todayKey = () => keyOf(new Date());
+  const addDays = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return keyOf(d); };
+  const daysBetween = (a, b) => Math.round((fromKey(b) - fromKey(a)) / 86400000);
+  const mondayOf = (k) => { const d = fromKey(k); const off = (d.getDay() + 6) % 7; d.setDate(d.getDate() - off); return keyOf(d); };
+  const niceDate = (k) => fromKey(k).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+
+  // ---------------- state ----------------
+  const defaults = () => ({
+    v: 1, created: todayKey(), onboarded: false, startDate: mondayOf(todayKey()),
+    settings: { rest: 75, coach: false, voice: true, rotWeeks: 5, caps: { leg_press: 30, leg_extension: 20, leg_curl: 30, calf_raise: 0 } },
+    sessions: {}, body: [], rot: {}, rotStart: {}, custom: {}, sugHide: {}, log: [], daily: {},
+  });
+  let S;
+  try { S = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = defaults(); }
+  S.settings = Object.assign(defaults().settings, S.settings || {});
+  S.settings.caps = Object.assign(defaults().settings.caps, S.settings.caps || {});
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Could not save — storage full?'); } };
+  const logEvent = (type, data) => { S.log.push(Object.assign({ date: todayKey(), type }, data)); };
+
+  const week = () => Math.max(1, Math.floor(daysBetween(S.startDate, todayKey()) / 7) + 1);
+  function session(k) {
+    k = k || todayKey();
+    if (!S.sessions[k]) S.sessions[k] = { dow: fromKey(k).getDay(), soreness: null, mode: 'normal', checks: {}, sets: {}, done: false, pain: [], stopped: {} };
+    return S.sessions[k];
+  }
+  const peekSession = (k) => S.sessions[k || todayKey()];
+  const attended = (s) => s && (s.done || Object.values(s.sets || {}).some((a) => a && a.length) || Object.keys(s.checks || {}).length > 2);
+
+  // ---------------- plan resolution ----------------
+  function chainOf(id) { return FP.chains.find((c) => c.ids.includes(id)); }
+  function dayItems(dow) {
+    const D = FP.days[dow]; if (!D) return [];
+    const cu = S.custom[dow] || { adds: [], swaps: {} };
+    const list = [];
+    D.items.forEach((it) => {
+      let ex = it.ex, rotated = false, sw = null;
+      if (it.slot && S.rot[it.slot]) { ex = S.rot[it.slot]; rotated = ex !== it.ex; }
+      if (cu.swaps && cu.swaps[it.ex]) { sw = cu.swaps[it.ex]; ex = sw.ex; }
+      list.push(Object.assign({}, it, { ex, orig: it.ex, rotated, swap: sw }));
+      (cu.adds || []).filter((a) => a.after === it.ex).forEach((a) => list.push({ ex: a.ex, added: a, sets: a.sets }));
+    });
+    (cu.adds || []).filter((a) => !D.items.some((i) => i.ex === a.after)).forEach((a) => list.push({ ex: a.ex, added: a, sets: a.sets }));
+    return list;
+  }
+  function planSets(ex, item) {
+    const base = (item && item.sets) || ex.sets || 3;
+    if (ex.fixedSets) return base;
+    return week() <= 2 ? Math.min(2, base) : base;
+  }
+  function cardioMinutes(ex, item) {
+    let m = (item && item.minutes) || ex.minutes || 10;
+    if (ex.minutesWeeklyAdd) m = Math.min(ex.minutesMax || 99, m + ex.minutesWeeklyAdd * (week() - 1));
+    return m;
+  }
+  const isCardio = (ex) => ex.type === 'cardio';
+  const usesWeight = (ex) => ex.start !== null && ex.start !== undefined;
+
+  // history
+  function history(exId, beforeKey) {
+    return Object.keys(S.sessions).sort().filter((k) => (!beforeKey || k < beforeKey) && S.sessions[k].sets && S.sessions[k].sets[exId] && S.sessions[k].sets[exId].length)
+      .map((k) => ({ date: k, sets: S.sessions[k].sets[exId] }));
+  }
+  const capFor = (ex) => (ex.cap ? S.settings.caps[ex.cap] : null);
+  function roundTo(w, step) { return Math.round(w / step) * step; }
+  function defaultWeight(exId, item) {
+    const ex = X[exId];
+    if (!usesWeight(ex)) return 0;
+    if (item && item.lighter) {
+      const mon = history(exId, todayKey()).filter((h) => fromKey(h.date).getDay() === 1).pop();
+      if (mon) { const top = Math.max(...mon.sets.map((s) => s.w || 0)); if (top) return roundTo(top * item.lighter, ex.inc || 2.5); }
+    }
+    let w = ex.start;
+    if (ex.week2Start && week() >= 2) w = ex.week2Start;
+    return w;
+  }
+  function prefill(exId, idx, item) {
+    const ex = X[exId];
+    const prev = history(exId, todayKey()).pop();
+    const lastSet = prev && (prev.sets[idx] || prev.sets[prev.sets.length - 1]);
+    let w = lastSet ? lastSet.w : defaultWeight(exId, item);
+    if (item && item.lighter && !lastSet) w = defaultWeight(exId, item);
+    let r = lastSet ? lastSet.r : (ex.amrap ? 10 : ex.reps[0] || 10);
+    const cap = capFor(ex); if (cap !== null && cap !== undefined && w > cap) w = cap;
+    return { w, r };
+  }
+  function progression(exId) {
+    const ex = X[exId]; if (!usesWeight(ex) || ex.amrap || isCardio(ex)) return null;
+    const h = history(exId, todayKey()).slice(-2);
+    if (h.length < 2) return null;
+    const top = ex.reps[1];
+    const hit = h.every((s) => s.sets.length >= planSetsFor(s.date, ex) && s.sets.every((x) => x.r >= top && x.e !== 0));
+    if (!hit) return null;
+    const lastW = Math.max(...h[1].sets.map((s) => s.w || 0));
+    const next = Math.round((lastW + (ex.inc || 1)) * 100) / 100;
+    const cap = capFor(ex);
+    if (cap !== null && cap !== undefined && next > cap) return { capped: true, cap, lastW };
+    return { next, lastW };
+  }
+  function planSetsFor(dateKey, ex) {
+    if (ex.fixedSets) return ex.sets;
+    const wk = Math.max(1, Math.floor(daysBetween(S.startDate, dateKey) / 7) + 1);
+    return wk <= 2 ? Math.min(2, ex.sets) : ex.sets;
+  }
+
+  // ---------------- audio / voice ----------------
+  let AC = null;
+  function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+  function beep(f, d, v) {
+    const a = audio(); if (!a) return;
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = 'sine'; o.frequency.value = f || 880;
+    g.gain.setValueAtTime(0.0001, a.currentTime); g.gain.exponentialRampToValueAtTime(v || 0.25, a.currentTime + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + (d || 0.15));
+    o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + (d || 0.15) + 0.02);
+  }
+  function say(t) {
+    if (!S.settings.voice || !window.speechSynthesis || !t) return;
+    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.rate = 1.05; speechSynthesis.speak(u); } catch (e) { }
+  }
+  function buzz(p) { if (navigator.vibrate) navigator.vibrate(p || 60); }
+
+  // ---------------- toast / modal / sheet ----------------
+  let toastT;
+  function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (el.hidden = true), 2600); }
+  function modal(html, onMount) {
+    const m = $('#modal'); m.innerHTML = `<div class="box fade-in">${html}</div>`; m.hidden = false;
+    m.onclick = (e) => { if (e.target === m && !m.dataset.sticky) closeModal(); };
+    if (onMount) onMount(m);
+  }
+  function closeModal() { const m = $('#modal'); m.hidden = true; m.innerHTML = ''; delete m.dataset.sticky; }
+
+  // ---------------- timers (rest + stretch) ----------------
+  let timer = null;
+  function startTimer(secs, title, opts) {
+    opts = opts || {};
+    stopTimer(true);
+    audio();
+    timer = { end: Date.now() + secs * 1000, total: secs, title, sides: opts.sides ? 2 : 1, side: 1, next: opts.next || '', onDone: opts.onDone };
+    const sh = $('#sheet'); sh.hidden = false;
+    renderTimer(); timer.iv = setInterval(tickTimer, 250);
+  }
+  function renderTimer() {
+    if (!timer) return;
+    const left = Math.max(0, Math.ceil((timer.end - Date.now()) / 1000));
+    const C = 2 * Math.PI * 38, frac = left / timer.total;
+    const mm = Math.floor(left / 60), ss = pad(left % 60);
+    $('#sheet').innerHTML = `<div class="timer">
+      <svg class="ringt" viewBox="0 0 92 92"><circle class="bgc" cx="46" cy="46" r="38"/><circle class="fgc" cx="46" cy="46" r="38" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - frac)}"/><text x="46" y="54">${mm}:${ss}</text></svg>
+      <div class="grow"><div class="small mute">${esc(timer.sides > 1 ? `Side ${timer.side} of 2` : 'Timer')}</div><h3 style="margin:2px 0 4px">${esc(timer.title)}</h3>
+      ${timer.next ? `<div class="small mute">Next: ${esc(timer.next)}</div>` : ''}
+      <div class="row" style="margin-top:8px"><button class="btn sm" data-t="-15">−15s</button><button class="btn sm" data-t="15">+15s</button><button class="btn sm pri" data-t="skip">Done</button></div></div></div>`;
+    $$('#sheet [data-t]').forEach((b) => (b.onclick = () => {
+      const v = b.dataset.t;
+      if (v === 'skip') return stopTimer();
+      timer.end += Number(v) * 1000; timer.total = Math.max(timer.total + Number(v), 5); renderTimer();
+    }));
+  }
+  function tickTimer() {
+    if (!timer) return;
+    const left = (timer.end - Date.now()) / 1000;
+    if (left <= 3.2 && left > 0 && !timer['b' + Math.ceil(left)]) { timer['b' + Math.ceil(left)] = 1; beep(660, 0.08, 0.15); }
+    if (left <= 0) {
+      if (timer.side < timer.sides) { timer.side++; timer.end = Date.now() + timer.total * 1000; ['b1', 'b2', 'b3'].forEach((k) => delete timer[k]); beep(990, 0.25); say('Switch sides'); buzz([80, 60, 80]); renderTimer(); return; }
+      beep(990, 0.3); setTimeout(() => beep(1320, 0.35), 180); buzz([120, 80, 120]);
+      say(timer.next ? 'Rest over. ' + timer.next : 'Time');
+      const cb = timer.onDone; stopTimer(); if (cb) cb();
+      return;
+    }
+    renderTimer();
+  }
+  function stopTimer(silent) { if (timer && timer.iv) clearInterval(timer.iv); timer = null; const sh = $('#sheet'); sh.hidden = true; sh.innerHTML = ''; void silent; }
+  const sidesFrom = (dose) => /side/i.test(dose || '');
+
+  // ---------------- wake lock ----------------
+  let wl = null;
+  async function keepAwake() { try { if ('wakeLock' in navigator && !wl) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => (wl = null)); } } catch (e) { } }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && location.hash.startsWith('#/ex')) keepAwake(); if (document.visibilityState === 'visible' && timer) tickTimer(); });
+
+  // ---------------- router ----------------
+  let anims = [];
+  function clearAnims() { anims.forEach((a) => a.destroy()); anims = []; }
+  function route() {
+    clearAnims();
+    const h = location.hash.replace(/^#\/?/, '');
+    const [p, a, b] = h.split('/');
+    const tab = p === 'plan' || p === 'progress' || p === 'settings' ? p : 'today';
+    $$('#tabs a').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
+    $('#hurt').hidden = !(p === '' || p === 'ex' || p === undefined) || !!FP.days[curDow()].rest && p !== 'ex';
+    const app = $('#app');
+    if (p === 'ex') app.innerHTML = viewExercise(decodeURIComponent(a || ''), b);
+    else if (p === 'sug') app.innerHTML = viewSuggestion(Number(a), Number(b));
+    else if (p === 'day') app.innerHTML = viewDayPreview(Number(a));
+    else if (p === 'plan') app.innerHTML = viewPlan();
+    else if (p === 'lib') app.innerHTML = viewLibrary();
+    else if (p === 'progress') app.innerHTML = viewProgress(a);
+    else if (p === 'settings') app.innerHTML = viewSettings();
+    else app.innerHTML = viewToday();
+    window.scrollTo(0, 0);
+    mount(p, a, b);
+  }
+  window.addEventListener('hashchange', route);
+  const curDow = () => { const s = peekSession(); return s ? s.dow : new Date().getDay(); };
+
+  // ---------------- TODAY ----------------
+  function ringSvg(pct) {
+    const C = 2 * Math.PI * 26;
+    return `<svg class="ring" viewBox="0 0 64 64"><defs><linearGradient id="rg"><stop offset="0" stop-color="var(--acc)"/><stop offset="1" stop-color="var(--acc2)"/></linearGradient></defs>
+      <circle class="bgc" cx="32" cy="32" r="26"/><circle class="fgc" cx="32" cy="32" r="26" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct)}" transform="rotate(-90 32 32)"/>
+      <text x="32" y="37">${Math.round(pct * 100)}%</text></svg>`;
+  }
+  function todayModel() {
+    const k = todayKey(), s = session(k), dow = s.dow, D = FP.days[dow];
+    const light = s.mode === 'light';
+    let items = light ? [] : dayItems(dow);
+    const warm = light ? null : FP.warmups[D.warm];
+    const cool = light ? FP.cooldowns.light : FP.cooldowns[D.cool];
+    const cardio = light ? { ex: 'bike', minutes: 20, note: 'Very easy, level 2–3. Recovery only.' } : D.cardio;
+    return { k, s, dow, D, items, warm, cool, cardio, light };
+  }
+  function progressOf(m) {
+    let total = 0, done = 0;
+    const c = m.s.checks;
+    if (m.warm) m.warm.items.forEach((_, i) => { total++; if (c['w' + i]) done++; });
+    m.items.forEach((it) => {
+      const ex = X[it.ex];
+      if (isCardio(ex)) { total++; if (c['c_' + it.ex] || (m.s.sets[it.ex] || []).length) done++; return; }
+      const n = planSets(ex, it); total += n; done += Math.min(n, (m.s.sets[it.ex] || []).length + (m.s.stopped[it.ex] ? n : 0));
+    });
+    if (m.cardio) { total++; if (c.cardio) done++; }
+    if (m.cool) m.cool.items.forEach((_, i) => { total++; if (c['k' + i]) done++; });
+    return total ? done / total : 0;
+  }
+  function checklist(list, prefix, s, title) {
+    if (!list) return '';
+    const doneN = list.items.filter((_, i) => s.checks[prefix + i]).length;
+    return `<div class="section-h"><h2>${esc(title)} <span class="mute small">· ${esc(list.name)}${list.mins ? ` · ${list.mins} min` : ''}</span></h2><span class="chip ${doneN === list.items.length ? 'good' : ''}">${doneN}/${list.items.length}</span></div>
+    <div class="card tight">${list.items.map((w, i) => `<div class="check ${s.checks[prefix + i] ? 'done' : ''}">
+      <button class="tick ${s.checks[prefix + i] ? 'on' : ''}" data-check="${prefix + i}" aria-label="Tick">✓</button>
+      <div class="grow"><div class="nm"><b>${esc(w.name)}</b> <span class="mute">· ${esc(w.dose)}</span></div>${w.tip ? `<div class="tip">${esc(w.tip)}</div>` : ''}</div>
+      ${w.secs ? `<button class="btn sm tbtn" data-stretch="${prefix + i}">${w.secs >= 60 ? Math.round(w.secs / 60) + ' min' : w.secs + 's'} ▶</button>` : ''}
+    </div>`).join('')}</div>`;
+  }
+  function exCard(it, s, i) {
+    const ex = X[it.ex];
+    const logged = (s.sets[it.ex] || []).length;
+    let meta, pct;
+    if (isCardio(ex)) { const m = cardioMinutes(ex, it); meta = `${m}${ex.minutesMax && !ex.minutesWeeklyAdd ? '–' + ex.minutesMax : ''} min`; pct = s.checks['c_' + it.ex] || logged ? 1 : 0; }
+    else {
+      const n = planSets(ex, it);
+      const unit = ex.type === 'time' ? ' s' : ex.type === 'perSide' ? '/side' : '';
+      const reps = ex.amrap ? '2 short of max' : (ex.reps[0] === ex.reps[1] ? ex.reps[0] : ex.reps.join('–')) + unit;
+      const p = usesWeight(ex) ? prefill(it.ex, 0, it) : null;
+      meta = `${n} × ${reps}${p && p.w ? ` · ${p.w} kg${ex.each ? ' each' : ''}` : (p ? ' · bodyweight' : '')}`;
+      pct = Math.min(1, logged / n);
+    }
+    const stopped = s.stopped[it.ex];
+    return `<a class="ex ${pct >= 1 || stopped ? 'done' : ''}" href="#/ex/${it.ex}/${i}">
+      <div class="thumb" data-thumb="${it.ex}"></div>
+      <div class="grow"><div class="nm">${esc(ex.name)}</div><div class="meta">${esc(meta)}</div>
+        <div class="row wrap" style="gap:4px;margin-top:5px">${ex.lumbar ? '<span class="chip back">⚠ lower back</span>' : ''}${it.added ? '<span class="chip acc">added by you</span>' : ''}${it.swap ? '<span class="chip acc">swapped by you</span>' : ''}${(it.added && it.added.trialUntil) || (it.swap && it.swap.trialUntil) ? '<span class="chip warn">trial</span>' : ''}${it.rotated ? '<span class="chip">rotation</span>' : ''}${stopped ? '<span class="chip back">stopped</span>' : ''}${pct >= 1 ? '<span class="chip good">✓ done</span>' : ''}</div></div>
+      <span class="chev">›</span><div class="bar" style="width:${pct * 100}%"></div></a>`;
+  }
+  function viewToday() {
+    const m = todayModel(), { s, D, dow } = m;
+    const pct = progressOf(m);
+    let h = `<div class="hero row between"><div><div class="kicker">${DAYF[new Date().getDay()]}${dow !== new Date().getDay() ? ` · doing ${DAYN[dow]}` : ''} · Week ${week()}</div>
+      <h1>${esc(D.name)}</h1><div class="mute">${esc(D.focus)}${D.mins && !m.light ? ` · about ${D.mins} min` : ''}</div></div>${D.rest ? '' : ringSvg(pct)}</div>`;
+
+    if (D.rest) return h + viewRest(m);
+
+    if (s.mode === 'stopped') {
+      h += `<div class="warncard"><h3>⛔ Session stopped</h3><p>You reported lower-back pain, so today's session is over. Rest, avoid bending and lifting, and use gentle movement only if it feels better.</p>
+      <p><b>See a doctor or physiotherapist</b> if the pain is sharp, does not ease within a few days, spreads down a leg, or comes with numbness, tingling or weakness. Seek urgent care for loss of bladder or bowel control.</p>
+      <button class="btn sm" data-act="unstop">I was wrong — resume session</button></div>`;
+      return h;
+    }
+
+    if (s.soreness === null) {
+      h += `<div class="card fade-in"><h3>How sore are you today?</h3><div class="small mute" style="margin-bottom:10px">Be honest — this protects you from another two-days-can't-walk week.</div>
+      <div class="sore">${[['😀', 'None'], ['🙂', 'A little'], ['😐', 'Moderate'], ['😣', 'Very sore'], ['🦽', 'Hurts to walk']].map((x, i) => `<button data-sore="${i + 1}"><span>${x[0]}</span>${x[1]}</button>`).join('')}</div></div>`;
+    } else if (m.light) {
+      h += `<div class="yellowcard"><h3>🛌 Switched to a recovery day</h3><div class="small">Soreness that limits walking means your muscles are still repairing. Today: an easy bike ride and gentle stretching only. Normal training resumes when walking feels normal.</div>
+      <button class="btn sm" style="margin-top:8px" data-act="unlight">Undo — train normally</button></div>`;
+    } else if (s.soreness === 4) {
+      h += `<div class="yellowcard small"><b>Very sore today:</b> go about 20% lighter, skip the finisher, and stop any exercise that makes it worse.</div>`;
+    }
+
+    // rotation + trial prompts
+    h += rotationCards(dow) + trialCards(dow);
+    if (D.note && !m.light) h += `<div class="infocard small">${esc(D.note)}</div>`;
+
+    h += checklist(m.warm, 'w', s, 'Warm-up');
+    if (m.items.length) {
+      h += `<div class="section-h"><h2>Exercises</h2><span class="chip">${week() <= 2 ? 'Weeks 1–2: 2 sets' : '3 sets'}</span></div>`;
+      h += m.items.map((it, i) => exCard(it, s, i)).join('');
+    }
+    if (!m.light) h += suggestionBlock(dow);
+    if (m.cardio) {
+      const ex = X[m.cardio.ex];
+      h += `<div class="section-h"><h2>Cardio finish</h2></div><div class="card tight"><div class="check ${s.checks.cardio ? 'done' : ''}">
+        <button class="tick ${s.checks.cardio ? 'on' : ''}" data-check="cardio">✓</button>
+        <div class="grow"><div class="nm"><b>${esc(ex.name)}</b> <span class="mute">· ${m.cardio.minutes}${m.cardio.minutesMax ? '–' + m.cardio.minutesMax : ''} min${m.cardio.optional ? ' · optional' : ''}</span></div><div class="tip">${esc(m.cardio.note || '')}</div></div>
+        <button class="btn sm tbtn" data-cardio="${m.cardio.minutes}">${m.cardio.minutes}m ▶</button></div></div>`;
+    }
+    if (!m.light && FP.finisherDays.includes(dow) && s.soreness !== 4) {
+      const fw = X[FP.finisher];
+      h += `<div class="section-h"><h2>Optional finisher</h2></div>
+      <a class="ex" href="#/ex/${FP.finisher}/f"><div class="thumb" data-thumb="${FP.finisher}"></div><div class="grow"><div class="nm">${esc(fw.name)}</div><div class="meta">3 rounds · 30–40 s · ${prefill(FP.finisher, 0).w} kg each hand</div><div class="row" style="gap:4px;margin-top:5px"><span class="chip">optional · 2–3× a week</span>${(s.sets[FP.finisher] || []).length ? '<span class="chip good">✓ logged</span>' : ''}</div></div><span class="chev">›</span></a>`;
+    }
+    h += checklist(m.cool, 'k', s, 'Cool-down');
+    h += dailyHabits();
+    h += `<div style="margin-top:18px">${s.done ? `<div class="infocard"><b>✓ Workout finished.</b> <span class="mute">Nice work — recovery starts now.</span></div>` : `<button class="btn pri block" data-act="finish">Finish workout</button>`}</div>`;
+    h += `<p class="small mute" style="margin-top:16px">Not medical advice. Stop and see a doctor if you have worrying pain.</p>`;
+    return h;
+  }
+  function viewRest(m) {
+    const next = [1, 2, 3, 4, 5, 6].map((d) => FP.days[d]);
+    return `<div class="card"><div class="celebrate">🌙</div><p>${esc(m.D.note)}</p></div>
+      ${checklist(FP.cooldowns.sunday, 'k', m.s, 'Optional stretch')}
+      ${dailyHabits()}
+      <div class="section-h"><h2>Tomorrow</h2></div><a class="daytile" href="#/day/1"><div class="d">Mon</div><div class="grow"><b>${esc(next[0].name)}</b><div class="small mute">${esc(next[0].focus)}</div></div><span class="chev">›</span></a>
+      <button class="btn block" style="margin-top:10px" data-act="pickday">Missed a day? Do a different workout today</button>`;
+  }
+  function dailyHabits() {
+    const d = S.daily[todayKey()] || {};
+    return `<div class="section-h"><h2>Daily basics</h2></div><div class="row wrap" style="gap:8px">${FP.daily.map((x) => `<button class="btn sm ${d[x.id] ? 'pri' : ''}" data-daily="${x.id}">${d[x.id] ? '✓ ' : ''}${esc(x.name)}</button>`).join('')}</div>`;
+  }
+
+  // rotation
+  function rotationDue(dow) {
+    const out = [];
+    (FP.days[dow].items || []).forEach((it) => {
+      if (!it.slot) return;
+      const cur = S.rot[it.slot] || it.ex, ch = chainOf(cur); if (!ch) return;
+      const since = S.rotStart[it.slot] || S.startDate;
+      if (daysBetween(since, todayKey()) >= S.settings.rotWeeks * 7) {
+        const next = ch.ids[(ch.ids.indexOf(cur) + 1) % ch.ids.length];
+        out.push({ slot: it.slot, cur, next, note: ch.notes[next] });
+      }
+    });
+    return out;
+  }
+  function rotationCards(dow) {
+    return rotationDue(dow).map((r) => `<div class="infocard fade-in"><div class="small mute" style="font-weight:700;letter-spacing:.06em">🔄 TIME FOR A CHANGE · every ${S.settings.rotWeeks} weeks</div>
+      <h3 style="margin:6px 0">${esc(X[r.cur].name)} → ${esc(X[r.next].name)}</h3><div class="small">${esc(r.note)}</div>
+      <div class="small mute" style="margin-top:6px">Why: a slightly different angle or grip gives variety and spreads the load on your joints. The extra muscle gain from this is real but modest — don't expect magic.</div>
+      <div class="row" style="margin-top:10px"><a class="btn sm" href="#/ex/${r.next}/v">Preview</a><button class="btn sm pri" data-rot="${r.slot}" data-next="${r.next}">Swap</button><button class="btn sm ghost" data-rotkeep="${r.slot}">Keep current</button></div></div>`).join('');
+  }
+  // trials
+  function trialsEnded(dow) {
+    const cu = S.custom[dow]; if (!cu) return [];
+    const t = todayKey(), out = [];
+    (cu.adds || []).forEach((a, i) => { if (a.trialUntil && a.trialUntil <= t) out.push({ kind: 'add', i, ex: a.ex }); });
+    Object.entries(cu.swaps || {}).forEach(([orig, sw]) => { if (sw.trialUntil && sw.trialUntil <= t) out.push({ kind: 'swap', orig, ex: sw.ex }); });
+    return out;
+  }
+  function trialCards(dow) {
+    return trialsEnded(dow).map((t) => `<div class="yellowcard"><h3>2-week trial finished: ${esc(X[t.ex].name)}</h3><div class="small">How did it feel? Keep it in your ${DAYN[dow]} plan, or drop it and go back to the original.</div>
+      <div class="row" style="margin-top:8px"><button class="btn sm pri" data-trial="keep" data-kind="${t.kind}" data-k="${t.kind === 'add' ? t.i : t.orig}">Keep it</button><button class="btn sm" data-trial="drop" data-kind="${t.kind}" data-k="${t.kind === 'add' ? t.i : t.orig}">Drop it</button></div></div>`).join('');
+  }
+  // suggestions
+  function suggestionsFor(dow) {
+    const list = FP.suggestions[dow] || [], cu = S.custom[dow] || {};
+    return list.map((sg, idx) => Object.assign({ idx }, sg)).filter((sg) => {
+      const hid = S.sugHide[dow + ':' + sg.ex]; if (hid && hid > todayKey()) return false;
+      if ((cu.adds || []).some((a) => a.ex === sg.ex)) return false;
+      if (Object.values(cu.swaps || {}).some((x) => x.ex === sg.ex)) return false;
+      if (sg.mode === 'add' && dayItems(dow).length >= 7) return false;
+      return true;
+    });
+  }
+  function suggestionBlock(dow) {
+    const list = suggestionsFor(dow); if (!list.length) return '';
+    return `<details class="sugcard"><summary class="row between"><div><b>💡 Suggested for today</b> <span class="small mute">· ${list.length} optional idea${list.length > 1 ? 's' : ''}</span></div><span class="chev">▾</span></summary>
+      <div class="small mute" style="margin:8px 0">${esc(FP.suggestNote)}</div>
+      ${list.map((sg) => `<a class="ex" href="#/sug/${dow}/${sg.idx}"><div class="thumb" data-thumb="${sg.ex}"></div><div class="grow"><div class="nm">${esc(X[sg.ex].name)}</div><div class="meta">${sg.mode === 'swap' ? 'Swap for ' + esc(X[sg.replaces].name) : 'Add after ' + esc(X[sg.after] ? X[sg.after].name : 'main lifts')}</div><div class="row wrap" style="gap:4px;margin-top:4px">${X[sg.ex].ifAvailable ? '<span class="chip warn">if available</span>' : ''}${X[sg.ex].lumbar ? '<span class="chip back">⚠ lower back</span>' : ''}</div></div><span class="chev">›</span></a>`).join('')}
+    </details>`;
+  }
+
+  // ---------------- EXERCISE DETAIL ----------------
+  let exCtx = null;
+  function findItem(exId, idx) {
+    const m = todayModel();
+    if (idx === 'f' || idx === 'v' || idx === undefined) return null;
+    const it = m.items[Number(idx)];
+    return it && it.ex === exId ? it : m.items.find((x) => x.ex === exId) || null;
+  }
+  function stageHtml(ex) {
+    const views = [];
+    if (ex.altAnims) Object.keys(ex.altAnims).forEach((k) => views.push(['alt:' + k, k]));
+    else { if (ex.anim.side) views.push(['side', 'Side']); if (ex.anim.front) views.push(['front', 'Front']); }
+    return `<div class="stage"><div class="svgw" id="stage"></div>
+      <div class="ctrls"><div class="seg" id="views">${views.length > 1 ? views.map((v, i) => `<button data-view="${v[0]}" class="${i === 0 ? 'on' : ''}">${v[1]}</button>`).join('') : `<button class="on">${views[0][1]} view</button>`}</div>
+      <div class="seg"><button data-ctl="play">❚❚</button><button data-ctl="speed">1×</button><button data-ctl="coach" class="${S.settings.coach ? 'on' : ''}">🔊 Coach</button></div></div>
+      <div class="tempo"><div class="lab"><div><div class="small mute" id="tsum">Tempo</div><div class="big" id="tlabel">—</div></div><div class="cnt" id="tcount"></div></div><div class="tbar" id="tbar"></div></div></div>
+      <div class="legend"><span class="chip"><i style="background:var(--hot)"></i> feel it here</span><span class="chip"><i style="background:var(--good)"></i> neutral spine / target angle</span><span class="chip"><i style="background:var(--warn)"></i> live joint angle</span><span class="chip"><i style="background:#60a5fa"></i> path / reference</span><span class="chip"><i style="background:var(--mute);opacity:.4"></i> ghost = end position</span></div>`;
+  }
+  function detailHtml(ex) {
+    return `<div class="card det">
+      <h3>📐 Setup & angles</h3><ul>${ex.setup.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      <h3>🎬 Movement & tempo</h3><ul>${ex.move.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      <h3>🔥 You should feel it in</h3><p style="margin:4px 0">${esc(ex.feel)}</p>
+      <h3>⚠️ Cautions</h3><ul class="caut">${ex.cautions.map((c) => `<li class="${c.back ? 'back' : ''}">${esc(c.t)}</li>`).join('')}</ul>
+      <a class="btn sm" style="margin-top:10px" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(ex.demo || ex.name + ' proper form')}">▶ Watch a real demo video</a>
+    </div>`;
+  }
+  function viewExercise(exId, idx) {
+    const ex = X[exId];
+    if (!ex) return `<p>Exercise not found. <a href="#/">Back</a></p>`;
+    const preview = idx === 'v';
+    const item = findItem(exId, idx);
+    const s = session();
+    exCtx = { exId, item, idx };
+    const backLumbar = ex.cautions.filter((c) => c.back);
+    let h = `<div class="top"><a class="back" href="${preview ? 'javascript:history.back()' : '#/'}">‹ ${preview ? 'Back' : 'Today'}</a></div>
+      <h1 style="font-size:24px">${esc(ex.name)}</h1><div class="mute small" style="margin-bottom:8px">${esc(ex.muscle)} · ${esc(ex.equip)}</div>`;
+    if (ex.lumbar && !preview) h += `<div class="warncard"><h3>⚠ Lower-back alert — read before your first set</h3><ul>${backLumbar.map((c) => `<li>${esc(c.t)}</li>`).join('')}</ul><div class="small mute" style="margin-top:6px">Stop the moment your lower back rounds, arches or tightens. Use the “Something hurts” button if anything feels wrong.</div></div>`;
+    h += stageHtml(ex);
+    if (!preview) h += logHtml(exId, item, s);
+    h += detailHtml(ex);
+    const ch = chainOf(exId);
+    if (ch) h += `<div class="card small"><b>🔄 Rotation family:</b> ${ch.ids.map((i) => (i === exId ? `<b>${esc(X[i].name)}</b>` : `<a href="#/ex/${i}/v">${esc(X[i].name)}</a>`)).join(' → ')}<div class="mute">The app suggests a swap every ${S.settings.rotWeeks} weeks for variety and joint health.</div></div>`;
+    const hist = history(exId).slice(-4).reverse();
+    if (hist.length) h += `<div class="card"><h3>History</h3><table><tr><th>Date</th><th>Sets</th></tr>${hist.map((x) => `<tr><td>${niceDate(x.date)}</td><td>${x.sets.map((st) => (isCardio(ex) ? `${st.r} min` : `${st.w ? st.w + '×' : ''}${st.r}`)).join(', ')}</td></tr>`).join('')}</table><a class="small" href="#/progress/${exId}">See chart ›</a></div>`;
+    return h;
+  }
+  function logHtml(exId, item, s) {
+    const ex = X[exId];
+    if (s.mode === 'stopped') return `<div class="warncard"><b>Session stopped</b> after lower-back pain. No more sets today.</div>`;
+    if (s.stopped[exId]) return `<div class="warncard"><h3>⛔ Exercise stopped</h3><div class="small">${esc(s.stopped[exId])}</div><button class="btn sm" style="margin-top:8px" data-act="unstopEx">Resume this exercise</button></div>`;
+    const logged = s.sets[exId] || [];
+    if (isCardio(ex)) {
+      const mins = cardioMinutes(ex, item);
+      const l = logged[0];
+      return `<div class="card"><div class="row between"><h3 style="margin:0">Today: ${mins}${ex.minutesMax && !ex.minutesWeeklyAdd ? '–' + ex.minutesMax : ''} min</h3>${ex.minutesWeeklyAdd ? `<span class="chip">+${ex.minutesWeeklyAdd} min/week, max ${ex.minutesMax}</span>` : ''}</div>
+        <div class="row" style="margin-top:10px"><button class="btn pri grow" data-cardio="${mins}">Start ${mins}-min timer</button></div>
+        <div class="setrow ${l ? 'logged' : ''}" data-i="0" style="grid-template-columns:1fr 52px"><div class="step"><button data-d="-1">−</button><input inputmode="decimal" data-f="r" value="${l ? l.r : mins}"><small>min</small><button data-d="1">+</button></div><button class="go" data-log="0">${l ? '✓' : '✓'}</button></div>
+        ${l ? '<div class="small mute">Logged. Nice and easy does it.</div>' : ''}</div>`;
+    }
+    const n = planSets(ex, item);
+    const prog = progression(exId);
+    const cap = capFor(ex);
+    const unit = ex.type === 'time' ? 'sec' : ex.type === 'perSide' ? 'reps/side' : 'reps';
+    const target = ex.amrap ? '2 reps short of max' : `${ex.reps[0] === ex.reps[1] ? ex.reps[0] : ex.reps.join('–')} ${unit}`;
+    const w = usesWeight(ex);
+    let h = `<div class="card"><div class="row between wrap"><h3 style="margin:0">${n} sets × ${esc(target)}</h3><span class="chip">${week() <= 2 && !ex.fixedSets ? 'Week ' + week() + ': 2 sets' : 'Rest ' + (ex.rest || S.settings.rest) + ' s'}</span></div>`;
+    if (ex.startNote && !history(exId).length) h += `<div class="small mute" style="margin-top:4px">Starting weight: ${esc(ex.startNote)}</div>`;
+    if (item && item.lighter) h += `<div class="small mute" style="margin-top:4px">About 10% lighter than Monday, slow and controlled.</div>`;
+    if (prog && prog.next) h += `<div class="infocard small" style="margin:8px 0 0">📈 <b>Ready to progress:</b> you hit the top of the range on every set two sessions in a row. Try <b>${prog.next} kg</b> (smallest jump). Same rules: 2 reps in reserve.</div>`;
+    if (prog && prog.capped) h += `<div class="yellowcard small" style="margin:8px 0 0">You're at your safety cap of <b>${prog.cap} kg</b>. Stay here until you raise the cap yourself in Settings.</div>`;
+    if (cap !== null && cap !== undefined) h += `<div class="small mute" style="margin-top:4px">🔒 Safety cap: ${cap ? cap + ' kg' : 'bodyweight only'} (change in Settings)</div>`;
+    h += `<div class="hdr" style="margin-top:10px"><span>Set</span><span>${w ? 'kg' + (ex.each ? ' each' : '') : ''}</span><span>${unit}</span><span></span></div><div class="sets">`;
+    for (let i = 0; i < n; i++) {
+      const l = logged[i];
+      const p = l || prefill(exId, i, item);
+      const eff = l ? FP.effort.find((e) => e.v === l.e) : null;
+      h += `<div class="setrow ${l ? 'logged' : ''}" data-i="${i}"><div class="n">${i + 1}</div>
+        ${w ? `<div class="step"><button data-d="-1" data-f2="w">−</button><input inputmode="decimal" data-f="w" value="${p.w}"><button data-d="1" data-f2="w">+</button></div>` : `<div class="mute small" style="text-align:center">bodyweight</div>`}
+        <div class="step"><button data-d="-1" data-f2="r">−</button><input inputmode="numeric" data-f="r" value="${p.r}">${ex.type === 'time' ? `<button data-stopwatch="${i}" title="timer">⏱</button>` : `<button data-d="1" data-f2="r">+</button>`}</div>
+        <div><button class="go" data-log="${i}">${l ? '✓' : '✓'}</button>${eff ? `<span class="eff">${esc(eff.label)}</span>` : ''}</div></div>`;
+    }
+    h += `</div>`;
+    if (logged.length > n) h += `<div class="small mute">+${logged.length - n} extra set(s) logged.</div>`;
+    if (logged.some((x) => x.e === 0)) h += `<div class="warncard small" style="margin-top:8px"><b>Failure reported.</b> Next time drop the weight or stop 2 reps earlier. Training to failure is what caused the bad soreness before.</div>`;
+    h += `<div class="small mute" style="margin-top:8px">Stop every set with ~2 reps still in the tank. After each set you'll rate the effort and the rest timer starts.</div></div>`;
+    return h;
+  }
+  function viewSuggestion(dow, idx) {
+    const sg = (FP.suggestions[dow] || [])[idx];
+    if (!sg) return `<p>Suggestion not found. <a href="#/">Back</a></p>`;
+    const ex = X[sg.ex];
+    const unit = ex.type === 'time' ? 's' : ex.type === 'perSide' ? '/side' : '';
+    return `<div class="top"><a class="back" href="#/">‹ Today</a></div>
+      <div class="kicker" style="color:var(--acc);font-weight:700;font-size:12px;letter-spacing:.1em">OPTIONAL SUGGESTION · ${DAYF[dow].toUpperCase()}</div>
+      <h1 style="font-size:24px">${esc(ex.name)}</h1><div class="mute small">${esc(ex.muscle)} · ${esc(ex.equip)}</div>
+      <div class="infocard"><b>Why it's suggested:</b> ${esc(sg.why)}
+        <div class="small" style="margin-top:6px"><b>${sg.mode === 'swap' ? 'Swap' : 'Add'}:</b> ${sg.mode === 'swap' ? `replaces ${esc(X[sg.replaces].name)}` : `added after ${esc(X[sg.after].name)}, before the cardio finish`} · <b>${sg.sets || ex.sets} × ${ex.reps[0] === ex.reps[1] ? ex.reps[0] : ex.reps.join('–')}${unit}</b>${usesWeight(ex) && ex.start ? ` · start ${esc(ex.startNote || ex.start + ' kg')}` : ''}</div></div>
+      ${stageHtml(ex)}${detailHtml(ex)}
+      <div class="small mute" style="margin:8px 0">${esc(FP.suggestNote)}</div>
+      <div class="grid2"><button class="btn pri" data-sug="accept" data-dow="${dow}" data-idx="${idx}">${sg.mode === 'swap' ? 'Swap' : 'Add to this day'}</button><button class="btn" data-sug="trial" data-dow="${dow}" data-idx="${idx}">Trial for 2 weeks</button></div>
+      <button class="btn ghost block" style="margin-top:8px" data-sug="no" data-dow="${dow}" data-idx="${idx}">Not now</button>`;
+  }
+
+  // ---------------- PLAN ----------------
+  function viewPlan() {
+    const t = new Date().getDay();
+    let h = `<h1>Your plan</h1><div class="mute">6-day split · every muscle twice a week · Week ${week()}</div>`;
+    [1, 2, 3, 4, 5, 6, 0].forEach((d) => {
+      const D = FP.days[d], items = dayItems(d);
+      h += `<a class="daytile ${d === t ? 'today' : ''}" href="#/day/${d}"><div class="d">${DAYN[d]}</div><div class="grow"><b>${esc(D.name)}</b> <span class="small mute">· ${esc(D.focus)}</span><div class="small mute">${D.rest ? 'Rest, walk, stretch' : items.map((i) => esc(X[i.ex].name)).join(' · ')}</div></div><span class="chev">›</span></a>`;
+    });
+    h += `<a class="btn block" style="margin-top:12px" href="#/lib">📚 Exercise library (${Object.keys(X).length} animated demos)</a>`;
+    h += `<div class="card small"><h3>Rules for every day</h3><ul style="padding-left:18px;margin:0">
+      <li>Weeks 1–2: only 2 sets per exercise. Week 3 onward: 3 sets.</li><li>Stop every set with 2 reps in the tank. Never train to failure.</li>
+      <li>Add the smallest jump only after hitting the top rep range on every set, 2 sessions in a row.</li><li>Leg caps: press ${S.settings.caps.leg_press} kg · extension ${S.settings.caps.leg_extension} kg · curl ${S.settings.caps.leg_curl} kg.</li>
+      <li>No deadlifts or heavy barbell work until someone has checked your form in person.</li><li>Muscle burn is fine. Sharp joint pain, numbness or tingling: stop that exercise.</li>
+      <li>Rest 60–90 s. Tempo about 2 s up, 1 s squeeze, 3 s down. Breathe out on effort.</li><li>Daily: 3 L water, 8–10k steps, 7–8 h sleep.</li></ul></div>`;
+    return h;
+  }
+  function viewDayPreview(d) {
+    const D = FP.days[d]; if (!D) return '<p>Not found</p>';
+    const items = dayItems(d), s = peekSession();
+    let h = `<div class="top"><a class="back" href="#/plan">‹ Plan</a></div><div class="kicker" style="color:var(--acc);font-weight:700;font-size:12px;letter-spacing:.1em">${DAYF[d].toUpperCase()}</div><h1>${esc(D.name)}</h1><div class="mute">${esc(D.focus)}${D.mins ? ' · about ' + D.mins + ' min' : ''}</div>`;
+    if (D.note) h += `<div class="infocard small">${esc(D.note)}</div>`;
+    if (D.warm) h += `<h2>${esc(FP.warmups[D.warm].name)}</h2><div class="card tight small">${FP.warmups[D.warm].items.map((w) => `<div class="check"><div class="grow"><b>${esc(w.name)}</b> · ${esc(w.dose)}</div></div>`).join('')}</div>`;
+    if (items.length) h += `<h2>Exercises</h2>` + items.map((it) => `<a class="ex" href="#/ex/${it.ex}/v"><div class="thumb" data-thumb="${it.ex}"></div><div class="grow"><div class="nm">${esc(X[it.ex].name)}</div><div class="meta">${esc(X[it.ex].muscle)}</div>${X[it.ex].lumbar ? '<span class="chip back">⚠ lower back</span>' : ''}</div><span class="chev">›</span></a>`).join('');
+    if (D.cardio) h += `<h2>Cardio finish</h2><div class="card small">${esc(X[D.cardio.ex].name)} · ${D.cardio.minutes}${D.cardio.minutesMax ? '–' + D.cardio.minutesMax : ''} min. ${esc(D.cardio.note || '')}</div>`;
+    if (D.cool) h += `<h2>${esc(FP.cooldowns[D.cool].name)}</h2><div class="card tight small">${FP.cooldowns[D.cool].items.map((w) => `<div class="check"><div class="grow"><b>${esc(w.name)}</b> · ${esc(w.dose)}</div></div>`).join('')}</div>`;
+    if (!D.rest && (!s || s.dow !== d)) h += `<button class="btn pri block" style="margin-top:14px" data-doday="${d}">Do this workout today instead</button>`;
+    return h;
+  }
+  function viewLibrary() {
+    return `<div class="top"><a class="back" href="#/plan">‹ Plan</a></div><h1>Exercise library</h1><div class="mute">Tap any exercise for the animated demo and full form guide.</div>` +
+      Object.entries(X).map(([id, ex]) => `<a class="ex" href="#/ex/${id}/v"><div class="thumb" data-thumb="${id}"></div><div class="grow"><div class="nm">${esc(ex.name)}</div><div class="meta">${esc(ex.muscle)}</div>${ex.lumbar ? '<span class="chip back">⚠ lower back</span>' : ''}</div><span class="chev">›</span></a>`).join('');
+  }
+
+  // ---------------- PROGRESS ----------------
+  function lineChart(pts, opts) {
+    opts = opts || {};
+    const W = 320, H = opts.h || 150, P = { l: 30, r: 10, t: 12, b: 22 };
+    if (!pts.length) return `<div class="mute small">No data yet.</div>`;
+    const ys = pts.map((p) => p.y).concat(opts.y2 ? pts.map((p) => p.y2 || 0) : []);
+    let lo = Math.min(...ys), hi = Math.max(...ys); if (lo === hi) { lo -= 1; hi += 1; }
+    const pad2 = (hi - lo) * 0.15; lo -= pad2; hi += pad2;
+    const X2 = (i) => P.l + (pts.length === 1 ? (W - P.l - P.r) / 2 : (i * (W - P.l - P.r)) / (pts.length - 1));
+    const Y = (v) => P.t + (1 - (v - lo) / (hi - lo)) * (H - P.t - P.b);
+    const path = pts.map((p, i) => `${i ? 'L' : 'M'}${X2(i).toFixed(1)},${Y(p.y).toFixed(1)}`).join('');
+    const path2 = opts.y2 ? pts.map((p, i) => `${i ? 'L' : 'M'}${X2(i).toFixed(1)},${Y(p.y2).toFixed(1)}`).join('') : '';
+    const ticks = [lo + pad2, (lo + hi) / 2, hi - pad2];
+    return `<div class="chart"><svg viewBox="0 0 ${W} ${H}">${ticks.map((t) => `<line class="ax" x1="${P.l}" x2="${W - P.r}" y1="${Y(t)}" y2="${Y(t)}"/><text x="2" y="${Y(t) + 3}">${Math.round(t * 10) / 10}</text>`).join('')}
+      ${path2 ? `<path class="ln2" d="${path2}"/>` : ''}<path class="ln" d="${path}"/>${pts.map((p, i) => `<circle class="dot" cx="${X2(i)}" cy="${Y(p.y)}" r="3"/>`).join('')}
+      <text x="${P.l}" y="${H - 6}">${esc(pts[0].x)}</text><text x="${W - P.r}" y="${H - 6}" text-anchor="end">${esc(pts[pts.length - 1].x)}</text></svg></div>`;
+  }
+  function barChart(pts) {
+    const W = 320, H = 140, P = { l: 6, r: 6, t: 14, b: 22 };
+    const hi = Math.max(1, ...pts.map((p) => p.y));
+    const bw = (W - P.l - P.r) / pts.length;
+    return `<div class="chart"><svg viewBox="0 0 ${W} ${H}">${pts.map((p, i) => { const h = (p.y / hi) * (H - P.t - P.b); return `<rect class="bar" x="${P.l + i * bw + 4}" y="${H - P.b - h}" width="${bw - 8}" height="${Math.max(h, 1)}" rx="4" opacity="${i === pts.length - 1 ? 1 : 0.55}"/><text x="${P.l + i * bw + bw / 2}" y="${H - 8}" text-anchor="middle">${esc(p.x)}</text>${p.y ? `<text x="${P.l + i * bw + bw / 2}" y="${H - P.b - h - 3}" text-anchor="middle">${p.y >= 1000 ? (p.y / 1000).toFixed(1) + 't' : Math.round(p.y)}</text>` : ''}`; }).join('')}</svg></div>`;
+  }
+  function streak() {
+    let k = todayKey(), n = 0;
+    if (!attended(peekSession(k))) k = addDays(k, -1);
+    for (let i = 0; i < 400; i++) {
+      const dow = fromKey(k).getDay();
+      if (dow !== 0) { if (attended(S.sessions[k])) n++; else break; }
+      k = addDays(k, -1);
+      if (k < S.created && k < S.startDate) break;
+    }
+    return n;
+  }
+  function volumeOf(s) { let v = 0; Object.entries(s.sets || {}).forEach(([id, arr]) => { if (X[id] && !isCardio(X[id])) arr.forEach((x) => (v += (x.w || 0) * (x.r || 0) * (X[id].each ? 2 : 1))); }); return v; }
+  function viewProgress(sel) {
+    const keys = Object.keys(S.sessions).sort();
+    const att = keys.filter((k) => attended(S.sessions[k]));
+    const mon = mondayOf(todayKey());
+    const thisWeek = att.filter((k) => k >= mon).length;
+    const weeks = []; for (let i = 7; i >= 0; i--) { const ws = addDays(mon, -7 * i); const we = addDays(ws, 7); let v = 0; keys.filter((k) => k >= ws && k < we).forEach((k) => (v += volumeOf(S.sessions[k]))); weeks.push({ x: i ? '-' + i + 'w' : 'now', y: v }); }
+    let heat = ''; const start = addDays(mon, -7 * 11);
+    for (let i = 0; i < 84; i++) { const k = addDays(start, i); const s = S.sessions[k]; const dow = fromKey(k).getDay(); const cls = k > todayKey() ? '' : dow === 0 ? 'rest' : attended(s) ? (s.done ? 'l2' : 'l1') : ''; heat += `<i class="${cls}" title="${k}"></i>`; }
+    // heat is column-major starting Monday: reorder rows Mon..Sun
+    const exIds = Object.keys(X).filter((id) => history(id).length);
+    sel = sel && X[sel] ? sel : exIds[0];
+    let exChart = '<div class="mute small">Log a few sets and your charts appear here.</div>';
+    if (sel) {
+      const ex = X[sel], hist = history(sel);
+      if (isCardio(ex)) exChart = lineChart(hist.map((hh) => ({ x: hh.date.slice(5), y: hh.sets.reduce((a, b) => a + (b.r || 0), 0) })));
+      else {
+        exChart = `<div class="small mute">${usesWeight(ex) ? 'Top weight (kg) — solid · ' : ''}Best reps — dashed</div>` +
+          lineChart(hist.map((hh) => ({ x: hh.date.slice(5), y: usesWeight(ex) ? Math.max(...hh.sets.map((x) => x.w || 0)) : Math.max(...hh.sets.map((x) => x.r || 0)), y2: Math.max(...hh.sets.map((x) => x.r || 0)) })), { y2: usesWeight(ex) });
+        exChart += `<table style="margin-top:8px"><tr><th>Date</th><th>Sets</th><th>Volume</th></tr>${hist.slice(-6).reverse().map((hh) => `<tr><td>${niceDate(hh.date)}</td><td>${hh.sets.map((x) => (x.w ? x.w + '×' : '') + x.r + (x.e === 0 ? '⚠' : '')).join(', ')}</td><td>${Math.round(hh.sets.reduce((a, x) => a + (x.w || 0) * (x.r || 0), 0))}</td></tr>`).join('')}</table>`;
+      }
+    }
+    const body = S.body.slice().sort((a, b) => (a.date < b.date ? -1 : 1));
+    return `<h1>Progress</h1><div class="mute">Week ${week()} of your plan</div>
+      <div class="tiles" style="margin-top:12px"><div class="tile"><b>🔥 ${streak()}</b><span>training-day streak (Sundays don't break it)</span></div><div class="tile"><b>${thisWeek}/6</b><span>workouts this week</span></div>
+      <div class="tile"><b>${att.length}</b><span>total workouts</span></div><div class="tile"><b>${Math.round(weeks[7].y).toLocaleString()}</b><span>kg lifted this week</span></div></div>
+      <h2>Attendance · last 12 weeks</h2><div class="card"><div class="heat">${heat}</div><div class="small mute" style="margin-top:6px">Rows: Mon → Sun. Bright = finished, dim = partly done, dashed = rest day.</div></div>
+      <h2>Weekly volume (kg × reps)</h2><div class="card">${barChart(weeks)}</div>
+      <h2>Exercise history</h2><div class="card"><select id="exsel">${exIds.length ? exIds.map((id) => `<option value="${id}" ${id === sel ? 'selected' : ''}>${esc(X[id].name)}</option>`).join('') : '<option>No exercises logged yet</option>'}</select><div style="margin-top:10px">${exChart}</div></div>
+      <h2>Body</h2><div class="card"><div class="grid2"><div><label class="f">Bodyweight (kg)</label><input type="number" inputmode="decimal" id="bw" step="0.1"></div><div><label class="f">Waist (cm)</label><input type="number" inputmode="decimal" id="bwaist" step="0.5"></div>
+      <div><label class="f">Chest (cm)</label><input type="number" inputmode="decimal" id="bchest" step="0.5"></div><div><label class="f">Arm (cm)</label><input type="number" inputmode="decimal" id="barm" step="0.5"></div></div>
+      <button class="btn pri block" style="margin-top:10px" data-act="body">Save today's measurements</button>
+      ${body.length ? `<div style="margin-top:12px" class="small mute">Bodyweight</div>${lineChart(body.filter((b) => b.weight).map((b) => ({ x: b.date.slice(5), y: b.weight })))}
+      ${body.some((b) => b.waist) ? `<div class="small mute">Waist</div>${lineChart(body.filter((b) => b.waist).map((b) => ({ x: b.date.slice(5), y: b.waist })))}` : ''}
+      <table><tr><th>Date</th><th>kg</th><th>Waist</th><th>Chest</th><th>Arm</th></tr>${body.slice(-8).reverse().map((b) => `<tr><td>${niceDate(b.date)}</td><td>${b.weight || ''}</td><td>${b.waist || ''}</td><td>${b.chest || ''}</td><td>${b.arm || ''}</td></tr>`).join('')}</table>` : ''}</div>`;
+  }
+
+  // ---------------- SETTINGS ----------------
+  function viewSettings() {
+    const st = S.settings;
+    return `<h1>Settings</h1>
+      <div class="card"><h3>Program</h3><label class="f">Week 1 started on (Monday)</label><input type="date" id="sdate" value="${S.startDate}">
+      <div class="small mute" style="margin-top:6px">You're in week ${week()}. Weeks 1–2 use 2 sets per exercise.</div>
+      <label class="f">Default rest between sets</label><div class="seg" id="restseg">${[60, 75, 90].map((v) => `<button data-rest="${v}" class="${st.rest === v ? 'on' : ''}">${v}s</button>`).join('')}</div>
+      <label class="f">Suggest exercise rotation every</label><div class="seg">${[4, 5, 6].map((v) => `<button data-rotw="${v}" class="${st.rotWeeks === v ? 'on' : ''}">${v} weeks</button>`).join('')}</div>
+      <label class="f">Voice cues (tempo coach & timers)</label><div class="seg">${[['1', 'On'], ['0', 'Off']].map(([v, l]) => `<button data-voice="${v}" class="${(st.voice ? '1' : '0') === v ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+      <div class="card"><h3>🔒 Leg weight caps</h3><div class="small mute">Safety limits from your plan. The app won't suggest going above these until you raise them here yourself.</div>
+      ${Object.entries(FP.caps).map(([k, c]) => `<label class="f">${esc(c.label)} — max kg</label><input type="number" inputmode="decimal" data-cap="${k}" value="${st.caps[k]}">`).join('')}</div>
+      <div class="card"><h3>Your data</h3><div class="small mute">Everything is stored only on this phone. Export a backup now and then so nothing is lost.</div>
+      <div class="grid2" style="margin-top:10px"><button class="btn" data-act="export">⬇ Export backup</button><label class="btn" style="cursor:pointer">⬆ Import<input type="file" accept="application/json,.json" id="imp" hidden></label></div>
+      <button class="btn ghost block" style="margin-top:8px;color:var(--bad)" data-act="reset">Erase all data</button></div>
+      <div class="card"><h3>📲 Install on iPhone</h3><ol class="small" style="padding-left:18px;margin:6px 0"><li>Open this page in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (square with an arrow).</li><li>Choose <b>Add to Home Screen</b>.</li><li>Open FormPilot from your home screen — it works offline at the gym.</li></ol></div>
+      <div class="card small mute"><h3 style="color:var(--text)">Disclaimer</h3>FormPilot is a training guide, not medical advice. It does not diagnose or treat anything. Stop and see a doctor or physiotherapist if you have sharp, worrying or lasting pain, or numbness or tingling.</div>
+      <p class="small mute" style="text-align:center">FormPilot · v1 · made with Claude Code</p>`;
+  }
+
+  // ---------------- pain flow ----------------
+  function painFlow() {
+    const exId = location.hash.startsWith('#/ex/') ? decodeURIComponent(location.hash.split('/')[2]) : null;
+    modal(`<h2>🩹 Something hurts</h2><div class="small mute" style="margin-bottom:10px">${exId ? 'During: <b>' + esc(X[exId].name) + '</b>' : 'Tell me where and what it feels like.'}</div>
+      <h3>Where?</h3><div class="grid2" id="pwhere">${[['back', 'Lower back'], ['joint', 'A joint (knee, shoulder, elbow, wrist, hip)'], ['neck', 'Neck'], ['muscle', 'In the muscle I’m training']].map(([v, l]) => `<button class="opt" data-w="${v}"><b>${l}</b></button>`).join('')}</div>
+      <h3 style="margin-top:12px">What does it feel like?</h3><div class="grid2" id="pwhat">${[['sharp', 'Sharp / stabbing'], ['numb', 'Numbness or tingling'], ['dull', 'Dull ache or tight'], ['burn', 'Muscle burn']].map(([v, l]) => `<button class="opt" data-k="${v}"><b>${l}</b></button>`).join('')}</div>
+      <div class="row" style="margin-top:14px"><button class="btn ghost grow" data-x="cancel">Cancel</button><button class="btn pri grow" data-x="go" disabled>Get advice</button></div>`, (m) => {
+      let where = null, what = null;
+      const upd = () => { $$('[data-w]', m).forEach((b) => b.classList.toggle('badopt', b.dataset.w === where)); $$('[data-k]', m).forEach((b) => b.classList.toggle('badopt', b.dataset.k === what)); $('[data-x=go]', m).disabled = !(where && what); };
+      $$('[data-w]', m).forEach((b) => (b.onclick = () => { where = b.dataset.w; upd(); }));
+      $$('[data-k]', m).forEach((b) => (b.onclick = () => { what = b.dataset.k; upd(); }));
+      $('[data-x=cancel]', m).onclick = closeModal;
+      $('[data-x=go]', m).onclick = () => painResult(where, what, exId);
+    });
+  }
+  function painResult(where, what, exId) {
+    const s = session();
+    s.pain.push({ t: Date.now(), where, what, ex: exId });
+    const doctor = `<p><b>Recommendation: see a doctor or physiotherapist</b> if it's sharp, doesn't settle within a few days, or you have numbness, tingling or weakness. Get urgent help for numbness around the groin or any loss of bladder/bowel control.</p>`;
+    let html;
+    if (where === 'back' && what !== 'burn') {
+      s.mode = 'stopped'; logEvent('stop_session', { where, what, ex: exId });
+      html = `<h2>⛔ Stop the whole session</h2><p>Lower-back pain means we end today's workout now. Don't push through it — that's how a small strain becomes a long one.</p><ul><li>Walk gently if it feels OK; avoid bending and lifting today.</li><li>Lie on your back with knees bent if that eases it.</li></ul>${doctor}`;
+      buzz([200, 100, 200]);
+    } else if (what === 'sharp' || what === 'numb' || (where === 'joint' && what !== 'burn') || where === 'neck' && what !== 'burn') {
+      if (exId) s.stopped[exId] = `Stopped: ${what === 'numb' ? 'numbness/tingling' : what + ' pain'} in ${where === 'joint' ? 'a joint' : where}. Skip it for today.`;
+      logEvent('stop_exercise', { where, what, ex: exId });
+      html = `<h2>✋ Stop this exercise</h2><p>${what === 'numb' ? 'Numbness or tingling can mean a nerve is irritated.' : 'Sharp or joint pain is a signal to stop, not a challenge.'} ${exId ? `<b>${esc(X[exId].name)}</b> is done for today.` : 'Stop what you were doing.'} You can carry on with other exercises only if they are completely pain-free.</p>${doctor}`;
+    } else {
+      html = `<h2>👍 That sounds like normal training</h2><p>A muscle burn or mild ache in the muscle you're working is expected. Keep going carefully:</p><ul><li>Drop the weight about 10–20%.</li><li>Keep 2–3 reps in reserve.</li><li>If it turns sharp, spreads, or you feel numbness — press this button again.</li></ul>`;
+    }
+    save();
+    modal(html + `<button class="btn pri block" style="margin-top:10px" id="pok">OK</button>`, (m) => { m.dataset.sticky = '1'; $('#pok', m).onclick = () => { closeModal(); route(); }; });
+  }
+
+  // ---------------- mount: wire events ----------------
+  function mountThumbs() {
+    $$('[data-thumb]').forEach((el) => { const ex = X[el.dataset.thumb]; const an = ex.altAnims ? Object.values(ex.altAnims)[0] : ex.anim; const v = an.side || an.front; anims.push(new FPAnim.Animator(el, v, { tempo: ex.tempo, mini: true })); });
+  }
+  function mountStage(exId) {
+    const ex = X[exId]; const el = $('#stage'); if (!el) return;
+    let cur = null, speed = 1;
+    const pick = (key) => { if (key.startsWith('alt:')) { const an = ex.altAnims[key.slice(4)]; return an.side || an.front; } return ex.anim[key]; };
+    const start = (key) => {
+      if (cur) cur.destroy();
+      cur = new FPAnim.Animator(el, pick(key), { tempo: ex.tempo }); cur.setSpeed(speed); anims.push(cur);
+      const bar = $('#tbar'), lab = $('#tlabel'), cnt = $('#tcount');
+      $('#tsum').textContent = cur.tl.cycle ? 'Steady rhythm' : 'Tempo · ' + cur.tl.steps.filter((x) => x.kind !== 'rest' && x.label).map((x) => `${x.label.toLowerCase()} ${x.d} s`).join(' · ');
+      bar.innerHTML = cur.tl.cycle ? '<div style="flex:1"><i></i></div>' : cur.tl.steps.map((s) => `<div style="flex:${s.d}"><i></i></div>`).join('');
+      cur.onTick = (st, tl) => {
+        lab.textContent = st.step.label || '';
+        cnt.textContent = tl.cycle ? '' : Math.max(1, Math.ceil(st.remain / 1));
+        const segs = bar.children;
+        for (let i = 0; i < segs.length; i++) segs[i].firstChild.style.width = (tl.cycle ? st.stepT * 100 : i < st.stepIdx ? 100 : i === st.stepIdx ? st.stepT * 100 : 0) + '%';
+      };
+      cur.onStep = (step) => { if (S.settings.coach && step.label) { beep(step.kind === 'up' ? 880 : step.kind === 'down' ? 520 : step.kind === 'hold' ? 700 : 400, 0.12); if (step.label && step.kind !== 'rest') say(step.label.toLowerCase()); } };
+    };
+    const first = $('#views button');
+    start(first && first.dataset.view ? first.dataset.view : ex.anim.side ? 'side' : 'front');
+    $$('#views button[data-view]').forEach((b) => (b.onclick = () => { $$('#views button').forEach((x) => x.classList.remove('on')); b.classList.add('on'); start(b.dataset.view); }));
+    $$('[data-ctl]').forEach((b) => (b.onclick = () => {
+      if (b.dataset.ctl === 'play') b.textContent = cur.toggle() ? '❚❚' : '▶';
+      if (b.dataset.ctl === 'speed') { speed = speed === 1 ? 0.5 : 1; cur.setSpeed(speed); b.textContent = speed + '×'; }
+      if (b.dataset.ctl === 'coach') { S.settings.coach = !S.settings.coach; save(); b.classList.toggle('on', S.settings.coach); audio(); if (S.settings.coach) { say('Tempo coach on'); toast('Tempo coach on — beeps and voice follow the animation'); } }
+    }));
+  }
+  function mountLog(exId, item) {
+    const ex = X[exId];
+    $$('.setrow').forEach((row) => {
+      const i = Number(row.dataset.i);
+      $$('[data-d]', row).forEach((b) => (b.onclick = () => {
+        const f = b.dataset.f2 || 'r', inp = $(`[data-f=${f}]`, row);
+        const stepv = f === 'w' ? ex.inc || 1 : 1;
+        let v = Math.max(0, Math.round((Number(inp.value || 0) + Number(b.dataset.d) * stepv) * 100) / 100);
+        const cap = capFor(ex);
+        if (f === 'w' && cap !== null && cap !== undefined && v > cap) { v = cap; toast(`Safety cap: ${cap ? cap + ' kg' : 'bodyweight only'}. Raise it in Settings when ready.`); }
+        inp.value = v;
+      }));
+      const sw = $('[data-stopwatch]', row);
+      if (sw) sw.onclick = () => {
+        const tgt = ex.reps[1] || 30;
+        startTimer(tgt, `${ex.name} · hold`, { onDone: () => { $('[data-f=r]', row).value = tgt; toast('Time! Now tap ✓ to log it.'); } });
+      };
+      $('[data-log]', row).onclick = () => {
+        const s = session();
+        const wv = $('[data-f=w]', row), rv = $('[data-f=r]', row);
+        let w = wv ? Number(wv.value || 0) : 0; const r = Number(rv.value || 0);
+        const cap = capFor(ex);
+        if (cap !== null && cap !== undefined && w > cap) { w = cap; toast(`Capped at ${cap} kg for safety.`); }
+        if (!r) return toast(isCardio(ex) ? 'Enter minutes first' : 'Enter reps first');
+        if (isCardio(ex)) { s.sets[exId] = [{ w: 0, r, e: 2, t: Date.now() }]; s.checks['c_' + exId] = true; save(); toast('Cardio logged ✓'); route(); return; }
+        effortSheet((e) => {
+          s.sets[exId] = s.sets[exId] || [];
+          s.sets[exId][i] = { w, r, e, t: Date.now() };
+          s.sets[exId] = s.sets[exId].filter(Boolean);
+          save();
+          const n = planSets(ex, item);
+          const doneN = s.sets[exId].length;
+          route();
+          if (e === 0) {
+            modal(`<h2>⚠ Failure flagged</h2><p>Your plan says <b>never train to failure</b> — stop every set with about 2 reps left. Going to failure is what left you unable to walk before.</p><ul><li>Next set: drop the weight about 10%, or stop 2 reps earlier.</li><li>If anything hurts sharply, use the “Something hurts” button.</li></ul><button class="btn pri block" id="fok">Got it</button>`, (m) => { $('#fok', m).onclick = () => { closeModal(); if (doneN < n) startTimer(ex.rest || S.settings.rest, 'Rest', { next: `Set ${doneN + 1} of ${n}` }); }; });
+          } else if (doneN < n) {
+            startTimer(ex.rest || S.settings.rest, 'Rest', { next: `Set ${doneN + 1} of ${n}` });
+          } else { toast(`${ex.name} done ✓`); beep(1046, 0.15); setTimeout(() => beep(1318, 0.2), 140); }
+        });
+      };
+    });
+  }
+  function effortSheet(cb) {
+    modal(`<h2>How hard was that set?</h2><div class="small mute" style="margin-bottom:10px">Aim for “Just right” — about 2 reps left in the tank.</div>
+      <div class="grid2">${FP.effort.map((e) => `<button class="opt ${e.v === 0 ? 'badopt' : ''}" data-e="${e.v}"><b>${e.label}</b><span>${e.sub}</span></button>`).join('')}</div>`, (m) => {
+      $$('[data-e]', m).forEach((b) => (b.onclick = () => { closeModal(); cb(Number(b.dataset.e)); }));
+    });
+  }
+
+  function mount(p, a, b) {
+    mountThumbs();
+    const app = $('#app');
+    // checklists
+    $$('[data-check]', app).forEach((btn) => (btn.onclick = () => { const s = session(), k = btn.dataset.check; s.checks[k] = !s.checks[k]; if (!s.checks[k]) delete s.checks[k]; save(); if (s.checks[k]) buzz(20); route(); restoreScroll(); }));
+    $$('[data-stretch]', app).forEach((btn) => (btn.onclick = () => {
+      const k = btn.dataset.stretch, m = todayModel();
+      const list = k[0] === 'w' ? m.warm : FP.days[m.dow].rest ? FP.cooldowns.sunday : m.cool; const it = list.items[Number(k.slice(1))];
+      startTimer(it.secs, it.name, { sides: sidesFrom(it.dose), onDone: () => { const s = session(); s.checks[k] = true; save(); route(); restoreScroll(); } });
+    }));
+    $$('[data-cardio]', app).forEach((btn) => (btn.onclick = () => { const mins = Number(btn.dataset.cardio); keepAwake(); startTimer(mins * 60, 'Cardio', { onDone: () => { const s = session(); if (p === 'ex') { s.sets[a] = [{ w: 0, r: mins, e: 2, t: Date.now() }]; s.checks['c_' + a] = true; } else s.checks.cardio = true; save(); route(); } }); }));
+    $$('[data-daily]', app).forEach((btn) => (btn.onclick = () => { const k = todayKey(); S.daily[k] = S.daily[k] || {}; S.daily[k][btn.dataset.daily] = !S.daily[k][btn.dataset.daily]; save(); route(); restoreScroll(); }));
+    $$('[data-sore]', app).forEach((btn) => (btn.onclick = () => {
+      const s = session(), v = Number(btn.dataset.sore); s.soreness = v; if (v === 5) { s.mode = 'light'; logEvent('light_day', { soreness: v }); }
+      save(); route();
+      if (v === 5) toast('Switched to a recovery day 🛌'); else if (v <= 2) toast("Let's go 💪"); keepAwake();
+    }));
+    $$('[data-rot]', app).forEach((btn) => (btn.onclick = () => { const slot = btn.dataset.rot, next = btn.dataset.next; logEvent('rotation', { slot, from: S.rot[slot] || null, to: next }); S.rot[slot] = next; S.rotStart[slot] = todayKey(); save(); toast('Swapped ✓'); route(); }));
+    $$('[data-rotkeep]', app).forEach((btn) => (btn.onclick = () => { const slot = btn.dataset.rotkeep; S.rotStart[slot] = todayKey(); logEvent('rotation_keep', { slot }); save(); toast(`OK — I'll ask again in ${S.settings.rotWeeks} weeks`); route(); }));
+    $$('[data-trial]', app).forEach((btn) => (btn.onclick = () => {
+      const dow = curDow(), cu = S.custom[dow], keep = btn.dataset.trial === 'keep', kind = btn.dataset.kind, k = btn.dataset.k;
+      if (kind === 'add') { const a = cu.adds[Number(k)]; logEvent('trial_' + (keep ? 'keep' : 'drop'), { dow, ex: a.ex }); if (keep) a.trialUntil = null; else cu.adds.splice(Number(k), 1); }
+      else { const sw = cu.swaps[k]; logEvent('trial_' + (keep ? 'keep' : 'drop'), { dow, ex: sw.ex }); if (keep) sw.trialUntil = null; else delete cu.swaps[k]; }
+      save(); toast(keep ? 'Kept ✓' : 'Dropped — back to the original'); route();
+    }));
+    $$('[data-sug]', app).forEach((btn) => (btn.onclick = () => {
+      const dow = Number(btn.dataset.dow), sg = FP.suggestions[dow][Number(btn.dataset.idx)], act = btn.dataset.sug;
+      S.custom[dow] = S.custom[dow] || { adds: [], swaps: {} };
+      const cu = S.custom[dow]; cu.adds = cu.adds || []; cu.swaps = cu.swaps || {};
+      if (act === 'no') { S.sugHide[dow + ':' + sg.ex] = addDays(todayKey(), 28); logEvent('suggestion_not_now', { dow, ex: sg.ex }); save(); toast("OK — I won't suggest it for 4 weeks"); location.hash = '#/'; return; }
+      const trialUntil = act === 'trial' ? addDays(todayKey(), 14) : null;
+      if (sg.mode === 'swap') cu.swaps[sg.replaces] = { ex: sg.ex, since: todayKey(), trialUntil };
+      else cu.adds.push({ ex: sg.ex, after: sg.after, sets: sg.sets || null, since: todayKey(), trialUntil });
+      logEvent('suggestion_' + act, { dow, ex: sg.ex, mode: sg.mode });
+      save(); toast(act === 'trial' ? 'Added for a 2-week trial ✓' : sg.mode === 'swap' ? 'Swapped ✓' : 'Added ✓'); location.hash = '#/';
+    }));
+    $$('[data-doday]', app).forEach((btn) => (btn.onclick = () => { const s = session(); s.dow = Number(btn.dataset.doday); save(); location.hash = '#/'; }));
+    $$('[data-act]', app).forEach((btn) => (btn.onclick = () => actions[btn.dataset.act] && actions[btn.dataset.act](btn)));
+    if (p === 'ex' || p === 'sug') { mountStage(p === 'ex' ? decodeURIComponent(a) : FP.suggestions[Number(a)][Number(b)].ex); }
+    if (p === 'ex' && exCtx) { mountLog(exCtx.exId, exCtx.item); keepAwake(); }
+    if (p === 'progress') { const sel = $('#exsel'); if (sel) sel.onchange = () => (location.hash = '#/progress/' + sel.value); }
+    if (p === 'settings') mountSettings();
+  }
+  let lastScroll = 0;
+  window.addEventListener('scroll', () => (lastScroll = window.scrollY), { passive: true });
+  function restoreScroll() { const y = lastScroll; requestAnimationFrame(() => window.scrollTo(0, y)); }
+  // keep scroll position across re-renders of the same page
+  const _route = route;
+  route = function () { const y = window.scrollY, h = location.hash; _route(); if (h === routeHash) window.scrollTo(0, y); routeHash = h; };
+  let routeHash = null;
+
+  const actions = {
+    finish() {
+      const m = todayModel(); const s = m.s; s.done = true; save();
+      const sets = Object.values(s.sets).reduce((a, x) => a + x.length, 0);
+      beep(784, 0.12); setTimeout(() => beep(988, 0.12), 120); setTimeout(() => beep(1318, 0.3), 240);
+      modal(`<div class="celebrate">🏆</div><h2 style="text-align:center">Workout complete!</h2>
+        <div class="tiles"><div class="tile"><b>${sets}</b><span>sets logged</span></div><div class="tile"><b>${Math.round(volumeOf(s)).toLocaleString()}</b><span>kg moved</span></div><div class="tile"><b>🔥 ${streak()}</b><span>day streak</span></div><div class="tile"><b>${Math.round(progressOf(m) * 100)}%</b><span>of today's plan</span></div></div>
+        <p class="small mute">Now: water, protein, and 7–8 hours of sleep. That's where the progress actually happens.</p><button class="btn pri block" id="dok">Done</button>`, (mm) => { $('#dok', mm).onclick = () => { closeModal(); route(); }; });
+    },
+    unstop() { const s = session(); s.mode = 'normal'; save(); route(); },
+    unlight() { const s = session(); s.mode = 'normal'; s.soreness = 4; save(); route(); },
+    unstopEx() { const s = session(); delete s.stopped[exCtx.exId]; save(); route(); },
+    pickday() {
+      modal(`<h2>Which workout today?</h2><div class="small mute" style="margin-bottom:8px">Useful if you missed a day. Your plan order stays the same.</div>${[1, 2, 3, 4, 5, 6].map((d) => `<button class="opt" style="width:100%;margin:4px 0" data-pd="${d}"><b>${DAYN[d]} · ${esc(FP.days[d].name)}</b><span>${esc(FP.days[d].focus)}</span></button>`).join('')}`, (m) => {
+        $$('[data-pd]', m).forEach((b) => (b.onclick = () => { const s = session(); s.dow = Number(b.dataset.pd); save(); closeModal(); route(); }));
+      });
+    },
+    body() {
+      const v = (id) => { const x = Number(($('#' + id) || {}).value); return x > 0 ? x : null; };
+      const e = { date: todayKey(), weight: v('bw'), waist: v('bwaist'), chest: v('bchest'), arm: v('barm') };
+      if (!e.weight && !e.waist && !e.chest && !e.arm) return toast('Enter at least one number');
+      S.body = S.body.filter((b) => b.date !== e.date); S.body.push(e); save(); toast('Saved ✓'); route();
+    },
+    export() {
+      const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = `formpilot-backup-${todayKey()}.json`; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000); toast('Backup created ✓');
+    },
+    reset() {
+      modal(`<h2>Erase everything?</h2><p>This deletes all workouts, sets and measurements on this phone. It cannot be undone. Export a backup first if you might want it.</p><div class="grid2"><button class="btn" id="rn">Cancel</button><button class="btn bad" id="ry">Erase</button></div>`, (m) => {
+        $('#rn', m).onclick = closeModal; $('#ry', m).onclick = () => { localStorage.removeItem(KEY); location.hash = '#/'; location.reload(); };
+      });
+    },
+  };
+
+  function mountSettings() {
+    const sd = $('#sdate'); if (sd) sd.onchange = () => { if (sd.value) { S.startDate = sd.value; save(); toast(`Week ${week()} ✓`); route(); } };
+    $$('[data-rest]').forEach((b) => (b.onclick = () => { S.settings.rest = Number(b.dataset.rest); save(); route(); }));
+    $$('[data-rotw]').forEach((b) => (b.onclick = () => { S.settings.rotWeeks = Number(b.dataset.rotw); save(); route(); }));
+    $$('[data-voice]').forEach((b) => (b.onclick = () => { S.settings.voice = b.dataset.voice === '1'; save(); route(); }));
+    $$('[data-cap]').forEach((inp) => (inp.onchange = () => {
+      const k = inp.dataset.cap, v = Math.max(0, Number(inp.value || 0));
+      if (v > S.settings.caps[k]) logEvent('cap_raised', { cap: k, from: S.settings.caps[k], to: v });
+      S.settings.caps[k] = v; save(); toast('Cap updated ✓');
+    }));
+    const imp = $('#imp');
+    if (imp) imp.onchange = () => {
+      const f = imp.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => { try { const d = JSON.parse(r.result); if (!d.sessions) throw new Error('bad'); S = Object.assign(defaults(), d); save(); toast('Backup restored ✓'); route(); } catch (e) { toast('That file is not a FormPilot backup'); } };
+      r.readAsText(f);
+    };
+  }
+
+  // ---------------- onboarding ----------------
+  function onboarding() {
+    if (S.onboarded) return;
+    const standalone = window.navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+    modal(`<div class="celebrate">🏋️</div><h2 style="text-align:center;margin-bottom:4px">Welcome to FormPilot</h2><p class="mute" style="text-align:center;margin-top:0">Your pocket personal trainer.</p>
+      <ul class="small" style="padding-left:18px"><li>Opens on <b>today's workout</b>: warm-up, exercises, cardio, cool-down.</li><li>Every exercise has an <b>animated demo</b> with joint angles and tempo.</li>
+      <li>Built around <b>protecting your lower back and neck</b>, with a gentle ramp-up: 2 sets in weeks 1–2.</li><li>Log sets, get rest timers, and watch your progress. <b>Works offline.</b></li></ul>
+      <div class="warncard small"><b>Not medical advice.</b> This app is a training guide only. Stop and see a doctor if you have sharp or worrying pain, numbness or tingling.</div>
+      <label class="f">When did (or will) week 1 start?</label><select id="ob-start"><option value="${mondayOf(todayKey())}">This week (${niceDate(mondayOf(todayKey()))})</option><option value="${addDays(mondayOf(todayKey()), 7)}">Next Monday (${niceDate(addDays(mondayOf(todayKey()), 7))})</option><option value="${addDays(mondayOf(todayKey()), -7)}">Last week</option></select>
+      ${standalone ? '' : `<div class="infocard small"><b>📲 Install it:</b> in Safari tap <b>Share</b> → <b>Add to Home Screen</b>. It then opens full-screen like a real app and works at the gym without signal.</div>`}
+      <button class="btn pri block" id="ob-go" style="margin-top:6px">I understand — let's train</button>`, (m) => {
+      m.dataset.sticky = '1';
+      $('#ob-go', m).onclick = () => { S.startDate = $('#ob-start', m).value; S.onboarded = true; save(); closeModal(); audio(); route(); };
+    });
+  }
+
+  $('#hurt').onclick = painFlow;
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
+  // date rollover while the app stays open
+  let lastDay = todayKey();
+  setInterval(() => { if (todayKey() !== lastDay) { lastDay = todayKey(); if (!location.hash.startsWith('#/ex')) route(); } }, 60000);
+  route();
+  onboarding();
+  window.FPApp = { S: () => S, save, route };
+})();
