@@ -1,0 +1,57 @@
+/* FormPilot admin page only (admin.html). Loaded after style.css. Prefix: .fpad- (but never the bare .fpad or .fpad-label/-body/-unit/-house used by the ad slot in style.css). */
+body.fpad-page { padding-bottom: calc(24px + var(--safe-b, 0px)); }
+.fpad-bar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(10px + var(--safe-t, 0px)) 16px 10px; background: color-mix(in srgb, var(--bg) 88%, transparent); border-bottom: 1px solid var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.fpad-bar .brand { display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--text); }
+.fpad-bar .brand img { border-radius: 8px; }
+.fpad-bar .brand span { display: flex; flex-direction: column; line-height: 1.1; }
+.fpad-bar .brand small { color: var(--mute); font-size: 11px; }
+.fpad-barright { gap: 8px; min-width: 0; }
+#fpad-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46vw; }
+.fpad-main { max-width: 920px; margin: 0 auto; padding: 14px 14px 24px; }
+.fpad-main h2 { font-size: 20px; margin: 0 0 6px; }
+.fpad-main h3 { margin: 0 0 6px; }
+.fpad-narrow { max-width: 440px; margin: 40px auto; }
+.fpad-gap { gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.fpad-tabs { display: flex; flex-wrap: wrap; width: 100%; margin: 4px 0 6px; }
+.fpad-tabs button { flex: 1 1 auto; min-height: 40px; }
+.fpad-head { margin: 12px 2px 0; flex-wrap: wrap; }
+.fpad-page input[type=email], .fpad-page input[type=text], .fpad-page input[type=date] { width: 100%; min-height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg2); color: var(--text); font-family: inherit; font-size: 16px; padding: 0 12px; }
+.fpad-page input:focus, .fpad-page select:focus { outline: 2px solid color-mix(in srgb, var(--acc) 60%, transparent); outline-offset: 1px; }
+.fpad-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
+.fpad-tile { background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+.fpad-tile b { font-size: 22px; letter-spacing: -0.02em; }
+.fpad-tile span { font-size: 12px; color: var(--mute); }
+.fpad-tile.warn { border-color: color-mix(in srgb, var(--warn) 60%, transparent); }
+.fpad-tile.warn b { color: var(--warn); }
+.fpad-list { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.fpad-item { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg2); color: var(--text); font-family: inherit; font-size: 15px; cursor: pointer; }
+.fpad-item b { word-break: break-all; }
+.fpad-dl { display: grid; grid-template-columns: minmax(120px, 34%) 1fr; gap: 6px 12px; margin: 10px 0 0; font-size: 14px; }
+.fpad-dl dt { color: var(--mute); }
+.fpad-dl dd { margin: 0; word-break: break-word; }
+.fpad-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.fpad-row:first-of-type { border-top: 0; }
+.fpad-row b { word-break: break-all; }
+.fpad-row.off, .fpad-ticket.off { opacity: 0.7; }
+.fpad-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.fpad-env { margin: 4px 0 0; padding-left: 20px; }
+.fpad-msg { white-space: pre-wrap; word-break: break-word; margin: 10px 0; line-height: 1.5; padding: 10px 12px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--line); }
+.fpad-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.fpad-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.fpad-table th { text-align: left; font-size: 12px; color: var(--mute); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.fpad-table td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.fpad-table td:first-child { white-space: nowrap; }
+/* Audit log: a table on wide screens, stacked cards on phones */
+.fpad-acards { display: none; list-style: none; margin: 8px 0 0; padding: 0; }
+.fpad-acard { padding: 10px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+.fpad-acard:first-child { border-top: 0; }
+.fpad-atarget { word-break: break-all; font-size: 14px; }
+/* the toast stays in the page as a live region; it is only invisible while empty */
+.fpad-toast:not(.on), .fpad-toast:empty { opacity: 0; pointer-events: none; padding: 0; box-shadow: none; }
+.fpad-toast { position: fixed; left: 50%; bottom: calc(18px + var(--safe-b, 0px)); transform: translateX(-50%); z-index: 50; max-width: min(92vw, 520px); background: var(--text); color: var(--page, var(--bg)); padding: 10px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; box-shadow: var(--shadow); }
+@media (max-width: 520px) {
+  .fpad-wide { display: none; }
+  .fpad-acards { display: block; }
+  .fpad-dl { grid-template-columns: 1fr; gap: 0 0; }
+  .fpad-dl dd { margin-bottom: 8px; }
+}

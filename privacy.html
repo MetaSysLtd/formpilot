@@ -47,7 +47,7 @@
     </div>
 
     <h2>Who we are</h2>
-    <p>FormPilot is made by MetaSys, the trading name of <mark>[COMPANY LEGAL NAME]</mark>, based in <mark>[COUNTRY/STATE]</mark>. &ldquo;We&rdquo; and &ldquo;us&rdquo; in this policy mean that company. We are responsible for your personal data when you use FormPilot at formpilot.metasysltd.com. You can reach us at <mark>[CONTACT EMAIL]</mark>.</p>
+    <p>FormPilot is made by MetaSys, the trading name of <mark>[COMPANY LEGAL NAME]</mark>, based in <mark>[COUNTRY/STATE]</mark>. &ldquo;We&rdquo; and &ldquo;us&rdquo; in this policy mean that company. We are responsible for your personal data when you use FormPilot at formpilot.metasysltd.com. You can reach us at <a href="mailto:support@metasysltd.com">support@metasysltd.com</a>.</p>
 
     <h2>What stays on your phone</h2>
     <p>FormPilot is built to work offline, so it keeps your data in your browser's storage on your device. That includes:</p>
@@ -68,8 +68,16 @@
       <li><b>Your synced workout data.</b> With Pro, a copy of the data listed above is backed up so it survives a lost phone and stays the same across your devices. This copy can include health-related details you entered, such as limitations, pain notes and body measurements. We use it only to back up and sync your data for you.</li>
       <li><b>Your subscription status</b>: your plan, whether it is active or in a trial, when it renews or ends, whether you have used a free trial, and the customer and subscription IDs that Stripe gives us.</li>
       <li><b>Sign-in records</b>: a scrambled (hashed) copy of each sign-in link, which expires after 15 minutes and works once, and a session number that lets you sign out of every device at once.</li>
-      <li><b>Short-lived abuse counters</b> keyed to an email address or IP address, so nobody can flood the sign-in form. They cover a one-hour window.</li>
+      <li><b>Short-lived abuse counters</b> keyed to an email address or IP address, so nobody can flood the sign-in or support forms. They cover a window of one hour or one day.</li>
     </ul>
+
+    <h3>Support messages</h3>
+    <p>If you write to us through Help and support in the app, we store what you send: the topic and your message, your email address (your account email if you are signed in, or the one you type, which is optional), and basic app information (the app version, the screen you were on, your plan, your browser type and whether you were signed in). We email it to our support inbox through Resend so we can reply. An email typed while signed out is not checked, so we treat it as unverified: messages sent that way are not included in your cloud data export, but they are deleted with your account if they carry your email. We keep messages until a year after the issue is closed, and they are deleted with your account. If you email us directly, we keep that email in our inbox for as long as we need it to help you.</p>
+
+    <h3>Free Pro gifts</h3>
+    <p>We sometimes give Pro for free, for example to family and friends. To do that we keep the email address on our list of free Pro gifts, with an end date if there is one and a short note. It stays on that list until we remove it, even if that person deletes their account, so the gift still works if they come back.</p>
+    <h3>Admin action log</h3>
+    <p>When one of our team looks up an account, gives or removes free Pro, changes a subscription or closes a support message, we record it in an action log: the team member's email, what they did, when, and the email address or message it was about. This keeps our own staff accountable. The log is kept for up to 2 years, including after the person it mentions deletes their account.</p>
     <p>Our hosting provider also keeps standard server logs (such as IP address, browser type and the page requested) for security and troubleshooting, for a limited time.</p>
 
     <h3>Moving from the old address</h3>
@@ -101,7 +109,7 @@
         <tr><td>Vercel</td><td>Hosts the app and runs our server code.</td></tr>
         <tr><td>Neon</td><td>Runs our database, which holds the account data described above.</td></tr>
         <tr><td>Stripe</td><td>Takes payments, runs subscriptions and the billing portal.</td></tr>
-        <tr><td>Resend</td><td>Sends your sign-in emails.</td></tr>
+        <tr><td>Resend</td><td>Sends your sign-in emails and passes support messages to our support inbox.</td></tr>
         <tr><td>Google AdSense</td><td>Shows ads to free users, with its own cookies and consent.</td></tr>
       </tbody>
     </table>
@@ -128,6 +136,8 @@
     <ul>
       <li>Account data and your cloud backup: until you delete your account. Each sync replaces the previous copy.</li>
       <li>Sign-in links: they expire after 15 minutes.</li>
+      <li>Support messages: until a year after the issue is closed, or until you delete your account, whichever comes first.</li>
+      <li>Free Pro gifts: the email stays on the list until we remove it.</li>
       <li>Data moved from the old address: up to 48 hours. A daily clean-up deletes any copy that was not picked up.</li>
       <li>Free trial record: if you used a free trial and then delete your account, we keep a one-way scrambled code made from your email address (not the address itself) so the same email does not get a second free trial. It cannot be turned back into your email.</li>
       <li>Payment records: Stripe and we keep these as long as tax and accounting law requires, even after you delete your account.</li>
@@ -135,12 +145,12 @@
 
     <h2>Your choices and rights</h2>
     <ul>
-      <li><b>Export:</b> Settings, then Export backup, saves everything on your phone as a file. If you have an account, Settings, then Account, then Export my cloud data, downloads everything our server holds about you.</li>
-      <li><b>Delete:</b> Settings, then Account, then Delete account. This cancels any active subscription straight away and permanently deletes your account and cloud backup from our database. Data on your phone stays until you clear it.</li>
+      <li><b>Export:</b> Settings, then Export backup, saves everything on your phone as a file. If you have an account, Settings, then Account, then Export my cloud data, downloads your account details, subscription record, cloud backup and the support messages you sent while signed in. For anything else we hold, such as the admin action log, email us.</li>
+      <li><b>Delete:</b> Settings, then Account, then Delete account. This cancels any active subscription straight away and permanently deletes your account, cloud backup and support messages from our database. The free Pro gift list and the admin action log described above keep their entries. Data on your phone stays until you clear it.</li>
       <li><b>Correct:</b> change your name in the app, or ask us to fix anything else.</li>
       <li><b>Sign out everywhere:</b> signing out ends your session on every device.</li>
     </ul>
-    <p>Depending on where you live, you may also have the right to access, correct, delete or move your data, to object to or limit how we use it, and to withdraw consent. Email <mark>[CONTACT EMAIL]</mark> and we will reply within 30 days. You can also complain to your local data protection authority.</p>
+    <p>Depending on where you live, you may also have the right to access, correct, delete or move your data, to object to or limit how we use it, and to withdraw consent. Email <a href="mailto:support@metasysltd.com">support@metasysltd.com</a> and we will reply within 30 days. You can also complain to your local data protection authority.</p>
     <p>If you live in California, you have the right to know what we collect and to ask us to delete it. We do not sell or share personal information as those terms are defined in California law, other than the ad cookies Google sets for free users, which you can control in Google's ad settings or avoid with Pro.</p>
 
     <h2>Security</h2>
@@ -153,7 +163,7 @@
     <p>If we change this policy, we will update the date at the top. If the change is significant, we will tell signed-in users by email or in the app before it takes effect.</p>
 
     <h2>Contact</h2>
-    <p><mark>[COMPANY LEGAL NAME]</mark>, <mark>[COUNTRY/STATE]</mark>. Email <mark>[CONTACT EMAIL]</mark>.</p>
+    <p><mark>[COMPANY LEGAL NAME]</mark>, <mark>[COUNTRY/STATE]</mark>. Email <a href="mailto:support@metasysltd.com">support@metasysltd.com</a>.</p>
   </div>
 </main>
 

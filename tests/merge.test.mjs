@@ -502,3 +502,27 @@ test('imports are cleaned: no early-user flag, bad start date dropped, non-numbe
   assert.equal(out.sessions['2026-12-01'].sets.bench[1].w, undefined);
   assert.equal(typeof out.sessions['2026-12-01'].stopped.bench, 'string');
 });
+
+test('a cleared energy check-in (null / false) wins over the older answer from another phone', () => {
+  const remote = state({ sessions: { '2026-12-03': sess({ u: 1000, energy: 'high', extra: true, sleep: 5 }) } });
+  const local = state({ sessions: { '2026-12-03': sess({ u: 2000, energy: null, sleep: null, extra: false }) } });
+  for (const m of [mergeState(local, remote), mergeState(remote, local)]) {
+    const s = m.sessions['2026-12-03'];
+    assert.equal(s.energy, null);
+    assert.equal(s.sleep, null);
+    assert.equal(s.extra, false);
+  }
+});
+
+test('sanitizeState keeps cleared check-in answers and drops bad ones', () => {
+  const { sanitizeState } = loadPure();
+  const out = plain(sanitizeState(state({ sessions: {
+    '2026-12-04': sess({ u: 1, energy: null, sleep: null, extra: false }),
+    '2026-12-05': sess({ u: 1, energy: 'weird', sleep: 99, extra: 'yes' }),
+  } })));
+  const a = out.sessions['2026-12-04'], b = out.sessions['2026-12-05'];
+  assert.equal(a.energy, null);
+  assert.equal(a.sleep, null);
+  assert.equal(a.extra, false);
+  assert.ok(!('energy' in b) && !('sleep' in b) && !('extra' in b));
+});

@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, test } from 'node:test';
 import { APP, call, cookieFrom, query, setup, signIn } from './helpers.mjs';
 
-const start = (await import('../api/auth/start.js')).default;
-const verify = (await import('../api/auth/verify.js')).default;
-const logout = (await import('../api/auth/logout.js')).default;
-const codeH = (await import('../api/auth/code.js')).default;
+const start = (await import('../lib/server/auth/start.js')).default;
+const verify = (await import('../lib/server/auth/verify.js')).default;
+const logout = (await import('../lib/server/auth/logout.js')).default;
+const codeH = (await import('../lib/server/auth/code.js')).default;
 const { magicLinkEmail } = await import('../lib/server/email.js');
 const me = (await import('../api/me.js')).default;
 const { makeSessionValue } = await import('../lib/server/session.js');
@@ -355,7 +355,7 @@ describe('POST /api/auth/code', () => {
   });
 
   test('rate limited per IP, per IP and email, and 20 wrong codes a day lock code sign-in for that email', async () => {
-    const { CODE_FAILS_PER_DAY } = await import('../api/auth/code.js');
+    const { CODE_FAILS_PER_DAY } = await import('../lib/server/auth/code.js');
     // 10 tries an hour from one IP for one email
     for (let i = 0; i < 10; i++) await codeCall({ email: 'pair@example.com', code: '000000' }, { ip: '9.9.9.4' });
     let r = await codeCall({ email: 'pair@example.com', code: '000000' }, { ip: '9.9.9.4' });

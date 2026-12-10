@@ -93,3 +93,48 @@ CREATE TABLE IF NOT EXISTS lifetime_holds (
   user_id    uuid NOT NULL,
   expires_at timestamptz NOT NULL
 );
+
+-- Free Pro ("comps") managed from the admin page. One open (not revoked) row per email.
+-- ends_at NULL = forever. COMP_EMAILS env still works as a fallback.
+CREATE TABLE IF NOT EXISTS comps (
+  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  email      text NOT NULL,
+  ends_at    timestamptz,
+  note       text,
+  granted_by text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  revoked_at timestamptz,
+  revoked_by text
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS comps_open_email_idx ON comps (email) WHERE revoked_at IS NULL;
+
+-- Every action taken on the admin page.
+CREATE TABLE IF NOT EXISTS admin_audit (
+  id          bigserial PRIMARY KEY,
+  admin_email text NOT NULL,
+  action      text NOT NULL,
+  target      text,
+  detail      jsonb,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS admin_audit_created_idx ON admin_audit (created_at DESC);
+
+-- Messages sent from the in-app Help and support form. status: open | resolved.
+CREATE TABLE IF NOT EXISTS support_tickets (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     uuid REFERENCES users (id) ON DELETE SET NULL,
+  email       text,
+  topic       text NOT NULL,
+  message     text NOT NULL,
+  meta        jsonb,
+  status      text NOT NULL DEFAULT 'open',
+  emailed     boolean NOT NULL DEFAULT false,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  resolved_at timestamptz,
+  resolved_by text
+);
+
+CREATE INDEX IF NOT EXISTS support_tickets_status_idx ON support_tickets (status, created_at DESC);

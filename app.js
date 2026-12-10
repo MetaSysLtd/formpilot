@@ -1,5 +1,6 @@
 /* FormPilot app. Workouts live on this device (localStorage); signed-in Pro users also sync through account.js.
-   Optional modules (each may be missing and the app keeps working): FPProfile, FPPlans, FPAccount, FPAds. */
+   Optional modules (each may be missing and the app keeps working): FPProfile, FPPlans, FPProgram, FPPersonal,
+   FPSupport, FPAccount, FPAds. */
 (function () {
   'use strict';
   const FP = window.FP, X = FP.exercises;
@@ -115,12 +116,14 @@
   // a plan item may override the rep range ([lo, hi], same shape as ex.reps)
   const repsOf = (ex, item) => (item && Array.isArray(item.reps) && item.reps.length === 2 ? item.reps : Array.isArray(ex.reps) ? ex.reps : [10, 12]);
   const repsText = (ex, item) => { const r = repsOf(ex, item); return r[0] === r[1] ? String(r[0]) : r.join('–'); };
+  // today's sets: the plan's sets, 2 in weeks 1 and 2, then the energy check-in's +1 / -1 (never below 1)
   function planSets(ex, item) {
     const base = (item && item.sets) || ex.sets || 3;
-    if (ex.fixedSets) return base;
-    return week() <= 2 ? Math.min(2, base) : base;
+    const n = ex.fixedSets ? base : week() <= 2 ? Math.min(2, base) : base;
+    return item && item.setsDelta ? Math.max(1, n + item.setsDelta) : n;
   }
   function cardioMinutes(ex, item) {
+    if (item && item.dayMinutes) return item.dayMinutes; // already adjusted for today's energy
     let m = (item && item.minutes) || ex.minutes || 10;
     if (ex.minutesWeeklyAdd) m = Math.min(ex.minutesMax || 99, m + ex.minutesWeeklyAdd * (week() - 1));
     return m;
@@ -362,7 +365,7 @@
   function toggleTheme() { S.settings.theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; save(); applyTheme(); if (location.hash.startsWith('#/settings')) route(); }
 
   // bottom tab for each route
-  const TAB_OF = { plan: 'plan', plans: 'plan', day: 'plan', lib: 'plan', progress: 'progress', settings: 'settings', account: 'settings', pro: 'settings', profile: 'settings' };
+  const TAB_OF = { plan: 'plan', plans: 'plan', day: 'plan', lib: 'plan', progress: 'progress', settings: 'settings', account: 'settings', pro: 'settings', profile: 'settings', support: 'settings', program: 'plan' };
   const unavailable = (what) => `<h1>${esc(what)}</h1><div class="card">This part of FormPilot did not load. Check your connection and reload the app.</div>`;
   // a module view; a missing or failing module shows a friendly card instead of a blank screen
   const modView = (n, what, fn) => tryMod(n, fn, null) || unavailable(what);
@@ -393,6 +396,8 @@
     else if (p === 'progress') html = viewProgress(a);
     else if (p === 'settings') html = viewSettings();
     else if (p === 'profile') html = modView('FPProfile', 'Profile', (P) => P.viewProfile());
+    else if (p === 'program') html = modView('FPProgram', 'Build my program', (P) => P.viewBuild());
+    else if (p === 'support') html = modView('FPSupport', 'Help and support', (P) => P.viewSupport());
     else if (p === 'account') html = backTo('#/settings', 'Settings') + modView('FPAccount', 'Account', (A) => A.viewAccount());
     else if (p === 'pro') html = backTo('#/settings', 'Settings') + modView('FPAccount', 'FormPilot Pro', (A) => A.viewPro());
     else if (p === 'import') html = modView('FPAccount', 'Import', (A) => A.viewImport(decodeURIComponent(a || '')));
@@ -424,14 +429,41 @@
       <circle class="bgc" cx="32" cy="32" r="26"/><circle class="fgc" cx="32" cy="32" r="26" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct)}" transform="rotate(-90 32 32)"/>
       <text x="32" y="37">${Math.round(pct * 100)}%</text></svg>`;
   }
+  // ---------------- personal day (FPPersonal: energy check-in, time of day, targets) ----------------
+  const trainSlot = () => tryMod('FPProfile', (P) => (P.get() || {}).trainTime || null, null);
+  function energyAdj(s) {
+    return tryMod('FPPersonal', (P) => P.adjust({ energy: s.energy, sleep: s.sleep, soreness: s.soreness, week: week(), pain: Array.isArray(s.pain) && s.pain.length > 0, mode: s.mode }), null);
+  }
+  // One adjusted list for Today, the exercise screen and progress. Without FPPersonal the plan is used as is.
+  function adjustItems(items, adj, s, hasFinishCardio) {
+    if (!adj || !items.length) return { items, skipped: [], cardioExtra: 0 };
+    const hasAcc = !!tryMod('FPPlans', (P) => P.hasAccFlags(planDays()), false);
+    const r = tryMod('FPPersonal', (P) => P.applyToItems(items, adj, { X, hasAccFlags: hasAcc, extraAccepted: s.extra === true, backLimit: !!limits().back, capsOn: capsOn() }), null);
+    if (!r || !Array.isArray(r.items)) return { items, skipped: [], cardioExtra: 0 };
+    // cardio inside the exercise list follows the same rule as the cardio finish
+    r.items.forEach((it) => {
+      const ex = X[it.ex]; if (!ex || !isCardio(ex)) return;
+      // a +5 minute bonus (high energy, no lift could take an extra set) goes to the cardio finish when there is one
+      const base = cardioMinutes(ex, it), c = tryMod('FPPersonal', (P) => P.cardioFor(base, adj, hasFinishCardio ? { cardioExtra: 0 } : r), null);
+      if (c && c.minutes && c.minutes !== base) it.dayMinutes = c.minutes;
+    });
+    return r;
+  }
   function todayModel() {
     const k = todayKey(), s = session(k), dow = s.dow, D = dayOf(dow);
     const light = s.mode === 'light';
-    let items = light ? [] : dayItems(dow);
-    const warm = light ? null : FP.warmups[D.warm];
+    const adj = light || D.rest ? null : energyAdj(s);
+    const applied = adjustItems(light ? [] : dayItems(dow), adj, s, !!(D.cardio && X[D.cardio.ex]));
+    const items = applied.items;
+    const baseWarm = light ? null : FP.warmups[D.warm];
+    const warm = baseWarm ? tryMod('FPPersonal', (P) => P.warmup(baseWarm, trainSlot()), null) || baseWarm : baseWarm;
     const cool = light ? FP.cooldowns.light : FP.cooldowns[D.cool] || (D.rest ? FP.cooldowns.sunday : null);
-    const cardio = light ? { ex: 'bike', minutes: 20, note: 'Very easy, level 2 to 3. Recovery only.' } : D.cardio && X[D.cardio.ex] ? D.cardio : null;
-    return { k, s, dow, D, items, warm, cool, cardio, light };
+    let cardio = light ? { ex: 'bike', minutes: 20, note: 'Very easy, level 2 to 3. Recovery only.' } : D.cardio && X[D.cardio.ex] ? D.cardio : null;
+    if (cardio && adj && !light) {
+      const c = tryMod('FPPersonal', (P) => P.cardioFor(cardio.minutes, adj, applied), null);
+      if (c && c.minutes && c.minutes !== cardio.minutes) cardio = Object.assign({}, cardio, { minutes: c.minutes, minutesMax: undefined, optional: cardio.optional || c.optional });
+    }
+    return { k, s, dow, D, items, warm, cool, cardio, light, adj, skipped: applied.skipped || [] };
   }
   function progressOf(m) {
     let total = 0, done = 0;
@@ -460,7 +492,7 @@
     const ex = X[it.ex];
     const logged = (s.sets[it.ex] || []).length;
     let meta, pct;
-    if (isCardio(ex)) { const m = cardioMinutes(ex, it); meta = `${m}${ex.minutesMax && !ex.minutesWeeklyAdd ? '–' + ex.minutesMax : ''} min`; pct = s.checks['c_' + it.ex] || logged ? 1 : 0; }
+    if (isCardio(ex)) { const m = cardioMinutes(ex, it); meta = `${m}${ex.minutesMax && !ex.minutesWeeklyAdd && !it.dayMinutes ? '–' + ex.minutesMax : ''} min${it.dayMinutes ? ' · optional today' : ''}`; pct = s.checks['c_' + it.ex] || logged ? 1 : 0; }
     else {
       const n = planSets(ex, it);
       const unit = ex.type === 'time' ? ' s' : ex.type === 'perSide' ? '/side' : '';
@@ -473,15 +505,27 @@
     return `<a class="ex ${pct >= 1 || stopped ? 'done' : ''}" href="#/ex/${it.ex}/${i}">
       <div class="thumb" data-thumb="${it.ex}"></div>
       <div class="grow"><div class="nm">${esc(ex.name)}</div><div class="meta">${esc(meta)}</div>
-        <div class="row wrap" style="gap:4px;margin-top:5px">${ex.lumbar ? lumbarChip() : ''}${it.added ? '<span class="chip acc">added by you</span>' : ''}${it.swap ? '<span class="chip acc">swapped by you</span>' : ''}${(it.added && it.added.trialUntil) || (it.swap && it.swap.trialUntil) ? '<span class="chip warn">trial</span>' : ''}${it.rotated ? '<span class="chip">rotation</span>' : ''}${stopped ? '<span class="chip back">stopped</span>' : ''}${pct >= 1 ? '<span class="chip good">✓ done</span>' : ''}</div></div>
+        <div class="row wrap" style="gap:4px;margin-top:5px">${ex.lumbar ? lumbarChip() : ''}${it.added ? '<span class="chip acc">added by you</span>' : ''}${it.swap ? '<span class="chip acc">swapped by you</span>' : ''}${(it.added && it.added.trialUntil) || (it.swap && it.swap.trialUntil) ? '<span class="chip warn">trial</span>' : ''}${it.rotated ? '<span class="chip">rotation</span>' : ''}${it.setsDelta > 0 ? '<span class="chip good">+1 set today</span>' : ''}${stopped ? '<span class="chip back">stopped</span>' : ''}${pct >= 1 ? '<span class="chip good">✓ done</span>' : ''}</div></div>
       <span class="chev">›</span><div class="bar" style="width:${pct * 100}%"></div></a>`;
   }
   const subline = (focus, mins) => [focus, mins ? `about ${mins} min` : ''].filter(Boolean).join(' · ');
+  /** Today's minutes after the energy check-in (fewer sets, skipped extras, an extra set), else the plan's. */
+  function todayMins(m) {
+    if (!m.D.mins || m.light) return 0;
+    const changed = m.adj && (m.adj.dropLastSet || m.skipped.length || m.items.some((it) => it.setsDelta));
+    if (!changed) return m.D.mins;
+    const day = Object.assign({}, m.D, {
+      items: m.items.map((it) => Object.assign({}, it, X[it.ex] ? { sets: planSets(X[it.ex], it), minutes: it.dayMinutes || it.minutes } : {})),
+      cardio: m.cardio ? { ex: m.cardio.ex, minutes: m.cardio.minutes } : undefined,
+    });
+    return tryMod('FPPlans', (P) => P.estimateMinutes(day), 0) || m.D.mins;
+  }
   function viewToday() {
     const m = todayModel(), { s, D, dow } = m;
     const pct = progressOf(m);
-    let h = migrateBanner() + `<div class="hero row between"><div><div class="kicker">${DAYF[new Date().getDay()]}${dow !== new Date().getDay() ? ` · doing ${DAYN[dow]}` : ''} · Week ${week()}</div>
-      <h1>${esc(D.name)}</h1><div class="mute">${esc(subline(D.focus, D.mins && !m.light ? D.mins : 0))}</div></div>${D.rest ? '' : ringSvg(pct)}</div>`;
+    const planned = D.rest ? '' : tryMod('FPPersonal', (P) => P.plannedLabel(), '') || '';
+    let h = migrateBanner() + `<div class="hero row between"><div><div class="kicker">${DAYF[new Date().getDay()]}${dow !== new Date().getDay() ? ` · doing ${DAYN[dow]}` : ''} · Week ${week()}${planned ? ` · ${esc(planned)}` : ''}</div>
+      <h1>${esc(D.name)}</h1><div class="mute">${esc(subline(D.focus, todayMins(m)))}</div></div>${D.rest ? '' : ringSvg(pct)}</div>`;
 
     if (D.rest) return h + viewRest(m);
 
@@ -501,6 +545,12 @@
     } else if (s.soreness === 4) {
       h += `<div class="yellowcard small"><b>Very sore today:</b> go about 20% lighter, skip the finisher, and stop any exercise that makes it worse.</div>`;
     }
+    // energy check-in (free): its notes show in one small yellow card below it
+    if (!m.light) {
+      h += tryMod('FPPersonal', (P) => P.checkinCard(s, { notes: false }), '') || '';
+      const notes = m.adj ? tryMod('FPPersonal', (P) => P.notesFor(m.adj, m), null) || m.adj.notes || [] : [];
+      if (notes.length && s.energy) h += `<div class="yellowcard small fpe-notes">${notes.map((n) => `<div>${esc(n)}</div>`).join('')}</div>`;
+    }
 
     // rotation + trial prompts (the original plan's own features)
     if (legacy()) h += rotationCards(dow) + trialCards(dow);
@@ -508,8 +558,11 @@
 
     h += checklist(m.warm, 'w', s, 'Warm-up');
     if (m.items.length) {
-      h += `<div class="section-h"><h2>Exercises</h2>${week() <= 2 ? '<span class="chip">Weeks 1 and 2: 2 sets</span>' : ''}</div>`;
+      // the chip says what today really uses: a low-energy day in weeks 1 and 2 is 1 set
+      const setsChip = week() > 2 ? '' : m.adj && m.adj.dropLastSet ? 'Low energy: 1 set today' : 'Weeks 1 and 2: 2 sets';
+      h += `<div class="section-h"><h2>Exercises</h2>${setsChip ? `<span class="chip">${esc(setsChip)}</span>` : ''}</div>`;
       h += m.items.map((it, i) => exCard(it, s, i)).join('');
+      if (m.skipped.length) h += `<div class="small mute fpe-skipped">Skipped today: ${esc(m.skipped.map((id) => (X[id] ? X[id].name : id)).join(', '))}</div>`;
     }
     if (!m.light && legacy()) h += suggestionBlock(dow);
     if (m.cardio) {
@@ -519,13 +572,15 @@
         <div class="grow"><div class="nm"><b>${esc(ex.name)}</b> <span class="mute">· ${m.cardio.minutes}${m.cardio.minutesMax ? '–' + m.cardio.minutesMax : ''} min${m.cardio.optional ? ' · optional' : ''}</span></div><div class="tip">${esc(m.cardio.note || '')}</div></div>
         <button class="btn sm tbtn" data-cardio="${m.cardio.minutes}">${m.cardio.minutes}m ▶</button></div></div>`;
     }
-    if (!m.light && legacy() && FP.finisherDays.includes(dow) && s.soreness !== 4 && X[FP.finisher]) {
+    if (!m.light && legacy() && FP.finisherDays.includes(dow) && s.soreness !== 4 && !(m.adj && m.adj.skipFinisher) && X[FP.finisher]) {
       const fw = X[FP.finisher];
       h += `<div class="section-h"><h2>Optional finisher</h2></div>
       <a class="ex" href="#/ex/${FP.finisher}/f"><div class="thumb" data-thumb="${FP.finisher}"></div><div class="grow"><div class="nm">${esc(fw.name)}</div><div class="meta">3 rounds · 30–40 s · ${fmtW(prefill(FP.finisher, 0).w)} each hand</div><div class="row" style="gap:4px;margin-top:5px"><span class="chip">optional · 2–3× a week</span>${(s.sets[FP.finisher] || []).length ? '<span class="chip good">✓ logged</span>' : ''}</div></div><span class="chev">›</span></a>`;
     }
     h += checklist(m.cool, 'k', s, 'Cool-down');
+    h += tryMod('FPPersonal', (P) => P.lateTip(), '') || '';
     h += dailyHabits();
+    h += tryMod('FPPersonal', (P) => P.targetsCard('today'), '') || '';
     h += `<div style="margin-top:18px">${s.done ? `<div class="infocard"><b>✓ Workout finished.</b> <span class="mute">Nice work. Recovery starts now.</span></div>` : `<button class="btn pri block" data-act="finish">Finish workout</button>`}</div>`;
     h += `<p class="small mute" style="margin-top:16px">Not medical advice. Stop and see a doctor if you have worrying pain.</p>`;
     return h;
@@ -541,6 +596,7 @@
     return `<div class="card"><div class="celebrate">🌙</div><p>${esc(m.D.note || 'Rest day. An easy walk and a few minutes of stretching help you recover.')}</p></div>
       ${checklist(m.cool, 'k', m.s, 'Optional stretch')}
       ${dailyHabits()}
+      ${tryMod('FPPersonal', (P) => P.targetsCard('today'), '') || ''}
       ${nx ? `<div class="section-h"><h2>${nx.inDays === 1 ? 'Tomorrow' : 'Next workout'}</h2></div><a class="daytile" href="#/day/${nx.d}"><div class="d">${DAYN[nx.d]}</div><div class="grow"><b>${esc(nx.D.name)}</b><div class="small mute">${esc(nx.D.focus)}</div></div><span class="chev">›</span></a>
       <button class="btn block" style="margin-top:10px" data-act="pickday">Missed a day? Do a different workout today</button>` : ''}`;
   }
@@ -675,7 +731,7 @@
     const unit = ex.type === 'time' ? 'sec' : ex.type === 'perSide' ? 'reps/side' : 'reps';
     const target = ex.amrap ? '2 reps short of max' : `${repsText(ex, item)} ${unit}`;
     const w = usesWeight(ex);
-    let h = `<div class="card"><div class="row between wrap"><h3 style="margin:0">${n} sets × ${esc(target)}</h3><span class="chip">${week() <= 2 && !ex.fixedSets ? 'Week ' + week() + ': 2 sets' : 'Rest ' + esc(ex.rest || S.settings.rest) + ' s'}</span></div>`;
+    let h = `<div class="card"><div class="row between wrap"><h3 style="margin:0">${n} ${n === 1 ? 'set' : 'sets'} × ${esc(target)}</h3><span class="chip">${week() <= 2 && !ex.fixedSets ? 'Week ' + week() + ': 2 sets' : 'Rest ' + esc(ex.rest || S.settings.rest) + ' s'}</span></div>`;
     if (ex.startNote && !history(exId).length) h += `<div class="small mute" style="margin-top:4px">Starting weight: ${esc(kgText(ex.startNote))}</div>`;
     if (item && item.lighter) h += `<div class="small mute" style="margin-top:4px">About 10% lighter than Monday, slow and controlled.</div>`;
     if (prog && prog.next) {
@@ -864,6 +920,8 @@
       ${accountCard()}
       ${mod('FPProfile') ? `<a class="daytile" href="#/profile"><div class="d" aria-hidden="true">👤</div><div class="grow"><b>Profile</b><div class="small mute">Units, experience, goals and limitations</div></div><span class="chev">›</span></a>` : ''}
       ${mod('FPPlans') ? `<a class="daytile" href="#/plans"><div class="d" aria-hidden="true">🗓</div><div class="grow"><b>Plans</b><div class="small mute">${act ? 'Now: ' + esc(act.name) : 'Ready-made plans and your own'}</div></div><span class="chev">›</span></a>` : ''}
+      <a class="daytile" href="#/support"><div class="d" aria-hidden="true">💬</div><div class="grow"><b>Help and support</b><div class="small mute">Common questions, or send us a message</div></div><span class="chev">›</span></a>
+      ${adminState.is ? `<a class="daytile" href="admin"><div class="d" aria-hidden="true">🛠</div><div class="grow"><b>Admin</b><div class="small mute">Users, free Pro and the support inbox</div></div><span class="chev">›</span></a>` : ''}
       <div class="card"><h3>Program</h3><label class="f" for="sdate">Week 1 started on (Monday)</label><input type="date" id="sdate" value="${esc(S.startDate)}">
       <div class="small mute" style="margin-top:6px">You're in week ${week()}. Weeks 1 and 2 use 2 sets per exercise.</div>
       <label class="f">Default rest between sets</label><div class="seg" id="restseg">${[60, 75, 90].map((v) => `<button data-rest="${v}" class="${st.rest === v ? 'on' : ''}">${v}s</button>`).join('')}</div>
@@ -880,7 +938,21 @@
       <button class="btn ghost block fp-danger" style="margin-top:8px" data-act="reset">Erase all data on this phone</button></div>
       <div class="card"><h3>📲 Install on iPhone</h3><ol class="small" style="padding-left:18px;margin:6px 0"><li>Open this page in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (square with an arrow).</li><li>Choose <b>Add to Home Screen</b>.</li><li>Open FormPilot from your home screen. It works offline at the gym.</li></ol></div>
       <div class="card small mute"><h3 style="color:var(--text)">Disclaimer</h3>FormPilot is a training guide, not medical advice. It does not diagnose or treat anything. Stop and see a doctor or physiotherapist if you have sharp, worrying or lasting pain, or numbness or tingling.</div>
-      <p class="small mute" style="text-align:center">FormPilot by MetaSys · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p>`;
+      <p class="small mute" style="text-align:center">FormPilot by MetaSys · <a href="#/support">Help</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p>`;
+  }
+  // The Admin tile shows only when the server confirms this account is an admin (checked once per account
+  // per app start; the admin page and every admin request check again on the server).
+  let adminState = { email: null, is: false };
+  function checkAdmin() {
+    const u = tryMod('FPAccount', (A) => A.user(), null);
+    const email = u && typeof u.email === 'string' ? u.email : null;
+    if (!email) { adminState = { email: null, is: false }; return; }
+    if (adminState.email === email || !window.fetch || (navigator.onLine === false)) return;
+    adminState = { email, is: false };
+    fetch('/api/admin', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-FP': '1' }, body: JSON.stringify({ op: 'whoami' }) })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d && d.email && adminState.email === email) { adminState.is = true; if (location.hash.startsWith('#/settings')) route(); } })
+      .catch(() => { });
   }
 
   // ---------------- pain flow ----------------
@@ -1077,9 +1149,13 @@
     if (p === 'sug') { const sg = (FP.suggestions[Number(a)] || [])[Number(b)]; if (sg) mountStage(sg.ex); }
     if (p === 'ex' && exCtx && X[exCtx.exId]) { mountLog(exCtx.exId, exCtx.item); keepAwake(); }
     if (p === 'progress') { const sel = $('#exsel'); if (sel) sel.onchange = () => (location.hash = '#/progress/' + sel.value); }
-    if (p === 'settings') mountSettings();
+    if (p === 'settings') { mountSettings(); checkAdmin(); }
     if (p === 'plans') tryMod('FPPlans', (P) => (a === 'new' || a === 'edit' ? P.mountBuilder(a === 'new' ? 'new' : decodeURIComponent(b || '')) : P.mountPlans()), null);
     if (p === 'profile') tryMod('FPProfile', (P) => P.mountProfile(), null);
+    if (p === 'program') tryMod('FPProgram', (P) => P.mountBuild(app), null);
+    if (p === 'support') tryMod('FPSupport', (P) => P.mountSupport(app), null);
+    // energy check-in, targets card and calendar button, wherever they were rendered (no-ops elsewhere)
+    tryMod('FPPersonal', (P) => { P.mountCheckin(app); P.mountTargets(app); P.mountCalendar(app); }, null);
     if (p === 'account') tryMod('FPAccount', (A) => A.mountAccount(), null);
     if (p === 'pro') tryMod('FPAccount', (A) => A.mountPro(), null);
     if (p === 'import') tryMod('FPAccount', (A) => A.mountImport(decodeURIComponent(a || '')), null);
@@ -1236,6 +1312,7 @@
   window.FPApp = {
     S: () => S, save, route: () => route(), modal, closeModal, toast, esc, X, todayKey, mountThumbs, audio,
     planDays, isPro, paywall,
+    session: (k) => session(k), week, legacy, capsOn, limits,
   };
   if (S.onboarded) tryMod('FPProfile', (P) => P.ensureProfileForExisting(), null);
   tryMod('FPAccount', (A) => A.init(), null);

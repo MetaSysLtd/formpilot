@@ -6,7 +6,7 @@ import { setup } from './helpers.mjs';
 const { splitSql, applySchema, readSchema } = await import('../lib/server/db.js');
 const { parseCookies, readRawBody, HttpError, checkCsrf } = await import('../lib/server/http.js');
 const { subscriptionPeriodEnd, planForPrice } = await import('../lib/server/entitlements.js');
-const { normalizeEmail } = await import('../api/auth/start.js');
+const { normalizeEmail } = await import('../lib/server/auth/start.js');
 
 describe('lib', () => {
   test('schema splits into statements and is idempotent', async () => {
@@ -17,7 +17,7 @@ describe('lib', () => {
     await applySchema(db);
     await applySchema(db);
     const tables = (await db.query(`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1`)).rows.map((r) => r.table_name);
-    assert.deepEqual(tables, ['counters', 'entitlements', 'lifetime_holds', 'lifetime_sales', 'login_tokens', 'migrations', 'rate_limits', 'stripe_events', 'sync_state', 'trial_ledger', 'users']);
+    assert.deepEqual(tables, ['admin_audit', 'comps', 'counters', 'entitlements', 'lifetime_holds', 'lifetime_sales', 'login_tokens', 'migrations', 'rate_limits', 'stripe_events', 'support_tickets', 'sync_state', 'trial_ledger', 'users']);
   });
 
   test('parseCookies', () => {

@@ -2,7 +2,7 @@
 // Serves the static app from the repo root and routes /api/* to the Vercel handlers in
 // api/. Without DATABASE_URL it uses an in-memory PGlite database (data resets on restart).
 // Without RESEND_API_KEY, sign-in links are printed here instead of emailed.
-import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -72,6 +72,12 @@ async function loadHandler(apiPath) {
   const segments = apiPath.split('/').filter(Boolean);
   if (!segments.length || !segments.every((s) => /^[a-z0-9-]+$/.test(s))) return null;
   const candidates = [join(ROOT, 'api', ...segments) + '.js', join(ROOT, 'api', ...segments, 'index.js')];
+  // Vercel-style dynamic segment, e.g. api/auth/[action].js serves /api/auth/start.
+  const parentDir = join(ROOT, 'api', ...segments.slice(0, -1));
+  if (existsSync(parentDir)) {
+    const dyn = readdirSync(parentDir).find((n) => /^\[[a-z]+\]\.js$/.test(n));
+    if (dyn) candidates.push(join(parentDir, dyn));
+  }
   const file = candidates.find((f) => existsSync(f));
   if (!file) return null;
   const mod = await import(pathToFileURL(file).href);

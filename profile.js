@@ -14,9 +14,11 @@
     ['some', 'Some experience', 'Some', 'You train now and then and know the basics.'],
   ];
   const GOALS = [
-    ['strength', 'Get stronger', 'Strength', 'Lift a bit more, week by week.'],
+    ['muscle', 'Build muscle', 'Muscle', 'More muscle and shape, with extra work for your focus areas.'],
     ['fat_loss', 'Lose fat', 'Fat loss', 'Strength work plus more cardio.'],
-    ['general', 'Feel fitter overall', 'General', 'Move better, feel better, keep it steady.'],
+    ['recomp', 'Lose fat and build muscle', 'Both', 'Lose some fat and add some muscle at the same time.'],
+    ['strength', 'Get stronger', 'Strength', 'Lift a bit more, week by week.'],
+    ['general', 'General fitness', 'General', 'Move better, feel better, keep it steady.'],
   ];
   const EQUIP = [
     ['gym', 'Full gym', 'Full gym', 'Machines, cables, benches and dumbbells.'],
@@ -32,16 +34,29 @@
     ['neck', 'Neck', 'No automatic limits. Keep your chin tucked and your head on the pad; neck cues show on every exercise.'],
   ];
   const LIMIT_KEYS = LIMITS.map((l) => l[0]);
+  const FOCUS = [['chest', 'Chest'], ['back', 'Back'], ['shoulders', 'Shoulders'], ['arms', 'Arms'], ['glutes', 'Glutes'], ['legs', 'Legs'], ['core', 'Core']];
+  // stored order of focus areas (spec order), so the same picks always look the same
+  const FOCUS_ORDER = ['chest', 'back', 'shoulders', 'arms', 'glutes', 'legs', 'core'];
+  const FOCUS_MAX = 3;
+  // time slots: [id, label, default time]
+  const TIMES = [
+    ['early', 'Early morning', '06:00'], ['morning', 'Morning', '08:00'], ['midday', 'Midday', '12:00'],
+    ['afternoon', 'Afternoon', '15:00'], ['evening', 'Evening', '18:00'], ['late', 'Late evening', '20:30'],
+  ];
+  const ENERGY = [['low', 'Low', 'Often tired. Plans start a little lighter.'], ['medium', 'Medium', 'Some good days, some slow ones.'], ['high', 'High', 'Usually full of energy.']];
+  const SEXES = [['male', 'Male'], ['female', 'Female'], ['', 'Prefer not to say']];
+  const CM_PER_IN = 2.54;
+  const BODY_DEFAULTS = { age: null, sex: null, heightCm: null, weightKg: null, weightAt: null, goalWeightKg: null, focus: [], trainTime: null, trainAt: null, energy: 'medium' };
 
-  const DEFAULT_PROFILE = {
+  const DEFAULT_PROFILE = Object.assign({
     name: '', units: 'kg', level: 'new', goal: 'general', daysPerWeek: 3, minutes: 45, equipment: 'gym',
     limits: { back: false, knees: false, shoulders: false, neck: false }, _u: 0,
-  };
+  }, BODY_DEFAULTS, { focus: [] });
   // The original user's profile: his plan was built around his lower back (and neck), 6 days, full gym.
-  const LEGACY_PROFILE = {
+  const LEGACY_PROFILE = Object.assign({
     name: '', units: 'kg', level: 'returning', goal: 'general', daysPerWeek: 6, minutes: 60, equipment: 'gym',
     limits: { back: true, knees: false, shoulders: false, neck: true }, _u: 0,
-  };
+  }, BODY_DEFAULTS, { focus: [] });
 
   // Used for names and blurbs when templates.js has not loaded.
   const FALLBACK_TEMPLATES = [
@@ -91,6 +106,21 @@
   }
 
   // ---------------- profile data ----------------
+  // a number in [lo, hi] rounded to dp decimals; null when empty or not a number
+  function numIn(v, lo, hi, dp) {
+    if (v === null || v === undefined || v === '' || typeof v === 'boolean') return null;
+    const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.'));
+    if (!Number.isFinite(n)) return null;
+    const f = Math.pow(10, dp || 0);
+    return Math.round(Math.min(hi, Math.max(lo, n)) * f) / f;
+  }
+  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+  function sanitizeFocus(f) {
+    if (!Array.isArray(f)) return [];
+    const picked = FOCUS_ORDER.filter((g) => f.indexOf(g) >= 0);
+    return picked.slice(0, FOCUS_MAX);
+  }
   function sanitize(p) {
     p = p && typeof p === 'object' ? p : {};
     const d = DEFAULT_PROFILE;
@@ -106,6 +136,16 @@
       minutes: Number.isFinite(mins) ? MINUTES.reduce((best, m) => (Math.abs(m - mins) < Math.abs(best - mins) ? m : best), MINUTES[0]) : d.minutes,
       equipment: has(EQUIP, p.equipment) ? p.equipment : d.equipment,
       limits: LIMIT_KEYS.reduce((o, k) => { o[k] = lim[k] === true; return o; }, {}),
+      age: numIn(p.age, 13, 90, 0),
+      sex: p.sex === 'male' || p.sex === 'female' ? p.sex : null,
+      heightCm: numIn(p.heightCm, 120, 230, 1),
+      weightKg: numIn(p.weightKg, 30, 300, 1),
+      weightAt: typeof p.weightAt === 'string' && DATE_RE.test(p.weightAt) ? p.weightAt : null,
+      goalWeightKg: numIn(p.goalWeightKg, 30, 300, 1),
+      focus: sanitizeFocus(p.focus),
+      trainTime: TIMES.some((t) => t[0] === p.trainTime) ? p.trainTime : null,
+      trainAt: typeof p.trainAt === 'string' && TIME_RE.test(p.trainAt) ? p.trainAt : null,
+      energy: p.energy === 'low' || p.energy === 'high' ? p.energy : 'medium',
       _u: Number.isFinite(Number(p._u)) ? Number(p._u) : 0,
     };
   }
@@ -126,6 +166,8 @@
     patch = patch && typeof patch === 'object' ? patch : {};
     const base = get();
     const next = sanitize(Object.assign({}, base, patch, { limits: Object.assign({}, base.limits, patch.limits || {}) }));
+    // a new weight is dated, so the newest of the profile weight and the body log can be used for estimates
+    if (Object.prototype.hasOwnProperty.call(patch, 'weightKg') && next.weightKg !== base.weightKg) next.weightAt = next.weightKg === null ? null : todayKey();
     next._u = Date.now();
     S.profile = next;
     persist();
@@ -162,6 +204,37 @@
     if (!Number.isFinite(n)) return null;
     const kg = units() === 'lb' ? n / LB_PER_KG : n;
     return Math.round(kg * 1000) / 1000;
+  }
+
+  /** Height for display: "178 cm", or "5 ft 10 in" when weights show in lb. Empty string when unknown. */
+  function fmtHeight(cm, unitsOverride) {
+    const n = numIn(cm, 0, 400, 1);
+    if (n === null || n <= 0) return '';
+    if ((unitsOverride || units()) === 'lb') {
+      const ft = feetInches(n);
+      return `${ft.ft} ft ${ft.in} in`;
+    }
+    return `${trimNum(n)} cm`;
+  }
+  function feetInches(cm) {
+    let totalIn = Math.round(cm / CM_PER_IN);
+    const ft = Math.floor(totalIn / 12);
+    return { ft, in: totalIn - ft * 12 };
+  }
+  /** Height typed as cm (number or text) or { ft, in }, as cm with 1 decimal in 120..230. null when invalid. */
+  function toCm(input) {
+    if (input && typeof input === 'object') {
+      const ft = Number(String(input.ft == null ? '' : input.ft).replace(',', '.'));
+      const inch = input.in === undefined || input.in === null || input.in === '' ? 0 : Number(String(input.in).replace(',', '.'));
+      if (!Number.isFinite(ft) || !Number.isFinite(inch) || ft < 0 || inch < 0 || (ft === 0 && inch === 0)) return null;
+      const cm = (ft * 12 + inch) * CM_PER_IN;
+      if (cm < 120 || cm > 230) return null;
+      return Math.round(cm * 10) / 10;
+    }
+    if (input === null || input === undefined || input === '') return null;
+    const n = typeof input === 'number' ? input : parseFloat(String(input).replace(',', '.'));
+    if (!Number.isFinite(n) || n < 120 || n > 230) return null;
+    return Math.round(n * 10) / 10;
   }
 
   // ---------------- templates and recommendation ----------------
@@ -489,8 +562,8 @@
     if (!name && typeof id === 'string' && id.indexOf('tpl:') === 0) { const t = templateInfo(id.slice(4)); if (t) name = t.name; }
     return { id: id || '', name };
   }
-  function pfSeg(key, list, value, labelOf) {
-    return `<div class="seg fpf-full" role="radiogroup">${list.map((item) => {
+  function pfSeg(key, list, value, labelOf, extraClass) {
+    return `<div class="seg fpf-full${extraClass ? ' ' + extraClass : ''}" role="radiogroup">${list.map((item) => {
       const v = Array.isArray(item) ? item[0] : item;
       const label = labelOf ? labelOf(item) : String(v);
       return `<button type="button" role="radio" aria-checked="${v === value}" class="${v === value ? 'on' : ''}" data-pf-key="${key}" data-v="${esc(v)}">${esc(label)}</button>`;
@@ -511,7 +584,7 @@
         <div class="small mute fpf-note">Your logged weights stay the same; only how they show changes.</div></div>
       <div class="card fpf"><h3>Training</h3>
         <label class="f">Experience</label>${pfSeg('level', LEVELS, p.level, (x) => x[2])}<div class="small mute fpf-note">${esc(sub(LEVELS, p.level))}</div>
-        <label class="f">Main goal</label>${pfSeg('goal', GOALS, p.goal, (x) => x[2])}<div class="small mute fpf-note">${esc(sub(GOALS, p.goal))}</div>
+        <label class="f">Main goal</label>${pfSeg('goal', GOALS, p.goal, (x) => x[2], 'fpf-wrap')}<div class="small mute fpf-note"><b>${esc((GOALS.find((g) => g[0] === p.goal) || [])[1] || '')}.</b> ${esc(sub(GOALS, p.goal))}</div>
         <label class="f">Days per week</label>${pfSeg('daysPerWeek', DAYS, p.daysPerWeek)}
         <label class="f">Minutes per session</label>${pfSeg('minutes', MINUTES, p.minutes)}
         <label class="f">Where you train</label>${pfSeg('equipment', EQUIP, p.equipment, (x) => x[2])}<div class="small mute fpf-note">${esc(sub(EQUIP, p.equipment))}</div></div>
@@ -521,10 +594,87 @@
           return `<button type="button" class="fpf-limit${on ? ' on' : ''}" role="switch" aria-checked="${on}" data-pf-limit="${k}"><span class="grow"><b>${esc(label)}</b><span class="small mute">${esc(info)}</span></span><span class="fpf-switch" aria-hidden="true"></span></button>`;
         }).join('')}
         ${capsActive() ? '<div class="small fpf-note">🔒 Leg weight caps are on. You can change the caps in Settings.</div>' : ''}</div>
+      ${personalCards(p)}
       <div class="card fpf"><h3>Plan for these answers</h3>
         <div><b>${esc(recT ? recT.name : rec)}</b></div><div class="small mute" style="margin-top:2px">${esc(recommendWhy(p, rec))}</div>${planChips(recT)}
         <div class="row between wrap" style="margin-top:10px">${recIsActive ? '<span class="chip good">This is your current plan</span>' : `<span class="small mute">Current plan: ${esc(cur.name || 'not set')}</span>`}<a class="btn sm" href="#/plans">See plans</a></div></div>
       <div class="card small mute"><h3 style="color:var(--text)">Disclaimer</h3>${esc(DISCLAIMER)}</div>`;
+  }
+
+  function personalMod() { return window.FPPersonal || null; }
+  function personalCall(fn, arg) {
+    const P = personalMod();
+    try { return P && typeof P[fn] === 'function' ? P[fn](arg) || '' : ''; } catch (e) { return ''; }
+  }
+  // the optional body, focus, time and energy cards (all optional, saved as you go)
+  function personalCards(p) {
+    const u = p.units;
+    const wVal = (kg) => (kg === null ? '' : esc(fmtW(kg, { unit: false })));
+    const fi = p.heightCm !== null ? feetInches(p.heightCm) : null;
+    const height = u === 'lb'
+      ? `<div class="fpf-hpair"><label class="fpf-sub"><input type="number" id="pf-hft" inputmode="numeric" min="3" max="7" step="1" value="${fi ? fi.ft : ''}" placeholder="5" aria-label="Height, feet"><span>ft</span></label>
+         <label class="fpf-sub"><input type="number" id="pf-hin" inputmode="numeric" min="0" max="11" step="1" value="${fi ? fi.in : ''}" placeholder="9" aria-label="Height, inches"><span>in</span></label></div>`
+      : `<label class="fpf-sub"><input type="number" id="pf-hcm" inputmode="decimal" min="120" max="230" step="0.5" value="${p.heightCm === null ? '' : esc(trimNum(p.heightCm))}" placeholder="175" aria-label="Height in centimetres"><span>cm</span></label>`;
+    const slot = TIMES.find((t) => t[0] === p.trainTime);
+    const togo = p.weightKg !== null && p.goalWeightKg !== null ? Math.abs(p.goalWeightKg - p.weightKg) : null;
+    const caution = goalCaution(p);
+    return `<div class="card fpf"><h3>Body and goals</h3><div class="small mute">All optional. Changes save as you go.</div>
+        <div class="grid2"><div><label class="f" for="pf-age">Age</label><input type="number" id="pf-age" inputmode="numeric" min="13" max="90" step="1" value="${p.age === null ? '' : p.age}" placeholder="30"></div>
+          <div><label class="f" for="${u === 'lb' ? 'pf-hft' : 'pf-hcm'}">Height</label>${height}</div></div>
+        <label class="f">Sex (for estimates only)</label>${pfSeg('sex', SEXES, p.sex || '', (x) => x[1])}
+        <div class="grid2"><div><label class="f" for="pf-w">Current weight</label><label class="fpf-sub"><input type="number" id="pf-w" inputmode="decimal" min="1" step="0.1" value="${wVal(p.weightKg)}" placeholder="${u === 'lb' ? '170' : '75'}"><span>${esc(u)}</span></label></div>
+          <div><label class="f" for="pf-gw">Goal weight</label><label class="fpf-sub"><input type="number" id="pf-gw" inputmode="decimal" min="1" step="0.1" value="${wVal(p.goalWeightKg)}" placeholder="${u === 'lb' ? '160' : '72'}"><span>${esc(u)}</span></label></div></div>
+        ${caution ? `<div class="yellowcard small fpf-note">${esc(caution)}</div>` : togo !== null && togo >= 0.5 ? `<div class="small fpf-note">${esc(fmtW(togo))} to your goal weight.</div>` : ''}
+        <div class="small mute fpf-note">Used only for estimates on this phone and in your backup.</div></div>
+      <div class="card fpf"><h3>Focus areas</h3><div class="small mute">Pick up to 3. Your program adds extra work for them.</div>
+        <div class="fpf-chips" role="group" aria-label="Focus areas">${FOCUS.map(([k, label]) => {
+          const on = p.focus.indexOf(k) >= 0;
+          return `<button type="button" class="fpf-chip${on ? ' on' : ''}" aria-pressed="${on}" data-pf-focus="${k}">${on ? '✓ ' : ''}${esc(label)}</button>`;
+        }).join('')}</div></div>
+      <div class="card fpf"><h3>When you train</h3><div class="small mute">Today shows your planned time. Early sessions get a longer warm-up.</div>
+        <div class="fpf-grid3" role="radiogroup" aria-label="Training time">${TIMES.map(([k, label, def]) => {
+          const on = p.trainTime === k;
+          return `<button type="button" role="radio" aria-checked="${on}" class="fpf-slot${on ? ' on' : ''}" data-pf-key="trainTime" data-v="${k}"><b>${esc(label)}</b><span>${esc(fmt12(def))}</span></button>`;
+        }).join('')}</div>
+        <label class="f" for="pf-at">Exact time (optional)</label>
+        <div class="row" style="gap:8px"><input type="time" id="pf-at" value="${esc(p.trainAt || '')}" class="grow" aria-describedby="pf-at-note">${p.trainAt ? '<button type="button" class="btn sm ghost" data-pf-clear="trainAt">Clear</button>' : ''}</div>
+        <div class="small mute fpf-note" id="pf-at-note">${slot ? `Without an exact time we use ${esc(fmt12(slot[2]))}.` : 'Pick a time of day first.'}</div>
+        ${personalCall('calendarButton')}</div>
+      <div class="card fpf"><h3>Typical energy</h3>${pfSeg('energy', ENERGY, p.energy, (x) => x[1])}<div class="small mute fpf-note">${esc((ENERGY.find((e) => e[0] === p.energy) || [])[2] || '')} You can still check in each day on Today.</div></div>
+      <div class="card fpf fpf-build"><h3>Your own program</h3><div class="small mute">A full plan made from your goal, experience, days, time, equipment, limits, focus areas and typical energy. You can edit it afterwards.</div>
+        <a class="btn pri block" href="#/program" style="margin-top:10px">Build my program</a></div>
+      ${personalCall('targetsCard', 'profile')}`;
+  }
+  // A caution instead of "x kg to your goal weight" when the goal is not a safe target. Same rule
+  // as FPPersonal.goalCaution, kept here so the profile works alone: goal BMI under 18.5, or under
+  // 18 and aiming to lose weight.
+  function goalCaution(p) {
+    const P = personalMod();
+    if (P && typeof P.goalCaution === 'function') { try { return P.goalCaution(p) || ''; } catch (e) { /* fall through */ } }
+    if (p.goalWeightKg === null || p.goalWeightKg === undefined) return '';
+    const cm = p.heightCm;
+    if (cm > 0 && p.goalWeightKg / ((cm / 100) * (cm / 100)) < 18.5) return 'This goal is below a healthy weight for your height. Please talk to a doctor before aiming for it.';
+    if (p.age !== null && p.age < 18 && p.weightKg !== null && p.goalWeightKg < p.weightKg - 0.4) return 'Under 18, aim to get fitter and stronger rather than lighter. Please talk to a doctor before trying to lose weight.';
+    return '';
+  }
+  // "06:00" -> "6:00 am" (same as FPPersonal.fmtTime, kept here so profile works alone)
+  function fmt12(t) {
+    const m = /^(\d{2}):(\d{2})$/.exec(String(t || ''));
+    if (!m) return '';
+    const h = Number(m[1]);
+    return `${h % 12 === 0 ? 12 : h % 12}:${m[2]} ${h < 12 ? 'am' : 'pm'}`;
+  }
+  // the time slot that an exact time falls into
+  function slotOf(t) {
+    const m = /^(\d{2}):(\d{2})$/.exec(String(t || ''));
+    if (!m) return null;
+    const mins = Number(m[1]) * 60 + Number(m[2]);
+    if (mins < 7 * 60) return 'early';
+    if (mins < 10 * 60) return 'morning';
+    if (mins < 14 * 60) return 'midday';
+    if (mins < 17 * 60) return 'afternoon';
+    if (mins < 20 * 60) return 'evening';
+    return 'late';
   }
 
   const LIMIT_TOAST = { back: 'Lower-back alerts and leg caps on', knees: 'Leg weight caps on', shoulders: 'Shoulders noted', neck: 'Neck noted' };
@@ -549,12 +699,70 @@
     }
     root.querySelectorAll('[data-pf-key]').forEach((b) => (b.onclick = () => {
       const key = b.dataset.pfKey;
-      const v = key === 'daysPerWeek' || key === 'minutes' ? Number(b.dataset.v) : b.dataset.v;
-      if (get()[key] === v) return;
-      if (!set({ [key]: v })) return;
+      let v = key === 'daysPerWeek' || key === 'minutes' ? Number(b.dataset.v) : b.dataset.v;
+      if (key === 'sex') v = v || null;
+      if (get()[key] === v) {
+        // tapping the chosen time slot again clears it
+        if (key !== 'trainTime') return;
+        if (set({ trainTime: null, trainAt: null })) { toast('Training time cleared'); rerender(); }
+        return;
+      }
+      const patch = { [key]: v };
+      if (key === 'trainTime') { const at = get().trainAt; if (at && slotOf(at) !== v) patch.trainAt = null; }
+      if (!set(patch)) return;
       toast(key === 'units' ? `Weights now show in ${v}` : 'Saved');
       rerender();
     }));
+    const numField = (sel, read, ok, msg, key) => {
+      const el = root.querySelector(sel); if (!el) return;
+      el.onchange = () => {
+        const raw = String(el.value || '').trim();
+        const v = raw === '' ? null : read(raw);
+        if (raw !== '' && (v === null || !ok(v))) { toast(msg); rerender(); return; }
+        if (get()[key] === v) return;
+        if (set({ [key]: v })) { toast('Saved'); rerender(); }
+      };
+      el.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } };
+    };
+    numField('#pf-age', (r) => { const n = Math.round(Number(r)); return Number.isFinite(n) ? n : null; }, (n) => n >= 13 && n <= 90, 'Enter an age from 13 to 90', 'age');
+    const wRange = () => (units() === 'lb' ? 'Enter a weight from 66 to 660 lb' : 'Enter a weight from 30 to 300 kg');
+    numField('#pf-w', (r) => { const kg = toKg(r); return kg === null ? null : Math.round(kg * 10) / 10; }, (kg) => kg >= 30 && kg <= 300, wRange(), 'weightKg');
+    numField('#pf-gw', (r) => { const kg = toKg(r); return kg === null ? null : Math.round(kg * 10) / 10; }, (kg) => kg >= 30 && kg <= 300, wRange(), 'goalWeightKg');
+    numField('#pf-hcm', (r) => toCm(r), (cm) => cm !== null, 'Enter a height from 120 to 230 cm', 'heightCm');
+    const hft = root.querySelector('#pf-hft'), hin = root.querySelector('#pf-hin');
+    if (hft && hin) {
+      const onH = () => {
+        const f = String(hft.value || '').trim(), i = String(hin.value || '').trim();
+        if (f === '' && i === '') { if (get().heightCm !== null && set({ heightCm: null })) { toast('Saved'); rerender(); } return; }
+        if (f === '') return; // wait for the feet
+        const cm = toCm({ ft: f, in: i });
+        if (cm === null) { toast('Enter a height from 4 ft to 7 ft 6 in'); rerender(); return; }
+        if (get().heightCm === cm) return;
+        if (set({ heightCm: cm })) { toast('Saved'); rerender(); }
+      };
+      hft.onchange = onH; hin.onchange = onH;
+    }
+    const at = root.querySelector('#pf-at');
+    if (at) at.onchange = () => {
+      const v = String(at.value || '').slice(0, 5);
+      if (!v) { if (set({ trainAt: null })) { toast('Saved'); rerender(); } return; }
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) return;
+      if (set({ trainAt: v, trainTime: slotOf(v) })) { toast('Saved'); rerender(); }
+    };
+    root.querySelectorAll('[data-pf-clear]').forEach((b) => (b.onclick = () => { if (set({ [b.dataset.pfClear]: null })) { toast('Cleared'); rerender(); } }));
+    root.querySelectorAll('[data-pf-focus]').forEach((b) => (b.onclick = () => {
+      const k = b.dataset.pfFocus, cur = get().focus;
+      const on = cur.indexOf(k) >= 0;
+      if (!on && cur.length >= FOCUS_MAX) { toast('Pick up to 3'); return; }
+      if (!set({ focus: on ? cur.filter((x) => x !== k) : cur.concat([k]) })) return;
+      toast('Saved');
+      rerender();
+    }));
+    const PM = personalMod();
+    if (PM) {
+      try { if (typeof PM.mountTargets === 'function') PM.mountTargets(root); } catch (e) { /* optional module */ }
+      try { if (typeof PM.mountCalendar === 'function') PM.mountCalendar(root); } catch (e) { /* optional module */ }
+    }
     root.querySelectorAll('[data-pf-limit]').forEach((b) => (b.onclick = () => {
       const k = b.dataset.pfLimit;
       const on = !get().limits[k];
@@ -569,6 +777,10 @@
     recommend, recommendWhy, templateInfo,
     onboardingQuiz, ensureProfileForExisting,
     viewProfile, mountProfile,
+    sanitize, fmtHeight, toCm,
     LIMITS: LIMITS.map(([key, label, info]) => ({ key, label, info })),
+    GOALS: GOALS.map(([key, label, short, info]) => ({ key, label, short, info })),
+    FOCUS: FOCUS.map(([key, label]) => ({ key, label })),
+    TIMES: TIMES.map(([key, label, time]) => ({ key, label, time })),
   };
 })();

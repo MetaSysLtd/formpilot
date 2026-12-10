@@ -1,5 +1,5 @@
 /* FormPilot ready-made plans. Sets window.FP_TEMPLATES (loaded after data.js, before plans.js).
-   Each day uses the FP.days shape: { name, focus, mins, warm, cool, finisher, items: [{ ex, sets?, reps? }], cardio?, note? }
+   Each day uses the FP.days shape: { name, focus, mins, warm, cool, finisher, items: [{ ex, sets?, reps?, acc? }], cardio?, note? }
    or a rest day { name: 'Rest', focus, rest: true, items: [], cool, note }.
    Every ex id must exist in FP.exercises, every warm in FP.warmups, every cool in FP.cooldowns.
    Programming notes (beginner coach rules):
@@ -16,6 +16,12 @@
     var o = { ex: ex };
     if (sets) o.sets = sets;
     if (reps) o.reps = reps;
+    return o;
+  }
+  // accessory: may be skipped on a low-energy day (isolation arm, lateral raise, crossover, rear delt, calf, abduction)
+  function acc(ex, sets, reps) {
+    var o = it(ex, sets, reps);
+    o.acc = true;
     return o;
   }
   function rest(dow, note) {
@@ -38,11 +44,11 @@
       note: 'Start light on every machine. The first two weeks are about learning the moves, not lifting heavy.' },
     2: rest(2),
     3: { name: 'Full body B', focus: 'Glutes, shoulders and upper back', mins: 60, warm: 'glute', cool: 'lower', finisher: false,
-      items: [it('goblet_squat'), it('incline_db_press'), it('single_arm_row'), it('glute_bridge'), it('db_lateral_raise', 2), it('plank', 2)],
+      items: [it('goblet_squat'), it('incline_db_press'), it('single_arm_row'), it('glute_bridge'), acc('db_lateral_raise', 2), it('plank', 2)],
       cardio: { ex: 'bike', minutes: 10, note: 'Easy pace, level 4 to 5.', optional: true } },
     4: rest(4),
     5: { name: 'Full body C', focus: 'Chest, back and arms', mins: 55, warm: 'upper', cool: 'lower', finisher: false,
-      items: [it('db_bench_press'), it('neutral_pulldown'), it('seated_leg_curl'), it('leg_extension', 2), it('hammer_curl', 2), it('triceps_pushdown', 2), it('bird_dog', 2)],
+      items: [it('db_bench_press'), it('neutral_pulldown'), it('seated_leg_curl'), it('leg_extension', 2), acc('hammer_curl', 2), acc('triceps_pushdown', 2), it('bird_dog', 2)],
       note: 'No heavy leg move today, so your lower back gets a lighter day.' },
     6: rest(6),
     0: rest(0, WALK),
@@ -52,15 +58,15 @@
      Upper days pull slightly more than they push. Lower days: one back-loading move on Tuesday, two on Friday. */
   var UPPER_LOWER_4 = {
     1: { name: 'Upper A', focus: 'Chest, back and arms', mins: 55, warm: 'upper', cool: 'upper', finisher: false,
-      items: [it('chest_press_machine'), it('lat_pulldown'), it('single_arm_row'), it('db_shoulder_press', 2), it('face_pull', 2), it('triceps_pushdown', 2), it('db_curl', 2)] },
+      items: [it('chest_press_machine'), it('lat_pulldown'), it('single_arm_row'), it('db_shoulder_press', 2), it('face_pull', 2), acc('triceps_pushdown', 2), acc('db_curl', 2)] },
     2: { name: 'Lower A', focus: 'Quads and hamstrings', mins: 55, warm: 'lower', cool: 'lower', finisher: false,
-      items: [it('leg_press'), it('leg_curl'), it('leg_extension', 2), it('glute_bridge'), it('calf_raise'), it('dead_bug', 2)],
+      items: [it('leg_press'), it('leg_curl'), it('leg_extension', 2), it('glute_bridge'), acc('calf_raise'), it('dead_bug', 2)],
       cardio: { ex: 'bike', minutes: 10, note: 'Easy pace, level 4 to 5.' } },
     3: rest(3),
     4: { name: 'Upper B', focus: 'Upper chest, back and shoulders', mins: 50, warm: 'pull', cool: 'pull', finisher: false,
-      items: [it('incline_db_press'), it('neutral_pulldown'), it('face_pull', 2), it('rear_delt_fly', 2), it('db_lateral_raise', 2), it('overhead_triceps_ext', 2), it('hammer_curl', 2)] },
+      items: [it('incline_db_press'), it('neutral_pulldown'), it('face_pull', 2), acc('rear_delt_fly', 2), acc('db_lateral_raise', 2), acc('overhead_triceps_ext', 2), acc('hammer_curl', 2)] },
     5: { name: 'Lower B', focus: 'Glutes and hamstrings', mins: 55, warm: 'glute', cool: 'lower', finisher: false,
-      items: [it('goblet_squat'), it('db_hip_thrust'), it('seated_leg_curl'), it('calf_raise'), it('pallof_press', 2)],
+      items: [it('goblet_squat'), it('db_hip_thrust'), it('seated_leg_curl'), acc('calf_raise'), it('pallof_press', 2)],
       cardio: { ex: 'bike', minutes: 10, note: 'Easy pace, level 4 to 5.', optional: true },
       note: 'Goblet squat and hip thrust both load the lower back a little. Keep the weights light and the back neutral.' },
     6: rest(6),
@@ -74,15 +80,15 @@
   var HOME_WARM = 'Before the warm-up, march on the spot or walk briskly for 3 minutes until you feel warm.';
   var DB_HOME_3 = {
     1: { name: 'Home A', focus: 'Squat, push and core', mins: 40, warm: 'cardio', cool: 'lower', finisher: false,
-      items: [it('goblet_squat'), it('push_up'), it('hammer_curl'), it('glute_bridge'), it('dead_bug', 2)],
+      items: [it('goblet_squat'), it('push_up'), acc('hammer_curl'), it('glute_bridge'), it('dead_bug', 2)],
       note: HOME_WARM + ' Push-ups can be done with your knees down or hands on a sturdy table.' },
     2: rest(2),
     3: { name: 'Home B', focus: 'Legs, shoulders and carry', mins: 40, warm: 'cardio', cool: 'lower', finisher: false,
-      items: [it('split_squat', 2), it('db_lateral_raise', 2), it('farmers_walk'), it('calf_raise'), it('bird_dog', 2), it('side_plank', 2)],
+      items: [it('split_squat', 2), acc('db_lateral_raise', 2), it('farmers_walk'), acc('calf_raise'), it('bird_dog', 2), it('side_plank', 2)],
       note: HOME_WARM + ' For the farmer\'s walk, walk up and down a hallway or around the room.' },
     4: rest(4),
     5: { name: 'Home C', focus: 'Glutes, push and arms', mins: 50, warm: 'cardio', cool: 'upper', finisher: false,
-      items: [it('walking_lunge'), it('glute_bridge', 3), it('push_up'), it('db_curl'), it('plank', 2)],
+      items: [it('walking_lunge'), it('glute_bridge', 3), it('push_up'), acc('db_curl'), it('plank', 2)],
       cardio: { ex: 'easy_cardio', minutes: 15, note: 'A brisk walk outside, or march on the spot. Optional.', optional: true },
       note: HOME_WARM + ' Short on space for lunges? Do split squats beside a wall instead.' },
     6: rest(6),

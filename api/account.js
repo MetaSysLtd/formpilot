@@ -1,5 +1,5 @@
 // DELETE /api/account -> cancels any live Stripe subscription now, closes open Checkout pages,
-// deletes every row the server holds for the user, and clears the cookie.
+// deletes every row the server holds for the user (support messages included), and clears the cookie.
 // Kept after deletion: an HMAC of the email in trial_ledger (if a trial was used), so a new
 // account with the same email does not get a second free trial; and the founders seat count.
 import { query } from '../lib/server/db.js';
@@ -55,6 +55,10 @@ export default api({
     const user = await requireUser(req);
     await cancelSubscriptions(user);
     if (user.had_trial) await markTrialUsed(user.email);
+    // Support messages go too: by account, and signed-out ones typed with the same email (those
+    // are unverified, but deleting more is the safe side). Free Pro gifts in the comps table stay:
+    // they are the owner's list, keyed by email. Admin audit rows stay (see privacy.html).
+    await query('DELETE FROM support_tickets WHERE user_id = $1 OR email = $2', [user.id, user.email]);
     // sync_state and entitlements go with the user (ON DELETE CASCADE).
     await query('DELETE FROM users WHERE id = $1', [user.id]);
     await query('DELETE FROM login_tokens WHERE email = $1', [user.email]);

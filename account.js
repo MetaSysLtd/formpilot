@@ -453,11 +453,19 @@
     if (!isObj(e)) return Object.assign({}, EMPTY_ENT);
     return { pro: e.pro === true, plan: e.plan || null, status: e.status || null, until: e.until || null, cancelAtPeriodEnd: e.cancelAtPeriodEnd === true };
   }
+  /** What the user pays for underneath any free Pro (from /api/me), or null. */
+  function normPaid(p) {
+    if (!isObj(p) || ['monthly', 'yearly', 'lifetime'].indexOf(p.plan) < 0) return null;
+    return { plan: p.plan, status: p.status ? String(p.status) : null, until: p.until ? String(p.until) : null, willBill: p.willBill === true };
+  }
   function cache() {
     const c = W ? lsGet(ACCT_KEY, null) : null;
-    if (!isObj(c)) return { user: null, entitlement: Object.assign({}, EMPTY_ENT), checkedAt: 0, foundersLeft: null, hasBilling: false };
-    return { user: isObj(c.user) ? c.user : null, entitlement: normEnt(c.entitlement), checkedAt: num(c.checkedAt), foundersLeft: typeof c.foundersLeft === 'number' ? c.foundersLeft : null, hasBilling: c.hasBilling === true };
+    if (!isObj(c)) return { user: null, entitlement: Object.assign({}, EMPTY_ENT), checkedAt: 0, foundersLeft: null, hasBilling: false, paid: null, admin: false };
+    const u = isObj(c.user) ? c.user : null;
+    return { user: u, entitlement: normEnt(c.entitlement), checkedAt: num(c.checkedAt), foundersLeft: typeof c.foundersLeft === 'number' ? c.foundersLeft : null, hasBilling: c.hasBilling === true, paid: normPaid(c.paid), admin: !!u && c.admin === true };
   }
+  /** The signed-in account is an admin (ADMIN_EMAILS). Ads never show for admins. */
+  const isAdmin = () => cache().admin === true;
   const user = () => cache().user;
   const entitlement = () => cache().entitlement;
   /** Pro bought through an account and confirmed by the server (cached, 30 days offline grace).
@@ -515,12 +523,17 @@
         checkedAt: Date.now(),
         foundersLeft: typeof d.foundersLeft === 'number' ? d.foundersLeft : c.foundersLeft,
         hasBilling: d.hasBilling === true,
+        paid: normPaid(d.paid),
+        admin: d.admin === true,
       };
-      const changed = canon([c.user, c.entitlement, c.foundersLeft, c.hasBilling]) !== canon([next.user, next.entitlement, next.foundersLeft, next.hasBilling]);
+      const changed = canon([c.user, c.entitlement, c.foundersLeft, c.hasBilling, c.paid]) !== canon([next.user, next.entitlement, next.foundersLeft, next.hasBilling, next.paid]);
       // switching straight to another account starts sync bookkeeping over. Signing back in to the
       // same account keeps it (meta() ignores bookkeeping that belongs to a different account).
       if (c.user && next.user && c.user.id !== next.user.id) resetSyncMeta(next.user.id);
       lsSet(ACCT_KEY, next);
+      // An admin's session cookie must never share a page with the ad script: if it already loaded
+      // before sign-in, reload so it is gone.
+      if (next.admin && W.FPAds && typeof W.FPAds.scriptLoaded === 'function' && W.FPAds.scriptLoaded() && W.location && typeof W.location.reload === 'function') { W.location.reload(); return true; }
       if (changed) notify();
       return true;
     })().finally(() => { refreshing = null; });
@@ -655,10 +668,14 @@
     return new Promise((resolve) => {
       if (!user()) { toast('You are not signed in.'); resolve(false); return; }
       if (isOffline()) { toast('You are offline. Deleting your account needs a connection.'); resolve(false); return; }
-      const ent = entitlement();
+      const c0 = cache(), ent = c0.entitlement;
+      // Warn about what they pay for, even when free Pro is what the app shows.
+      const paidPlan = c0.paid ? c0.paid.plan : ent.plan === 'comp' ? null : ent.plan;
+      const lost = (paidPlan === 'monthly' || paidPlan === 'yearly' ? '<li>your Pro subscription, which is cancelled right away</li>' : paidPlan === 'lifetime' ? '<li>your founders lifetime Pro, which cannot be bought back once the founders seats are gone</li>' : '')
+        + (ent.plan === 'comp' ? '<li>your free Pro on this account (it comes back if you sign up again with the same email)</li>' : '');
       modal(`<div class="fpa"><h2>Delete your account?</h2>
         <p>This permanently deletes from our server:</p>
-        <ul class="small"><li>your account and email address</li><li>your cloud backup of workouts</li>${ent.plan === 'monthly' || ent.plan === 'yearly' ? '<li>your Pro subscription, which is cancelled right away</li>' : ent.plan === 'lifetime' ? '<li>your founders lifetime Pro</li>' : ''}</ul>
+        <ul class="small"><li>your account and email address</li><li>your cloud backup of workouts</li>${lost}</ul>
         <p class="small mute">Workouts on this phone stay here. You can erase them separately in Settings.</p>
         <div class="grid2"><button class="btn" data-fpa-d="no">Keep my account</button><button class="btn bad" data-fpa-d="next">Continue</button></div></div>`, (m) => {
         m.dataset.sticky = '1';
@@ -934,6 +951,7 @@
     body: { title: 'Body measurements', body: 'Track bodyweight, waist, chest and arm and see how they change over time.', points: ['Simple weekly log', 'See how each one changes', 'Stays on your phone'] },
     progression: { title: 'Smart weight suggestions', body: 'Pro tells you when you are ready to add weight, based on your last sessions. It never goes past your safety caps.', points: ['Clear next-weight tips', 'Respects your weight caps', 'Small, safe jumps'] },
     swaps: { title: 'Exercise swaps and suggestions', body: 'Swap an exercise for a similar one when a machine is busy, and get suggestions to keep training fresh.', points: ['On the back-friendly 6-day plan', 'Same muscles, new exercise', 'Try it for a week, then decide'] },
+    targets: { title: 'Daily food and water targets', body: 'Pro estimates how much to eat and drink each day for your goal, from your height, weight and training days.', points: ['Calories for your goal', 'Protein and water', 'Updates when your weight changes'] },
     sync: { title: 'Cloud backup and sync', body: 'Back up your workouts automatically and use FormPilot on more than one phone.', points: ['Automatic backup when online', 'Same data on every phone', 'Nothing lost if you change phones'] },
   };
 
@@ -957,9 +975,11 @@
   /* =====================================================================
      Views
      ===================================================================== */
-  function fmtDate(v) {
+  function fmtDate(v, utc) {
     const d = new Date(v);
-    return isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    const o = { day: 'numeric', month: 'short', year: 'numeric' };
+    if (utc) o.timeZone = 'UTC';
+    return isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, o);
   }
   function relTime(ms) {
     if (!ms) return 'never';
@@ -971,14 +991,23 @@
   }
   const PLAN_NAME = { monthly: 'Pro monthly', yearly: 'Pro yearly', lifetime: 'Pro for life (founders deal)', comp: 'Pro, on the house' };
 
-  function planStatusHtml(ent, stale) {
+  function planStatusHtml(ent, stale, paid) {
     if (!ent.pro || stale) {
       const ended = ent.status === 'canceled' || ent.status === 'unpaid' || ent.status === 'incomplete_expired';
       return `<div class="fpa-line"><b>Free</b>${ended ? '<div class="small mute">Your Pro subscription has ended.</div>' : ''}${stale && ent.pro ? '<div class="small mute">Connect to the internet so we can confirm your Pro.</div>' : ''}</div>`;
     }
-    const until = fmtDate(ent.until);
+    // Free Pro end dates are the end of a day in UTC (set on the admin page): show that same day.
+    const until = ent.until ? fmtDate(ent.until, ent.plan === 'comp') : '';
     let sub = '';
-    if (ent.plan === 'lifetime' || ent.plan === 'comp') sub = 'No renewal needed.';
+    if (ent.plan === 'comp' && paid && paid.willBill) {
+      // Free Pro on top of a subscription that still charges: say so plainly.
+      const when = paid.until ? fmtDate(paid.until) : '';
+      const what = paid.status === 'trialing' ? `Your free trial still turns into a paid ${paid.plan === 'monthly' ? '$2.99/month' : '$19.99/year'} plan${when ? ` on ${when}` : ''}` : `Your paid ${paid.plan === 'monthly' ? 'monthly' : 'yearly'} subscription is still active${when ? ` and renews on ${when}` : ''}`;
+      return `<div class="fpa-line"><b>${esc(PLAN_NAME.comp)}</b><div class="small mute">${esc(until ? `Free Pro until ${until}.` : 'Free Pro, no end date.')}</div></div>`
+        + `<div class="yellowcard small"><b>You are still being charged.</b> ${esc(what)}. Open Manage billing to cancel it if you do not need it.</div>`;
+    }
+    if (ent.plan === 'lifetime') sub = 'No renewal needed.';
+    else if (ent.plan === 'comp') sub = until ? `Free Pro until ${until}.` : 'No renewal needed.';
     else if (ent.cancelAtPeriodEnd) sub = until ? `Pro ends on ${until}. You will not be charged again.` : 'Pro ends at the end of this period. You will not be charged again.';
     else if (ent.status === 'trialing') sub = until ? `Free trial until ${until}. After that you pay ${ent.plan === 'monthly' ? '$2.99/month' : '$19.99/year'} unless you cancel.` : 'Free trial.';
     else if (ent.status === 'past_due') sub = until ? `Pro until ${until}.` : '';
@@ -1043,7 +1072,7 @@
     const st = syncStatus();
     let h = `<div class="card"><div class="row between"><div class="grow"><div class="small mute">Signed in as</div><b class="fpa-email">${esc(c.user.email)}</b></div><span class="chip ${pro || early ? 'acc' : ''}">${pro ? 'Pro' : early ? 'Early user' : 'Free'}</span></div></div>`;
     const billing = c.hasBilling || (pro && ent.plan !== 'comp');
-    h += `<div class="card"><h3>Your plan</h3>${planStatusHtml(ent, stale)}
+    h += `<div class="card"><h3>Your plan</h3>${planStatusHtml(ent, stale, c.paid)}
       ${billing ? `<button class="btn block" data-fpa="portal" style="margin-top:10px">${ent.plan === 'lifetime' ? 'Receipts and billing' : 'Manage billing'}</button><div class="small mute" style="margin-top:6px">${ent.plan === 'lifetime' ? 'See your receipt and payment details.' : 'Change plan, update your card or cancel. Cancel any time in two taps.'}</div>` : ''}
       ${pro && (ent.plan === 'monthly' || ent.plan === 'yearly') && c.foundersLeft > 0 ? `<a class="btn sm ghost block" href="#/pro" style="margin-top:8px">Switch to founders lifetime ($39 once)</a>` : ''}
       ${!pro ? `<a class="btn pri block" href="#/pro" style="margin-top:10px">See Pro</a>` : ''}</div>`;
@@ -1103,7 +1132,7 @@
     if (!pro && grandfathered()) h += EARLY_NOTE;
     const upgrade = pro && (c.entitlement.plan === 'monthly' || c.entitlement.plan === 'yearly') && left > 0;
     if (pro) {
-      h += `<div class="infocard"><h3>You have Pro</h3>${planStatusHtml(c.entitlement, false)}
+      h += `<div class="infocard"><h3>You have Pro</h3>${planStatusHtml(c.entitlement, false, c.paid)}
         ${c.hasBilling || c.entitlement.plan !== 'comp' ? '<button class="btn block" data-fpa="portal" style="margin-top:10px">Manage billing</button>' : ''}</div>`;
     }
     if (upgrade) {
@@ -1304,6 +1333,11 @@
       if (!isObj(s.stopped)) s.stopped = {};
       Object.keys(s.stopped).forEach((ex) => { if (typeof s.stopped[ex] !== 'string') s.stopped[ex] = 'Stopped'; else s.stopped[ex] = s.stopped[ex].slice(0, 200); });
       if (!Array.isArray(s.pain)) s.pain = [];
+      // energy check-in (personal.js): only known values survive. null / false mean "cleared on
+      // purpose" and must be kept, so the newer side's cleared answer wins in mergeSession.
+      if (s.energy !== undefined && s.energy !== null && !['low', 'normal', 'high'].includes(s.energy)) delete s.energy;
+      if (s.sleep !== undefined && s.sleep !== null && !(typeof s.sleep === 'number' && isFinite(s.sleep) && s.sleep >= 3 && s.sleep <= 12)) delete s.sleep;
+      if (s.extra !== undefined && s.extra !== true && s.extra !== false) delete s.extra;
     });
     if (o.body !== undefined) o.body = arr(o.body).filter(isObj).map((e) => { const y = {}; Object.keys(e).forEach((f) => { const v = e[f]; if (v === null || (typeof v === 'number' && isFinite(v)) || (typeof v === 'string' && v.length <= 20)) y[f] = v; }); return y; });
     if (isObj(o.settings) && o.settings.rest !== undefined && !(typeof o.settings.rest === 'number' && isFinite(o.settings.rest))) delete o.settings.rest;
@@ -1492,7 +1526,7 @@
   consumeHash();
 
   const api = {
-    init, refresh, isPro, serverPro, grandfathered, user, entitlement, onChange,
+    init, refresh, isPro, serverPro, grandfathered, isAdmin, user, entitlement, onChange,
     signIn, signInWithCode, signOut, startCheckout, openPortal, deleteAccount, exportCloud,
     scheduleSync, syncNow, syncStatus, mergeState, sanitizeState, resetSyncBase, hasPreviousData, restorePrevious, stampEdits,
     paywall, requirePro, FEATURES: Object.keys(FEATURES),

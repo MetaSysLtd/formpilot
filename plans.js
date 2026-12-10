@@ -148,7 +148,14 @@
       const lo = toInt(it.reps[0]), hi = toInt(it.reps[1]);
       if (lo > 0 && hi >= lo) o.reps = [Math.min(lo, 600), Math.min(hi, 600)];
     }
+    // accessory flag (may be skipped on a low-energy day); kept only when strictly true
+    if (it.acc === true) o.acc = true;
     return o;
+  }
+  /** True when any item in a plan's days carries an accessory flag. */
+  function hasAccFlags(days) {
+    if (!days || typeof days !== 'object') return false;
+    return Object.keys(days).some((k) => { const D = days[k]; return !!D && Array.isArray(D.items) && D.items.some((it) => it && it.acc === true); });
   }
   function estimateMinutes(day) {
     const fp = FPD(), X = EX();
@@ -288,6 +295,37 @@
     if (draft && draft.id === r.key) clearDraft();
     persist();
     return true;
+  }
+
+  /**
+   * Store a plan made by FPProgram.generate() as a custom plan, with the same free limits as the builder.
+   * opts.replaceKey replaces that custom plan in place (same key, keeps createdAt). Never activates.
+   * Returns { ok: true, id: 'custom:<key>', key } or { ok: false, reason: 'free_days' | 'free_limit' | 'invalid' }.
+   */
+  function saveGenerated(result, opts) {
+    opts = opts || {};
+    const P = ensure();
+    if (!P || !result || typeof result !== 'object' || !result.days || typeof result.days !== 'object') return { ok: false, reason: 'invalid' };
+    const dys = {};
+    for (let d = 0; d < 7; d++) dys[d] = cleanDay(result.days[d], d);
+    const tcount = trainingDays(dys).length;
+    if (!tcount) return { ok: false, reason: 'invalid' };
+    const pro = isPro();
+    if (!pro && tcount > FREE_DAYS) return { ok: false, reason: 'free_days' };
+    const rk = typeof opts.replaceKey === 'string' && has(P.custom, opts.replaceKey) ? opts.replaceKey : null;
+    if (!rk && !pro && customList().length >= FREE_CUSTOM) return { ok: false, reason: 'free_limit' };
+    const key = rk || newId();
+    const prev = rk ? P.custom[rk] : null;
+    const now = Date.now();
+    const meta = result.meta && typeof result.meta === 'object' ? result.meta : {};
+    P.custom[key] = {
+      id: key, name: cleanText(result.name, 40) || 'My program', days: dys,
+      createdAt: (prev && prev.createdAt) || now, _u: now,
+      gen: { v: 1, at: now, variant: Math.max(0, toInt(meta.variant)) },
+    };
+    if (draft && draft.id === key) clearDraft();
+    persist();
+    return { ok: true, id: 'custom:' + key, key };
   }
 
   // ---------------- builder draft ----------------
@@ -441,6 +479,7 @@
     });
 
     h += `<h2>My plans</h2>`;
+    h += `<a class="card fpp-plan fpg-entry" href="#/program"><div class="row between" style="align-items:center"><div class="grow"><h3 style="margin:0">Build my program</h3><div class="small mute">Made from your profile: goals, days, equipment and limits.</div></div><span class="chev" aria-hidden="true">›</span></div></a>`;
     const mine = customList();
     if (!mine.length) h += `<div class="card small mute fpp-emptycard">You have not built a plan yet. Start from scratch, or tap "Copy and edit" on a ready-made plan to tweak it.</div>`;
     mine.forEach((r) => {
@@ -814,7 +853,8 @@
     templates: () => TPL().slice(),
     custom: () => customList().map((r) => ({ id: r.id, key: r.key, name: r.name })),
     remove, canCreateCustom, estimateMinutes, trainingDays, muscleOf, equipOf,
-    cleanDay,
+    cleanDay, cleanItem, hasAccFlags, isTraining, restDay, guessWarm, coolFor,
+    saveGenerated,
     // views
     viewPlans, mountPlans, viewBuilder, mountBuilder,
     startNew, copyTemplate,

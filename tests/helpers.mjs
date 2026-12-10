@@ -8,7 +8,7 @@ export const WEBHOOK_SECRET = 'whsec_test_formpilot';
 export const PRICES = { monthly: 'price_monthly', yearly: 'price_yearly', lifetime: 'price_lifetime' };
 
 export function resetEnv(extra = {}) {
-  for (const k of ['DATABASE_URL', 'RESEND_API_KEY', 'VERCEL_ENV', 'COMP_EMAILS', 'MIGRATE_ORIGINS', 'FOUNDERS_LIMIT', 'MIGRATE_GLOBAL_PER_HOUR', 'MIGRATE_DISABLED', 'CRON_SECRET']) delete process.env[k];
+  for (const k of ['DATABASE_URL', 'RESEND_API_KEY', 'VERCEL_ENV', 'COMP_EMAILS', 'MIGRATE_ORIGINS', 'FOUNDERS_LIMIT', 'MIGRATE_GLOBAL_PER_HOUR', 'MIGRATE_DISABLED', 'CRON_SECRET', 'ADMIN_EMAILS', 'SUPPORT_EMAIL']) delete process.env[k];
   Object.assign(process.env, {
     NODE_ENV: 'test',
     APP_URL: APP,
@@ -39,7 +39,7 @@ export async function setup(extraEnv = {}) {
   resetEnv(extraEnv);
   const db = await dbPromise;
   setDb(db);
-  await db.query('TRUNCATE users, login_tokens, sync_state, entitlements, stripe_events, migrations, rate_limits, trial_ledger, counters, lifetime_sales, lifetime_holds CASCADE');
+  await db.query('TRUNCATE users, login_tokens, sync_state, entitlements, stripe_events, migrations, rate_limits, trial_ledger, counters, lifetime_sales, lifetime_holds, comps, admin_audit, support_tickets CASCADE');
   const stripe = fakeStripe();
   setStripe(stripe);
   return { db, stripe };
@@ -244,8 +244,8 @@ export function cookieFrom(r) {
   return fp ? fp.split(';')[0] : null;
 }
 
-const startH = (await import('../api/auth/start.js')).default;
-const verifyH = (await import('../api/auth/verify.js')).default;
+const startH = (await import('../lib/server/auth/start.js')).default;
+const verifyH = (await import('../lib/server/auth/verify.js')).default;
 
 /** Full magic-link sign-in. Returns { cookie, userId, email }. */
 export async function signIn(email = 'lifter@example.com') {

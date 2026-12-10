@@ -19,6 +19,8 @@ describe('GET/PATCH /api/me', () => {
       entitlement: { pro: false, plan: null, status: null, until: null, cancelAtPeriodEnd: false },
       foundersLeft: 200,
       hasBilling: false,
+      paid: null,
+      admin: false,
     });
     assert.equal(r.headers['cache-control'], 'no-store');
   });

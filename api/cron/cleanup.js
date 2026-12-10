@@ -25,6 +25,8 @@ export async function cleanup() {
   await run('rate_limits', `DELETE FROM rate_limits WHERE window_start < now() - interval '2 days'`);
   await run('lifetime_holds', 'DELETE FROM lifetime_holds WHERE expires_at < now()');
   await run('stripe_events', `DELETE FROM stripe_events WHERE received_at < now() - interval '60 days'`);
+  await run('support_tickets', `DELETE FROM support_tickets WHERE status = 'resolved' AND resolved_at < now() - interval '365 days'`);
+  await run('admin_audit', `DELETE FROM admin_audit WHERE created_at < now() - interval '730 days'`);
   return out;
 }
 

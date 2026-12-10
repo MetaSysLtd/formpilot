@@ -54,6 +54,13 @@
     return !!(el && !el.hidden && el.childNodes.length);
   }
 
+  // Never for an admin account: the admin console shares this site's session cookie, so no ad
+  // script may run in a page where an admin is signed in.
+  function isAdmin() {
+    try { return !!(window.FPAccount && typeof window.FPAccount.isAdmin === 'function' && window.FPAccount.isAdmin()); }
+    catch (e) { return false; }
+  }
+
   // A timer sheet or a modal (pain flow, coach, quiz) is up: keep ads out of the way.
   function busy() { return visible('sheet') || visible('modal'); }
 
@@ -62,7 +69,7 @@
     if (!test) return false;
     var r = hashRoute();
     if (!test(r.p, r.a)) return false;
-    if (isPro() || !online() || busy()) return false;
+    if (isPro() || isAdmin() || !online() || busy()) return false;
     return true;
   }
 
@@ -186,5 +193,8 @@
     window.addEventListener('offline', function () { removeAll(); });
   }
 
-  window.FPAds = { slot: slot, mountSlots: mountSlots };
+  // true once the AdSense script was added to this page (account.js reloads the page if an admin signs in after that)
+  function scriptLoaded() { return scriptState === 'loading' || scriptState === 'ready'; }
+
+  window.FPAds = { slot: slot, mountSlots: mountSlots, scriptLoaded: scriptLoaded };
 })();
