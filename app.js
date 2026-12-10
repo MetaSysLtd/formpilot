@@ -132,6 +132,50 @@
     if (!S.settings.voice || !window.speechSynthesis || !t) return;
     try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.rate = 1.05; speechSynthesis.speak(u); } catch (e) { }
   }
+  // Recorded coach voice (ElevenLabs). Clips are decoded into the same WebAudio context as the beeps,
+  // which iOS unlocks on the first tap. Falls back to the phone's built-in voice if a clip is missing.
+  const CLIPS = ['push', 'pull', 'up', 'squeeze', 'hold', 'lower', 'down', 'drive', 'back', 'reach', 'brace', 'rest', 'ten', 'go', 'switch', 'time', 'lastset', 'complete', 'coachon', 'pain'];
+  const VBUF = {}; let vSrc = null;
+  function loadClip(k) {
+    if (VBUF[k]) return VBUF[k];
+    const a = audio(); if (!a) return null;
+    VBUF[k] = fetch('voice/' + k + '.mp3').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+      .then((b) => new Promise((res, rej) => a.decodeAudioData(b, res, rej))).catch(() => { delete VBUF[k]; return null; });
+    return VBUF[k];
+  }
+  function preloadVoice() { if (S.settings.voice) CLIPS.forEach(loadClip); }
+  let vUntil = 0;
+  // minor = a tempo cue: it never cuts off a longer line (rest, coach-on, safety) that is still playing
+  function speak(k, fallback, minor) {
+    if (!S.settings.voice || !k) return;
+    if (minor && AC && AC.currentTime < vUntil) return;
+    const p = loadClip(k);
+    if (!p) return say(fallback);
+    p.then((buf) => {
+      if (!buf) return say(fallback);
+      const a = audio(); if (!a) return;
+      try { if (vSrc) vSrc.stop(); } catch (e) { }
+      const src = a.createBufferSource(); src.buffer = buf; src.connect(a.destination); src.start(); vSrc = src; if (!minor) vUntil = a.currentTime + buf.duration;
+    });
+  }
+  // Pick a clip for a tempo step from its label and phase (lift / hold / lower).
+  let downAlt = 0;
+  function cueFor(step) {
+    const L = (step.label || '').toUpperCase();
+    if (!L || step.kind === 'rest') return null;
+    if (/^OTHER SIDE/.test(L)) return 'switch';
+    if (/BRACE/.test(L)) return 'brace';
+    if (/REACH/.test(L)) return 'reach';
+    if (/SQUEEZE/.test(L)) return 'squeeze';
+    if (/^HOLD/.test(L)) return 'hold';
+    if (/^DRIVE/.test(L)) return 'drive';
+    if (/^PULL/.test(L)) return 'pull';
+    if (/^(PUSH|PRESS)/.test(L)) return 'push';
+    if (/^(LOWER|EASE|SIT BACK|STEP \+ LOWER)/.test(L)) return (downAlt++ % 2) ? 'down' : 'lower';
+    if (/^(RETURN|RELEASE|BRING IN|BEND|OPEN)/.test(L) && step.kind !== 'up') return 'back';
+    if (/^(CURL|RAISE|RISE|LIFT|EXTEND|STAND|HUG|OPEN)/.test(L)) return 'up';
+    return null;
+  }
   function buzz(p) { if (navigator.vibrate) navigator.vibrate(p || 60); }
 
   // ---------------- toast / modal / sheet ----------------
@@ -149,7 +193,7 @@
   function startTimer(secs, title, opts) {
     opts = opts || {};
     stopTimer(true);
-    audio();
+    audio(); preloadVoice();
     timer = { end: Date.now() + secs * 1000, total: secs, title, sides: opts.sides ? 2 : 1, side: 1, next: opts.next || '', onDone: opts.onDone };
     const sh = $('#sheet'); sh.hidden = false;
     renderTimer(); timer.iv = setInterval(tickTimer, 250);
@@ -173,11 +217,12 @@
   function tickTimer() {
     if (!timer) return;
     const left = (timer.end - Date.now()) / 1000;
+    if (timer.total >= 30 && left <= 10.2 && left > 9 && !timer.t10) { timer.t10 = 1; speak('ten', 'Ten seconds'); }
     if (left <= 3.2 && left > 0 && !timer['b' + Math.ceil(left)]) { timer['b' + Math.ceil(left)] = 1; beep(660, 0.08, 0.15); }
     if (left <= 0) {
-      if (timer.side < timer.sides) { timer.side++; timer.end = Date.now() + timer.total * 1000; ['b1', 'b2', 'b3'].forEach((k) => delete timer[k]); beep(990, 0.25); say('Switch sides'); buzz([80, 60, 80]); renderTimer(); return; }
+      if (timer.side < timer.sides) { timer.side++; timer.end = Date.now() + timer.total * 1000; ['b1', 'b2', 'b3', 't10'].forEach((k) => delete timer[k]); beep(990, 0.25); speak('switch', 'Switch sides'); buzz([80, 60, 80]); renderTimer(); return; }
       beep(990, 0.3); setTimeout(() => beep(1320, 0.35), 180); buzz([120, 80, 120]);
-      say(timer.next ? 'Rest over. ' + timer.next : 'Time');
+      speak(timer.next ? 'go' : 'time', timer.next ? 'Rest over. ' + timer.next : 'Time');
       const cb = timer.onDone; stopTimer(); if (cb) cb();
       return;
     }
@@ -642,10 +687,11 @@
     if (where === 'back' && what !== 'burn') {
       s.mode = 'stopped'; logEvent('stop_session', { where, what, ex: exId });
       html = `<h2>⛔ Stop the whole session</h2><p>Lower-back pain means we end today's workout now. Don't push through it — that's how a small strain becomes a long one.</p><ul><li>Walk gently if it feels OK; avoid bending and lifting today.</li><li>Lie on your back with knees bent if that eases it.</li></ul>${doctor}`;
-      buzz([200, 100, 200]);
+      buzz([200, 100, 200]); speak('pain');
     } else if (what === 'sharp' || what === 'numb' || (where === 'joint' && what !== 'burn') || where === 'neck' && what !== 'burn') {
       if (exId) s.stopped[exId] = `Stopped: ${what === 'numb' ? 'numbness/tingling' : what + ' pain'} in ${where === 'joint' ? 'a joint' : where}. Skip it for today.`;
       logEvent('stop_exercise', { where, what, ex: exId });
+      buzz([200, 100, 200]); speak('pain');
       html = `<h2>✋ Stop this exercise</h2><p>${what === 'numb' ? 'Numbness or tingling can mean a nerve is irritated.' : 'Sharp or joint pain is a signal to stop, not a challenge.'} ${exId ? `<b>${esc(X[exId].name)}</b> is done for today.` : 'Stop what you were doing.'} You can carry on with other exercises only if they are completely pain-free.</p>${doctor}`;
     } else {
       html = `<h2>👍 That sounds like normal training</h2><p>A muscle burn or mild ache in the muscle you're working is expected. Keep going carefully:</p><ul><li>Drop the weight about 10–20%.</li><li>Keep 2–3 reps in reserve.</li><li>If it turns sharp, spreads, or you feel numbness — press this button again.</li></ul>`;
@@ -674,7 +720,7 @@
         const segs = bar.children;
         for (let i = 0; i < segs.length; i++) segs[i].firstChild.style.width = (tl.cycle ? st.stepT * 100 : i < st.stepIdx ? 100 : i === st.stepIdx ? st.stepT * 100 : 0) + '%';
       };
-      cur.onStep = (step) => { if (S.settings.coach && step.label) { beep(step.kind === 'up' ? 880 : step.kind === 'down' ? 520 : step.kind === 'hold' ? 700 : 400, 0.12); if (step.label && step.kind !== 'rest') say(step.label.toLowerCase()); } };
+      cur.onStep = (step) => { if (S.settings.coach && step.label) { beep(step.kind === 'up' ? 880 : step.kind === 'down' ? 520 : step.kind === 'hold' ? 700 : 400, 0.12); speak(cueFor(step), null, true); } };
     };
     const first = $('#views button');
     start(first && first.dataset.view ? first.dataset.view : ex.anim.side ? 'side' : 'front');
@@ -682,7 +728,7 @@
     $$('[data-ctl]').forEach((b) => (b.onclick = () => {
       if (b.dataset.ctl === 'play') b.textContent = cur.toggle() ? '❚❚' : '▶';
       if (b.dataset.ctl === 'speed') { speed = speed === 1 ? 0.5 : 1; cur.setSpeed(speed); b.textContent = speed + '×'; }
-      if (b.dataset.ctl === 'coach') { S.settings.coach = !S.settings.coach; save(); b.classList.toggle('on', S.settings.coach); audio(); if (S.settings.coach) { say('Tempo coach on'); toast('Tempo coach on — beeps and voice follow the animation'); } }
+      if (b.dataset.ctl === 'coach') { S.settings.coach = !S.settings.coach; save(); b.classList.toggle('on', S.settings.coach); audio(); preloadVoice(); if (S.settings.coach) { speak('coachon', 'Tempo coach on'); toast('Tempo coach on — beeps and voice follow the animation'); } }
     }));
   }
   function mountLog(exId, item) {
@@ -721,8 +767,8 @@
           if (e === 0) {
             modal(`<h2>⚠ Failure flagged</h2><p>Your plan says <b>never train to failure</b> — stop every set with about 2 reps left. Going to failure is what left you unable to walk before.</p><ul><li>Next set: drop the weight about 10%, or stop 2 reps earlier.</li><li>If anything hurts sharply, use the “Something hurts” button.</li></ul><button class="btn pri block" id="fok">Got it</button>`, (m) => { $('#fok', m).onclick = () => { closeModal(); if (doneN < n) startTimer(ex.rest || S.settings.rest, 'Rest', { next: `Set ${doneN + 1} of ${n}` }); }; });
           } else if (doneN < n) {
-            startTimer(ex.rest || S.settings.rest, 'Rest', { next: `Set ${doneN + 1} of ${n}` });
-          } else { toast(`${ex.name} done ✓`); beep(1046, 0.15); setTimeout(() => beep(1318, 0.2), 140); }
+            startTimer(ex.rest || S.settings.rest, 'Rest', { next: `Set ${doneN + 1} of ${n}` }); speak('rest');
+          } else { toast(`${ex.name} done ✓`); beep(1046, 0.15); setTimeout(() => beep(1318, 0.2), 140); speak('lastset'); }
         });
       };
     });
@@ -789,7 +835,7 @@
     finish() {
       const m = todayModel(); const s = m.s; s.done = true; save();
       const sets = Object.values(s.sets).reduce((a, x) => a + x.length, 0);
-      beep(784, 0.12); setTimeout(() => beep(988, 0.12), 120); setTimeout(() => beep(1318, 0.3), 240);
+      beep(784, 0.12); setTimeout(() => beep(988, 0.12), 120); setTimeout(() => beep(1318, 0.3), 240); setTimeout(() => speak('complete'), 600);
       modal(`<div class="celebrate">🏆</div><h2 style="text-align:center">Workout complete!</h2>
         <div class="tiles"><div class="tile"><b>${sets}</b><span>sets logged</span></div><div class="tile"><b>${Math.round(volumeOf(s)).toLocaleString()}</b><span>kg moved</span></div><div class="tile"><b>🔥 ${streak()}</b><span>day streak</span></div><div class="tile"><b>${Math.round(progressOf(m) * 100)}%</b><span>of today's plan</span></div></div>
         <p class="small mute">Now: water, protein, and 7–8 hours of sleep. That's where the progress actually happens.</p><button class="btn pri block" id="dok">Done</button>`, (mm) => { $('#dok', mm).onclick = () => { closeModal(); route(); }; });
