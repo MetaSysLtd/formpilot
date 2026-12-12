@@ -808,6 +808,9 @@
   function boot() {
     root = document.getElementById('fpad-root');
     if (!root) return;
+    // Static edition (config.js: the old address, no server yet): nothing here can work, so make no requests.
+    const C = window.FP_CONFIG;
+    try { if (C && typeof C.staticEdition === 'function' && C.staticEdition() === true) { root.innerHTML = '<div class="card fpad-narrow"><p>The admin page is not available at this address.</p></div>'; return; } } catch (e) { /* normal start */ }
     root.addEventListener('click', (e) => { if (!st.email && e.target.closest('[data-act="tab"]')) { e.preventDefault(); start(); return; } onClick(e); });
     root.addEventListener('change', onChange);
     root.addEventListener('submit', onSubmit);

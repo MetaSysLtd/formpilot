@@ -59,6 +59,9 @@
   const wv = (kg) => (units() === 'lb' ? kg * 2.20462 : kg); // a kg total (volume) in display units
   const adSlot = (placement) => tryMod('FPAds', (A) => A.slot(placement), '') || '';
   const migrateBanner = () => tryMod('FPAccount', (A) => A.maybeMigrateBanner(), '') || '';
+  // Static edition (config.js: the old address before the new server is live). No /api calls and no
+  // sign-in, Pro, AI, support form or move screens; everything on the phone works as normal.
+  const staticEdition = () => !!tryMod('FP_CONFIG', (C) => typeof C.staticEdition === 'function' && C.staticEdition() === true, false);
   const coachOn = () => !!S.settings.coach && isPro();
 
   // Every change to a day's session stamps s.u (sync merges by it). Sessions are compared with their last
@@ -914,11 +917,12 @@
       <h2>Attendance · last ${heatWeeks} weeks</h2><div class="card"><div class="heat">${heat}</div><div class="small mute" style="margin-top:6px">Rows: Mon to Sun. Bright = finished, dim = partly done, dashed = rest day.</div></div>
       <h2>Weekly volume (${units()} × reps)</h2><div class="card">${barChart(weeks)}</div>
       <h2>Exercise history</h2><div class="card"><select id="exsel" aria-label="Exercise">${exIds.length ? exIds.map((id) => `<option value="${id}" ${id === sel ? 'selected' : ''}>${esc(X[id].name)}</option>`).join('') : '<option>No exercises logged yet</option>'}</select><div style="margin-top:10px">${exChart}</div></div>`;
-    if (older) h += `<div class="infocard small"><b>Showing your last 4 weeks.</b> Your older workouts are still saved on this phone. Pro shows your full history with charts.<div style="margin-top:8px"><button class="btn sm" data-pw="history">See full history</button></div></div>`;
+    const soon = staticEdition();
+    if (older) h += `<div class="infocard small"><b>Showing your last 4 weeks.</b> Your older workouts are still saved on this phone. ${soon ? 'Full history with charts is coming soon with Pro.</div>' : 'Pro shows your full history with charts.<div style="margin-top:8px"><button class="btn sm" data-pw="history">See full history</button></div></div>'}`;
     h += `<h2>Body</h2>`;
     if (!pro) {
-      h += `<div class="card"><div class="row between"><div class="grow"><b>Body measurements</b><div class="small mute">Track bodyweight, waist, chest and arm over time.${S.body.length ? ' Your saved entries are kept on this phone.' : ''}</div></div><span class="chip acc">Pro</span></div>
-        <button class="btn block" style="margin-top:10px" data-pw="body">See what Pro adds</button></div>`;
+      h += `<div class="card"><div class="row between"><div class="grow"><b>Body measurements</b><div class="small mute">Track bodyweight, waist, chest and arm over time.${S.body.length ? ' Your saved entries are kept on this phone.' : ''}${soon ? ' Coming soon with Pro.' : ''}</div></div><span class="chip acc">Pro</span></div>
+        ${soon ? '' : '<button class="btn block" style="margin-top:10px" data-pw="body">See what Pro adds</button>'}</div>`;
     } else {
       const body = S.body.slice().sort((a, b) => (a.date < b.date ? -1 : 1));
       const u = units();
@@ -937,6 +941,9 @@
     const A = mod('FPAccount'); if (!A) return '';
     const u = tryMod('FPAccount', (x) => x.user(), null), pro = isPro();
     const early = pro && !tryMod('FPAccount', (x) => x.serverPro(), false) && tryMod('FPAccount', (x) => x.grandfathered(), false);
+    if (staticEdition()) {
+      return `<div class="card fp-acct"><div class="row between" style="align-items:flex-start"><div class="grow"><h3 style="margin:0">${pro ? 'FormPilot Pro' : 'FormPilot Free'}</h3><div class="small mute" style="margin-top:2px">${early ? 'Early user: Pro features are on for this phone. ' : ''}Accounts, Pro and the AI coach are coming soon.</div></div><span class="chip ${pro ? 'acc' : ''}">${early ? 'Early user' : pro ? 'Pro' : 'Free'}</span></div></div>`;
+    }
     const sub = early ? `Early user: Pro features are on for this phone.${u ? ` Signed in as <b class="fp-email">${esc(u.email)}</b>.` : ' Sign in only if you want cloud backup.'}`
       : u ? `Signed in as <b class="fp-email">${esc(u.email)}</b>` : 'No account needed. Sign in to go Pro or restore a purchase.';
     return `<div class="card fp-acct"><div class="row between" style="align-items:flex-start"><div class="grow"><h3 style="margin:0">${pro ? 'FormPilot Pro' : 'FormPilot Free'}</h3><div class="small mute" style="margin-top:2px">${sub}</div></div><span class="chip ${pro ? 'acc' : ''}">${early ? 'Early user' : pro ? 'Pro' : 'Free'}</span></div>
@@ -967,8 +974,8 @@
       <div class="card"><h3>Your data</h3><div class="small mute">${synced ? `Saved on this phone and backed up to your account automatically.${lastSync}` : 'Everything is stored only on this phone. Export a backup now and then so nothing is lost.'}</div>
       <div class="grid2" style="margin-top:10px"><button class="btn" data-act="export">⬇ Export backup</button><label class="btn" style="cursor:pointer">⬆ Import<input type="file" accept="application/json,.json" id="imp" hidden></label></div>
       ${tryMod('FPAccount', (A) => A.hasPreviousData(), false) ? '<button class="btn sm block" style="margin-top:8px" data-act="restorePrev">Go back to the data from before the last import</button>' : ''}
-      <label class="f" for="movecode">Moving from the old FormPilot address? Paste your move code</label>
-      <div class="row" style="gap:6px"><input type="text" id="movecode" class="grow" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="128" placeholder="Move code"><button class="btn sm" data-act="movecode">Bring over</button></div>
+      ${staticEdition() ? '' : `<label class="f" for="movecode">Moving from the old FormPilot address? Paste your move code</label>
+      <div class="row" style="gap:6px"><input type="text" id="movecode" class="grow" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="128" placeholder="Move code"><button class="btn sm" data-act="movecode">Bring over</button></div>`}
       <button class="btn ghost block fp-danger" style="margin-top:8px" data-act="reset">Erase all data on this phone</button></div>
       <div class="card"><h3>📲 Install on iPhone</h3><ol class="small" style="padding-left:18px;margin:6px 0"><li>Open this page in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (square with an arrow).</li><li>Choose <b>Add to Home Screen</b>.</li><li>Open FormPilot from your home screen. It works offline at the gym.</li></ol></div>
       <div class="card small mute"><h3 style="color:var(--text)">Disclaimer</h3>FormPilot is a training guide, not medical advice. It does not diagnose or treat anything. Stop and see a doctor or physiotherapist if you have sharp, worrying or lasting pain, or numbness or tingling.</div>
@@ -980,7 +987,7 @@
   function checkAdmin() {
     const u = tryMod('FPAccount', (A) => A.user(), null);
     const email = u && typeof u.email === 'string' ? u.email : null;
-    if (!email) { adminState = { email: null, is: false }; return; }
+    if (!email || staticEdition()) { adminState = { email: null, is: false }; return; }
     if (adminState.email === email || !window.fetch || (navigator.onLine === false)) return;
     adminState = { email, is: false };
     fetch('/api/admin', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-FP': '1' }, body: JSON.stringify({ op: 'whoami' }) })

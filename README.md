@@ -18,6 +18,12 @@ npm test                        # every test (Node 22.8 or newer)
 
 Copy `.env.example` to `.env.local` for real keys. Never commit real values.
 
+Static edition: until the new server is live (`newHomeLive: false` in `config.js`), the old GitHub Pages address
+(metasysltd.github.io/formpilot, published from main) runs without the server: no sign-in, Pro, AI coach, support
+form, ads or move banner, and no `/api` calls. To see it on your computer, open the browser console on localhost or
+127.0.0.1 and run `localStorage.setItem('formpilot.forceStatic', '1')`, then reload (`removeItem` to go back).
+This switch only works on localhost and 127.0.0.1.
+
 Fake AI test words (type them in a coach message or the plain-words box): `__fake_refuse`, `__fake_down`,
 `__fake_broke`, `__fake_bad_id`, `__fake_bad_json`.
 

@@ -200,9 +200,12 @@
 
   // ---------------- network ----------------
   const apiBase = () => String((W().FP_CONFIG && W().FP_CONFIG.api) || '').replace(/\/+$/, '');
+  /** Static edition (config.js): no server yet, so no /api/ai calls and every AI entry point stays hidden. */
+  const staticEdition = () => tryCall(() => { const c = W().FP_CONFIG; return !!c && typeof c.staticEdition === 'function' && c.staticEdition() === true; }, false);
   /** fetch wrapper for /api/ai: never throws. Returns { ok, status, data, offline, timeout }. */
   async function call(method, body) {
     const w = W();
+    if (staticEdition()) return { ok: false, status: 0, data: null, static: true };
     if (isOffline()) return { ok: false, status: 0, data: null, offline: true };
     const f = typeof w.fetch === 'function' ? (u, i) => w.fetch(u, i) : typeof fetch === 'function' ? fetch : null;
     if (!f) return { ok: false, status: 0, data: null, offline: true };
@@ -248,11 +251,11 @@
     if (st.resetAt && Date.now() >= Date.parse(st.resetAt)) { st.used = Object.assign({}, ZERO); st.resting = false; }
     return st;
   }
-  const enabled = () => status().configured === true;
+  const enabled = () => !staticEdition() && status().configured === true;
   /** Signed in with server Pro (the cached answer, cross-checked with the account module when it is loaded). */
   function canUse(st) {
     st = st || status();
-    if (!st.configured || !st.signedIn || !st.pro) return false;
+    if (staticEdition() || !st.configured || !st.signedIn || !st.pro) return false;
     const A = mod('FPAccount');
     if (A && typeof A.user === 'function' && !tryCall(() => A.user(), null)) return false;
     return true;
@@ -279,7 +282,7 @@
   /** GET /api/ai, cached for 10 minutes unless forced. Resolves with status(), never rejects. */
   function refresh(force) {
     const st = status(), age = Date.now() - st.checkedAt;
-    if (!force && st.checkedAt && age >= 0 && age < STATUS_TTL) return Promise.resolve(st);
+    if (staticEdition() || (!force && st.checkedAt && age >= 0 && age < STATUS_TTL)) return Promise.resolve(st);
     if (inflight) return inflight;
     inflight = (async () => {
       const before = status();
@@ -684,6 +687,7 @@
     const st = status();
     const top = `<div class="top"><a class="back" href="#/">‹ Today</a><span class="grow"></span>${canUse(st) ? '<button type="button" class="btn sm ghost" data-ai="menu" aria-label="Coach settings">More</button>' : ''}</div>`;
     let h = `<div class="fpai fpai-coach" id="fpai-coach">${top}<h1>Ask your coach</h1><div class="small mute fpai-sub">AI replies can be wrong. Not medical advice.</div>`;
+    if (staticEdition()) return h + '<div class="card">The AI coach is coming soon. Your workouts and plan work as normal.</div></div>';
     if (!st.configured) {
       return h + '<div class="card">The coach is not available right now. Your workouts and plan work as normal.</div></div>';
     }

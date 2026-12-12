@@ -56,6 +56,8 @@
   const TPL = () => (Array.isArray(window.FP_TEMPLATES) ? window.FP_TEMPLATES : []);
   function st() { const a = APP(); try { return a && typeof a.S === 'function' ? a.S() : null; } catch (e) { return null; } }
   function isPro() { try { return !!(window.FPAccount && typeof window.FPAccount.isPro === 'function' && window.FPAccount.isPro()); } catch (e) { return false; } }
+  /** Static edition (config.js, no server yet): Pro is coming soon, so no "See Pro" buttons. */
+  function staticEdition() { try { const c = window.FP_CONFIG; return !!c && typeof c.staticEdition === 'function' && c.staticEdition() === true; } catch (e) { return false; } }
   function paywall(key) {
     if (window.FPAccount && typeof window.FPAccount.paywall === 'function') { try { window.FPAccount.paywall(key); return; } catch (e) { /* fall through */ } }
     toast('This needs FormPilot Pro.');
@@ -490,7 +492,7 @@
         <div class="fpp-actions">${isAct ? '<button type="button" class="btn sm" disabled>Using this plan</button>' : `<button type="button" class="btn sm pri" data-a="use" data-id="${esc(r.id)}">Use this plan</button>`}<a class="btn sm" href="#/plans/edit/${encodeURIComponent(r.key)}">Edit</a><button type="button" class="btn sm ghost" data-a="del" data-id="${esc(r.id)}">Delete</button></div></div>`;
     });
     h += `<button type="button" class="btn block fpp-build" data-a="new">+ Build your own plan</button>`;
-    if (!pro) h += `<div class="small mute fpp-freenote">Free: one ready-made plan, plus one plan of your own with up to ${FREE_DAYS} training days. <a href="#/pro">Pro</a> lets you switch any time and build as many plans as you like.</div>`;
+    if (!pro) h += `<div class="small mute fpp-freenote">Free: one ready-made plan, plus one plan of your own with up to ${FREE_DAYS} training days. ${staticEdition() ? 'Switching plans any time and building more plans are coming soon with Pro.' : '<a href="#/pro">Pro</a> lets you switch any time and build as many plans as you like.'}</div>`;
     h += `</div>`;
     return h;
   }
@@ -544,8 +546,9 @@
     if (key === 'new' && !canCreateCustom() && !(draft && draft.key === 'new' && draft.fresh)) {
       lastView = null;
       const mine = customList()[0];
-      return `<div class="fpp" id="fpp-b">${top}<h1>Build your own</h1><div class="card"><p>Free accounts can have one plan of their own. You can edit it any time, or go Pro to build as many as you like.</p>
-        <div class="fpp-actions">${mine ? `<a class="btn sm" href="#/plans/edit/${encodeURIComponent(mine.key)}">Edit my plan</a>` : ''}<button type="button" class="btn sm pri" data-a="paywall">See Pro</button></div></div></div>`;
+      const soon = staticEdition();
+      return `<div class="fpp" id="fpp-b">${top}<h1>Build your own</h1><div class="card"><p>${soon ? 'Free accounts can have one plan of their own. You can edit it any time. More plans are coming soon with Pro.' : 'Free accounts can have one plan of their own. You can edit it any time, or go Pro to build as many as you like.'}</p>
+        <div class="fpp-actions">${mine ? `<a class="btn sm" href="#/plans/edit/${encodeURIComponent(mine.key)}">Edit my plan</a>` : ''}${soon ? '' : '<button type="button" class="btn sm pri" data-a="paywall">See Pro</button>'}</div></div></div>`;
     }
     const d = loadDraft(key);
     if (!d) { lastView = null; return `<div class="fpp" id="fpp-b">${top}<h1>Plan not found</h1><div class="card">This plan may have been deleted on another device. <a href="#/plans">Back to plans</a></div></div>`; }

@@ -67,6 +67,12 @@
     catch (e) { return false; }
   }
 
+  // Static edition (config.js, no server yet): no ads and no "Go Pro" house card at all.
+  function staticEdition() {
+    try { var c = window.FP_CONFIG; return !!c && typeof c.staticEdition === 'function' && c.staticEdition() === true; }
+    catch (e) { return false; }
+  }
+
   // A timer sheet or a modal (pain flow, coach, quiz) is up: keep ads out of the way.
   function busy() { return visible('sheet') || visible('modal'); }
 
@@ -75,7 +81,7 @@
     if (!test) return false;
     var r = hashRoute();
     if (!test(r.p, r.a)) return false;
-    if (isPro() || isAdmin() || !online() || busy()) return false;
+    if (staticEdition() || isPro() || isAdmin() || !online() || busy()) return false;
     return true;
   }
 

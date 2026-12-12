@@ -362,6 +362,9 @@
   const isOffline = () => nav().onLine === false;
   const isLegacyHost = () => !!(W && W.location && W.location.hostname === LEGACY_HOST);
   const cfg = () => (W && W.FP_CONFIG) || {};
+  /** Static edition (config.js): no server yet, so no /api calls and no sign-in, Pro or move screens. */
+  const staticEdition = () => { try { return typeof cfg().staticEdition === 'function' && cfg().staticEdition() === true; } catch (e) { return false; } };
+  const COMING_SOON = 'Accounts, Pro and the AI coach are coming soon.';
   const appUrl = () => String(cfg().appUrl || DEFAULT_APP_URL).replace(/\/+$/, '');
   const apiBase = () => String(cfg().api || (isLegacyHost() ? appUrl() : '')).replace(/\/+$/, '');
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -404,6 +407,7 @@
   /** fetch wrapper: never throws. Returns { ok, status, data, offline, timeout }. */
   async function call(method, path, body, o) {
     o = o || {};
+    if (staticEdition()) return { ok: false, status: 0, data: null, static: true };
     if (isOffline()) return { ok: false, status: 0, data: null, offline: true };
     if (typeof fetch !== 'function') return { ok: false, status: 0, data: null, offline: true };
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -434,6 +438,7 @@
 
   function errText(r, what) {
     const code = r && r.data && r.data.error;
+    if (r.static) return COMING_SOON;
     if (r.offline) return 'You are offline. Try again when you have signal.';
     if (r.timeout) return 'The server took too long to answer. Try again.';
     if (r.status === 429) return 'Too many tries. Wait a few minutes and try again.';
@@ -517,7 +522,7 @@
   let refreshing = null;
   /** Refresh /api/me. Resolves true when the server answered. Network errors keep the cache. */
   function refresh() {
-    if (!W || isLegacyHost()) return Promise.resolve(false);
+    if (!W || isLegacyHost() || staticEdition()) return Promise.resolve(false);
     if (refreshing) return refreshing;
     refreshing = (async () => {
       const r = await call('GET', '/api/me');
@@ -786,8 +791,8 @@
     return !hasLocalWorkouts();
   }
   /** Signed in with server Pro, but this phone has not agreed to combine its workouts yet. */
-  const needsLinkConsent = () => !!(W && !isLegacyHost() && user() && serverPro() && !linkOk());
-  const syncEligible = () => !!(W && !isLegacyHost() && user() && serverPro() && linkOk());
+  const needsLinkConsent = () => !!(W && !isLegacyHost() && !staticEdition() && user() && serverPro() && !linkOk());
+  const syncEligible = () => !!(W && !isLegacyHost() && !staticEdition() && user() && serverPro() && linkOk());
 
   /** Save the app state without kicking off another sync (our own writes). */
   function saveQuiet() {
@@ -972,6 +977,12 @@
   /** Show the Pro modal for a feature key. */
   function paywall(featureKey) {
     const f = FEATURES[featureKey] || { title: 'A Pro feature', body: 'This is part of FormPilot Pro.', points: [] };
+    if (staticEdition()) {
+      modal(`<div class="fpa fpa-paywall" data-feature="${esc(featureKey || '')}"><h2>${esc(f.title)}</h2><p>${esc(f.body)}</p>
+        <p class="small mute">This is part of FormPilot Pro, which is coming soon. Safety features are always free.</p>
+        <button class="btn block" data-fpa-pw="close">OK</button></div>`, (m) => { m.querySelector('[data-fpa-pw=close]').onclick = closeModal; });
+      return;
+    }
     modal(`<div class="fpa fpa-paywall" data-feature="${esc(featureKey || '')}">
       <div class="fpa-kicker">FormPilot Pro</div>
       <h2>${esc(f.title)}</h2>
@@ -1161,8 +1172,15 @@
     return h;
   }
 
+  /** #/account and #/pro in the static edition: one calm line, nothing that needs the server. */
+  function comingSoonHtml(title) {
+    return `<div class="fpa"><h1>${esc(title)}</h1>${grandfathered() ? '<div class="infocard small fpa-early"><b>Early user:</b> Pro features are on for this phone.</div>' : ''}
+      <div class="card"><p style="margin-top:0">${esc(COMING_SOON)}</p><p class="small mute" style="margin-bottom:0">Everything else works now, and your workouts are saved on this phone. Use Export backup in Settings now and then so nothing is lost.</p></div></div>`;
+  }
+
   /** #/account */
   function viewAccount() {
+    if (staticEdition()) return comingSoonHtml('Account');
     const c = cache();
     let h = `<h1>Account</h1>${flashHtml()}`;
     if (isOffline()) h += `<div class="yellowcard small"><b>You are offline.</b> Your workouts keep saving on this phone. Account changes need a connection.</div>`;
@@ -1174,6 +1192,7 @@
   let proPlan = null;
   /** #/pro */
   function viewPro() {
+    if (staticEdition()) return comingSoonHtml('FormPilot Pro');
     const c = cache(), pro = serverPro(), left = c.foundersLeft;
     if (!proPlan) proPlan = pendingPlan() || 'yearly';
     if (proPlan === 'lifetime' && left === 0) proPlan = 'yearly';
@@ -1247,7 +1266,7 @@
   /* ---------- migration from the old address ---------- */
   /** HTML for the "new home" card. Empty everywhere except the old github.io address. */
   function maybeMigrateBanner() {
-    if (!isLegacyHost()) return '';
+    if (!isLegacyHost() || staticEdition()) return '';
     const done = W ? lsGet(MIGRATED_KEY, null) : null;
     if (isObj(done)) {
       return `<div class="infocard fpa fpa-migrate"><h3>FormPilot has a new home</h3>
@@ -1303,6 +1322,7 @@
   const validCode = (code) => typeof code === 'string' && /^[A-Za-z0-9_-]{6,128}$/.test(code);
 
   function viewImport(code) {
+    if (staticEdition()) return `<div class="fpa"><h1>Bring your workouts over</h1><div class="card">Moving workouts with a code is coming soon. For now, use Export backup on the other phone and Import in Settings here.</div></div>`;
     return `<div class="fpa"><h1>Bring your workouts over</h1>
       <div id="fpa-import" class="card" aria-live="polite">${validCode(code) ? '<span class="fpa-spin" aria-hidden="true"></span> Loading your workouts...' : 'This link is not complete. Go back to the old FormPilot and tap Move my workouts again.'}</div></div>`;
   }
@@ -1318,6 +1338,7 @@
   }
 
   async function mountImport(code) {
+    if (staticEdition()) return;
     const box = W.document.getElementById('fpa-import');
     if (!box || !validCode(code)) return;
     let st = null;
@@ -1614,7 +1635,7 @@
       const b = e.target && e.target.closest ? e.target.closest('[data-fpa="migrate"]') : null;
       if (b) { e.preventDefault(); migrate(b); }
     });
-    if (isLegacyHost()) return; // the old address only talks to /api/migrate
+    if (isLegacyHost() || staticEdition()) return; // the old address only talks to /api/migrate; the static edition to nothing
     W.addEventListener('online', () => { refresh().then(() => { if (syncEligible() && (meta().dirty || Date.now() - meta().syncedAt > 2 * MIN)) syncNow(); }); softRerender(); });
     W.addEventListener('offline', () => softRerender());
     W.document.addEventListener('visibilitychange', () => {

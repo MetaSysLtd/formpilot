@@ -1,5 +1,6 @@
 /* FormPilot Help and support: window.FPSupport.
  * #/support: a short FAQ, a contact form that POSTs /api/support, and a plain mailto link.
+ * In the static edition (config.js, no server yet) there is no form: the FAQ and the email address only.
  * Touches FPApp / FPAccount only at call time and copes when either is missing.
  * Never blocks or touches workout screens. */
 (function () {
@@ -46,6 +47,13 @@
   const escH = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const esc = (s) => { const A = app(); return A && typeof A.esc === 'function' ? A.esc(s) : escH(s); };
   function toast(t) { const A = app(); if (A && typeof A.toast === 'function') A.toast(t); }
+  const staticEdition = () => { try { const c = W && W.FP_CONFIG; return !!c && typeof c.staticEdition === 'function' && c.staticEdition() === true; } catch (e) { return false; } };
+  /** The FAQ, without the answers about accounts and Pro in the static edition. */
+  function faqList() {
+    if (!staticEdition()) return FAQ;
+    return FAQ.filter(([q]) => q !== 'How do I cancel Pro?' && q !== 'How do I delete my account?')
+      .map(([q, a]) => (q === 'How do I move to a new phone?' ? [q, 'Use Settings, then Export backup on the old phone, and Import on the new one.'] : [q, a]));
+  }
 
   function signedInUser() {
     try { const A = acct(); return A && typeof A.user === 'function' ? A.user() : null; } catch (e) { return null; }
@@ -96,11 +104,17 @@
   }
 
   function viewSupport() {
+    const faq = faqList().map(([q, a]) => `<details class="fps-faq"><summary>${esc(q)}</summary><p class="small">${esc(a)}</p></details>`).join('');
+    if (staticEdition()) {
+      return `<div class="top"><a class="back" href="#/settings">‹ Settings</a></div><h1>Help and support</h1>
+      <p class="mute">Quick answers first. If you are stuck, email us.</p>
+      <div class="card fps-faqs"><h3>Common questions</h3>${faq}</div>
+      <div class="card"><h3>Contact us</h3><p class="small" style="margin-bottom:0">Email us at <a href="${MAILTO}">${esc(EMAIL)}</a>. We usually reply within 2 working days.</p></div>`;
+    }
     const user = signedInUser();
     const d = readDraft();
     const topic = TOPICS.some(([id]) => id === d.topic) ? d.topic : '';
     const message = typeof d.message === 'string' ? d.message : '';
-    const faq = FAQ.map(([q, a]) => `<details class="fps-faq"><summary>${esc(q)}</summary><p class="small">${esc(a)}</p></details>`).join('');
     const options = [`<option value=""${topic ? '' : ' selected'}>Choose a topic</option>`]
       .concat(TOPICS.map(([id, label]) => `<option value="${esc(id)}"${id === topic ? ' selected' : ''}>${esc(label)}</option>`))
       .join('');
@@ -128,7 +142,7 @@
 
   function mountSupport(root) {
     const doc = W && W.document;
-    if (!doc) return;
+    if (!doc || staticEdition()) return;
     const scope = root || doc;
     const form = scope.querySelector ? scope.querySelector('#fps-form') : null;
     if (!form) return;

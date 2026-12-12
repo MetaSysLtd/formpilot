@@ -325,8 +325,9 @@ describe('public legal pages', () => {
     assert.match(html, /<link rel="stylesheet" href="landing\.css">/);
     assert.match(html, /<link rel="canonical" href="https:\/\/formpilot\.metasysltd\.com\/delete-account">/);
     for (const s of ['Settings', 'Account', 'Delete account', 'Payments and subscriptions', 'Manage billing', 'mailto:support@metasysltd.com', 'What is kept']) assert.ok(html.includes(s), s);
-    // static page: the only script is the small external helper that keeps web prices out of the Android app
-    assert.ok(!/<script/i.test(html.replace('<script src="twa-web-only.js"></script>', '')), 'static page, no other scripts');
+    // static page: the only scripts are the public settings and the small external helper that keeps web prices
+    // out of the Android app and the static edition
+    assert.ok(!/<script/i.test(html.replace('<script src="config.js"></script>', '').replace('<script src="twa-web-only.js"></script>', '')), 'static page, no other scripts');
     assert.ok(!/\son[a-z]+\s*=/i.test(html), 'no inline handlers');
   });
 

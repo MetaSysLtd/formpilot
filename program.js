@@ -810,6 +810,8 @@
   function appWeek() { const a = APP(); try { return a && typeof a.week === 'function' ? a.week() : undefined; } catch (e) { return undefined; } }
   const APP = () => W().FPApp || null;
   function isPro() { try { return !!(W().FPAccount && typeof W().FPAccount.isPro === 'function' && W().FPAccount.isPro()); } catch (e) { return false; } }
+  /** Static edition (config.js, no server yet): Pro is coming soon, so no "See Pro" button. */
+  function staticEdition() { try { const c = W().FP_CONFIG; return !!c && typeof c.staticEdition === 'function' && c.staticEdition() === true; } catch (e) { return false; } }
   function profileNow() {
     try { if (W().FPProfile && typeof W().FPProfile.get === 'function') return W().FPProfile.get() || {}; } catch (e) { /* fall through */ }
     const a = APP(); try { return (a && a.S && a.S().profile) || {}; } catch (e) { return {}; }
@@ -980,8 +982,9 @@
     afterSave(res, r.name, activeId === res.id);
   }
   function askFreeDays() {
-    modal(`<h2>Free plans have up to ${FREE_DAYS} training days.</h2><p>Make a ${FREE_DAYS}-day version of this plan, or go Pro to train up to 6 days a week.</p>
-      <div class="grid2" style="margin-top:12px"><button type="button" class="btn pri" data-x="four">Make a ${FREE_DAYS}-day version</button><button type="button" class="btn" data-x="pro">See Pro</button></div>`, (m) => {
+    const soon = staticEdition();
+    modal(`<h2>Free plans have up to ${FREE_DAYS} training days.</h2><p>${soon ? `Make a ${FREE_DAYS}-day version of this plan. Training up to 6 days a week is coming soon with Pro.` : `Make a ${FREE_DAYS}-day version of this plan, or go Pro to train up to 6 days a week.`}</p>
+      <div class="grid2" style="margin-top:12px"><button type="button" class="btn pri" data-x="four">Make a ${FREE_DAYS}-day version</button>${soon ? '' : '<button type="button" class="btn" data-x="pro">See Pro</button>'}</div>`, (m) => {
       const four = m.querySelector('[data-x=four]'), pro = m.querySelector('[data-x=pro]');
       if (four) four.onclick = () => { closeModal(); build({ days: FREE_DAYS }); };
       if (pro) pro.onclick = () => { closeModal(); const A = W().FPAccount; if (A && typeof A.paywall === 'function') A.paywall('builder'); else location.hash = '#/pro'; };

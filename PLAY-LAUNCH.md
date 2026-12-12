@@ -64,6 +64,7 @@ The Android app only shows the website, so the site must be live first.
   - Reviewer sign-in (step 15): `REVIEWER_EMAIL`, `REVIEWER_CODE`
 - [ ] Check these open: `/privacy`, `/terms`, `/delete-account`, `/icons/icon-512.png`, and `curl -i https://formpilot.metasysltd.com/.well-known/assetlinks.json` gives `200` with `content-type: application/json` and no redirect.
 - [ ] In Vercel > Firewall, make sure Attack Challenge Mode (or any bot challenge) is **off** for `/.well-known/`. A challenge there makes the app show a URL bar.
+- [ ] After the new address works, set `newHomeLive: true` in `config.js` and push to main, so the old address (metasysltd.github.io/formpilot) starts offering "Move my workouts".
 
 Changing an env var needs a new deployment before it takes effect.
 

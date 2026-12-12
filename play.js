@@ -132,6 +132,8 @@
   const isOffline = () => nav().onLine === false;
   const cfg = () => (W && W.FP_CONFIG) || {};
   const apiBase = () => String(cfg().api || '').replace(/\/+$/, '');
+  /** Static edition (config.js): no server yet, so no /api calls. */
+  const staticEdition = () => { try { return typeof cfg().staticEdition === 'function' && cfg().staticEdition() === true; } catch (e) { return false; } };
   const acct = () => (W && W.FPAccount) || null;
   const app = () => (W && W.FPApp) || null;
   const esc = (s) => { const A = app(); return A && typeof A.esc === 'function' ? A.esc(s) : escH(s); };
@@ -165,6 +167,7 @@
 
   /** fetch wrapper: never throws. Returns { ok, status, data, offline, timeout }. */
   async function call(method, path, body) {
+    if (staticEdition()) return { ok: false, status: 0, data: null, static: true };
     if (!W || isOffline() || typeof fetch !== 'function') return { ok: false, status: 0, data: null, offline: true };
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), 30000) : null;
