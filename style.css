@@ -107,6 +107,10 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 .seg { display: inline-flex; background: color-mix(in srgb, var(--bg) 80%, transparent); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 2px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .seg button { border: 0; background: transparent; color: var(--mute); font-family: inherit; font-weight: 600; font-size: 13px; padding: 7px 10px; border-radius: 9px; cursor: pointer; }
 .seg button.on { background: var(--acc); color: var(--accInk); }
+/* Narrow phones (360 px): the view and playback controls must fit inside the demo box. */
+@media (max-width: 380px) { .stage .ctrls { gap: 4px; } .stage .ctrls .seg button { padding: 6px 7px; font-size: 12px; } }
+/* .top has a -4px side margin for the back link; keep a right-hand button inside the page margin. */
+.top > .btn:last-child { margin-right: 4px; }
 .tempo { padding: 10px 12px 12px; border-top: 1px solid var(--line); background: var(--bg2); }
 .tempo .lab { display: flex; justify-content: space-between; align-items: baseline; }
 .tempo .big { font-size: 20px; font-weight: 800; letter-spacing: 0.04em; }

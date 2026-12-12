@@ -22,7 +22,7 @@ Rules (Google Play): real app screens only, no device frames or hands, no prices
 
 | # | Route and state | What it shows | Alt text (max 140 characters) |
 |---|---|---|---|
-| 1 | `#/` on a training day, after the daily check-in, scrolled to the top so the workout list and the "Ask your coach" tile show | Today's workout ready to go | Today's workout in FormPilot: exercises, sets and reps ready, with a check-in and an Ask your coach tile. |
+| 1 | `#/` on a training day, after the daily check-in, scrolled to the top so the workout list and the "Ask your coach" tile show | Today's workout ready to go | Today's workout in FormPilot: a quick check-in, an Ask your coach tile and your warm-up ready to go. |
 | 2 | `#/ex/goblet_squat/v` with the demo playing (pause on a mid-rep frame where the joint-angle guide is visible) | Form demo for every exercise | Goblet squat form demo with joint-angle guides and the tempo for each rep. |
 | 3 | From Today, open the first exercise, log 2 sets, so the rest timer is counting down and the logged sets show | Logging sets and the rest timer | Logging sets with weight and reps while the rest timer counts down to the next set. |
 | 4 | On an exercise screen, tap **Something hurts**, pick **Lower back** and a feeling, and capture the advice step | Safety built in | The Something hurts check: pick where it hurts and how it feels, and get a clear next step. |
@@ -41,3 +41,8 @@ Order in Play Console: 1, 2, 3, 4, 5, 6. The first three matter most because the
 ## Optional: tablet screenshots
 
 Android 16 ignores the portrait lock on tablets, so the app runs in landscape there. Once the large-screen layout is done, you can add tablet shots (at least 4, 1920 x 1080 landscape): use a custom DevTools device of 960 x 540 at pixel ratio 2, and take shots 1, 2, 5 and 6.
+
+
+## Ready-made files
+
+The six shots are already captured in `store/images/` (`phone-1.png` to `phone-6.png`, 1080 x 1920), plus `phone-1-alt.png` (Today's exercise list without the coach tile) and `feature-graphic.png` (1024 x 500). Upload those, or redo them with the steps above if the screens change.

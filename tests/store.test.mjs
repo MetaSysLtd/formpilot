@@ -89,6 +89,7 @@ describe('store listing copy', () => {
   test('no file in store/ shows a price', () => {
     for (const f of storeFiles()) {
       if (f.endsWith('.html')) continue; // checked above (it embeds a base64 icon)
+      if (/\.(png|jpe?g|webp)$/i.test(f)) continue; // images: binary, checked by eye (see store/screenshot-plan.md)
       const t = read(f);
       assert.ok(!PRICE_RE.test(t), `${f} contains a price: ${t.match(PRICE_RE)?.[0]}`);
     }
