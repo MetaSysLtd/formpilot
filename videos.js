@@ -63,4 +63,6 @@ window.FP_VIDEOS = {
     steps: [[0, "PRESS OUT", "up"], [1.3, "HOLD — RESIST", "hold"], [4.0, "BRING IN", "down"], [4.7, "RESET", "rest"]] },
   easy_cardio: { src: 'demos/easy_cardio.mp4', poster: 'demos/easy_cardio.jpg', dur: 6.04,
     steps: [[0, "EASY PACE", "rest"]] },
+  side_plank: { src: 'demos/side_plank.mp4', poster: 'demos/side_plank.jpg', dur: 6.04,
+    steps: [[0, "BRACE + BREATHE", "hold"]] },
 };

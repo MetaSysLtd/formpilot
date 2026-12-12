@@ -2,7 +2,7 @@
    Same-origin GETs only. Never touches /api/ (accounts, sync, payments, AI), /.well-known/ (Android app links),
    the admin page, or other hosts (Stripe, Google Play, AdSense).
    Offline, any navigation (including the Android app's start URL /?source=twa) answers with the cached app shell. */
-const CACHE = 'formpilot-v11';
+const CACHE = 'formpilot-v12';
 // Vercel serves the app at ./ (cleanUrls turns /index.html into a redirect to /). A cached redirect
 // cannot answer a navigation, so only ./ is cached and used as the offline page.
 const VOICE = ['push', 'pull', 'up', 'squeeze', 'hold', 'lower', 'down', 'drive', 'back', 'reach', 'brace', 'rest', 'ten', 'go', 'switch', 'time', 'lastset', 'complete', 'coachon', 'pain'];
