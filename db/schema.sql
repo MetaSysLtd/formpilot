@@ -138,3 +138,91 @@ CREATE TABLE IF NOT EXISTS support_tickets (
 );
 
 CREATE INDEX IF NOT EXISTS support_tickets_status_idx ON support_tickets (status, created_at DESC);
+
+-- Phase 3 ------------------------------------------------------------------------
+-- users.ai_consent_at (when the user agreed to the AI consent sheet; NULL = not agreed or withdrawn) is added
+-- by SCHEMA_PATCHES in lib/server/db.js, like the other column additions.
+
+-- One row per AI request (coach, review, parse). No message text is stored: only counts, tokens and cost.
+-- status: pending (model call in flight) | ok | refused (safety refusal) | invalid (bad JSON after the retry)
+--   | error (provider failed after retries) | resting (budget used up or provider balance empty)
+--   | local (answered without the model: pain, care, templated review).
+-- Daily caps count pending, ok, refused and invalid rows. user_id is kept NULL after account deletion so the
+-- day's spend stays correct.
+CREATE TABLE IF NOT EXISTS ai_usage (
+  id            bigserial PRIMARY KEY,
+  user_id       uuid REFERENCES users (id) ON DELETE SET NULL,
+  feature       text NOT NULL,
+  status        text NOT NULL DEFAULT 'pending',
+  model         text,
+  tokens_in     integer NOT NULL DEFAULT 0,
+  tokens_out    integer NOT NULL DEFAULT 0,
+  tokens_cached integer NOT NULL DEFAULT 0,
+  tokens_safety integer NOT NULL DEFAULT 0,
+  cost_usd      numeric(12, 6) NOT NULL DEFAULT 0,
+  attempts      integer NOT NULL DEFAULT 0,
+  latency_ms    integer,
+  error         text,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  updated_at    timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS ai_usage_user_feature_idx ON ai_usage (user_id, feature, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS ai_usage_created_idx ON ai_usage (created_at DESC);
+
+-- AI replies reported from the app ("Report" under every AI reply). Play requires in-app reporting.
+-- reply: the reported AI text. prompt: the user's message it answered (optional). status: open | resolved.
+CREATE TABLE IF NOT EXISTS ai_reports (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     uuid REFERENCES users (id) ON DELETE SET NULL,
+  email       text,
+  feature     text NOT NULL,
+  reason      text NOT NULL,
+  note        text,
+  reply       text NOT NULL,
+  prompt      text,
+  meta        jsonb,
+  status      text NOT NULL DEFAULT 'open',
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  resolved_at timestamptz,
+  resolved_by text
+);
+
+CREATE INDEX IF NOT EXISTS ai_reports_status_idx ON ai_reports (status, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS ai_reports_user_idx ON ai_reports (user_id);
+
+-- Google Play purchases, one row per purchaseToken (never keyed by orderId).
+-- kind: subscription | onetime. state: the Play subscriptionState (SUBSCRIPTION_STATE_ACTIVE, ...) for
+-- subscriptions; PURCHASED | PENDING | CANCELED for one-time products. revoked_at is set when access ends
+-- early: voided (refund or chargeback), replaced (a newer token names this one as linkedPurchaseToken).
+-- user_id becomes NULL when the account is deleted, so the purchase can be restored into a new account.
+CREATE TABLE IF NOT EXISTS play_purchases (
+  purchase_token        text PRIMARY KEY,
+  user_id               uuid REFERENCES users (id) ON DELETE SET NULL,
+  product_id            text NOT NULL,
+  kind                  text NOT NULL,
+  state                 text NOT NULL,
+  expiry_time           timestamptz,
+  auto_renewing         boolean NOT NULL DEFAULT false,
+  acknowledged          boolean NOT NULL DEFAULT false,
+  linked_purchase_token text,
+  order_id              text,
+  test                  boolean NOT NULL DEFAULT false,
+  revoked_at            timestamptz,
+  revoke_reason         text,
+  seat_claimed          boolean NOT NULL DEFAULT false,
+  created_at            timestamptz NOT NULL DEFAULT now(),
+  updated_at            timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS play_purchases_user_idx ON play_purchases (user_id);
+
+CREATE INDEX IF NOT EXISTS play_purchases_linked_idx ON play_purchases (linked_purchase_token) WHERE linked_purchase_token IS NOT NULL;
+
+-- Pub/Sub message ids of handled Play real-time developer notifications (duplicates are skipped).
+CREATE TABLE IF NOT EXISTS play_events (
+  message_id  text PRIMARY KEY,
+  received_at timestamptz NOT NULL DEFAULT now()
+);

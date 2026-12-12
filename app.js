@@ -1,6 +1,6 @@
 /* FormPilot app. Workouts live on this device (localStorage); signed-in Pro users also sync through account.js.
    Optional modules (each may be missing and the app keeps working): FPProfile, FPPlans, FPProgram, FPPersonal,
-   FPSupport, FPAccount, FPAds. */
+   FPSupport, FPPlay (Google Play app billing), FPAI (AI coach), FPAccount, FPAds. */
 (function () {
   'use strict';
   const FP = window.FP, X = FP.exercises;
@@ -116,11 +116,22 @@
   // a plan item may override the rep range ([lo, hi], same shape as ex.reps)
   const repsOf = (ex, item) => (item && Array.isArray(item.reps) && item.reps.length === 2 ? item.reps : Array.isArray(ex.reps) ? ex.reps : [10, 12]);
   const repsText = (ex, item) => { const r = repsOf(ex, item); return r[0] === r[1] ? String(r[0]) : r.join('–'); };
-  // today's sets: the plan's sets, 2 in weeks 1 and 2, then the energy check-in's +1 / -1 (never below 1)
+  // exercise objects carry no id: look it up once (for the weekly review adjustments)
+  const ID_OF = new Map(Object.keys(X).map((id) => [X[id], id]));
+  /** Today's change from the weekly review (FPAI, S.aiAdj): null or { kg, setsDelta, deload, deloadFrom }. */
+  function aiAdj(exId) {
+    if (!exId || !mod('FPAI')) return null;
+    const a = tryMod('FPAI', (A) => A.adjFor(exId, todayKey()), null);
+    return a && typeof a === 'object' ? a : null;
+  }
+  // today's sets: the plan's sets, 2 in weeks 1 and 2, then the energy check-in's +1 / -1 and the weekly
+  // review's one set less (never below 1)
   function planSets(ex, item) {
     const base = (item && item.sets) || ex.sets || 3;
     const n = ex.fixedSets ? base : week() <= 2 ? Math.min(2, base) : base;
-    return item && item.setsDelta ? Math.max(1, n + item.setsDelta) : n;
+    const adj = aiAdj((item && item.ex) || ID_OF.get(ex));
+    const delta = ((item && item.setsDelta) || 0) + (adj && adj.setsDelta ? adj.setsDelta : 0);
+    return delta ? Math.max(1, n + delta) : n;
   }
   function cardioMinutes(ex, item) {
     if (item && item.dayMinutes) return item.dayMinutes; // already adjusted for today's energy
@@ -176,6 +187,11 @@
     let w = lastSet ? lastSet.w : defaultWeight(exId, item);
     if (item && item.lighter && !lastSet) w = defaultWeight(exId, item);
     let r = lastSet ? lastSet.r : (ex.amrap ? 10 : repsOf(ex, item)[0] || 10);
+    // weekly review: a chosen weight for the next workout of this exercise, or an easier week (10% lighter
+    // than the last weight from before it, rounded down to the exercise's step; FPAI.reviewWeight). The
+    // safety cap below still wins.
+    const adj = usesWeight(ex) ? aiAdj(exId) : null;
+    if (adj) w = tryMod('FPAI', (A) => A.reviewWeight(w, ex.inc || 2.5, prev ? prev.date : null, adj), w);
     const cap = capFor(ex); if (cap !== null && cap !== undefined && w > cap) w = cap;
     return { w, r };
   }
@@ -365,7 +381,7 @@
   function toggleTheme() { S.settings.theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; save(); applyTheme(); if (location.hash.startsWith('#/settings')) route(); }
 
   // bottom tab for each route
-  const TAB_OF = { plan: 'plan', plans: 'plan', day: 'plan', lib: 'plan', progress: 'progress', settings: 'settings', account: 'settings', pro: 'settings', profile: 'settings', support: 'settings', program: 'plan' };
+  const TAB_OF = { plan: 'plan', plans: 'plan', day: 'plan', lib: 'plan', progress: 'progress', settings: 'settings', account: 'settings', pro: 'settings', profile: 'settings', support: 'settings', program: 'plan', coach: 'today' };
   const unavailable = (what) => `<h1>${esc(what)}</h1><div class="card">This part of FormPilot did not load. Check your connection and reload the app.</div>`;
   // a module view; a missing or failing module shows a friendly card instead of a blank screen
   const modView = (n, what, fn) => tryMod(n, fn, null) || unavailable(what);
@@ -380,7 +396,9 @@
     const [p, a, b] = parseHash();
     const tab = TAB_OF[p] || 'today';
     $$('#tabs a').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
-    $('#hurt').hidden = !(p === '' || p === 'ex') || (!!dayOf(curDow()).rest && p !== 'ex');
+    $('#hurt').hidden = !(p === '' || p === 'ex' || p === 'coach') || (!!dayOf(curDow()).rest && p === '');
+    // room under the page so the floating pain button never covers the last buttons
+    document.body.classList.toggle('hurt-on', !$('#hurt').hidden);
     const app = $('#app');
     let html;
     if (p === 'ex') html = viewExercise(decodeURIComponent(a || ''), b);
@@ -398,6 +416,7 @@
     else if (p === 'profile') html = modView('FPProfile', 'Profile', (P) => P.viewProfile());
     else if (p === 'program') html = modView('FPProgram', 'Build my program', (P) => P.viewBuild());
     else if (p === 'support') html = modView('FPSupport', 'Help and support', (P) => P.viewSupport());
+    else if (p === 'coach') html = modView('FPAI', 'Ask your coach', (A) => A.viewCoach());
     else if (p === 'account') html = backTo('#/settings', 'Settings') + modView('FPAccount', 'Account', (A) => A.viewAccount());
     else if (p === 'pro') html = backTo('#/settings', 'Settings') + modView('FPAccount', 'FormPilot Pro', (A) => A.viewPro());
     else if (p === 'import') html = modView('FPAccount', 'Import', (A) => A.viewImport(decodeURIComponent(a || '')));
@@ -505,7 +524,7 @@
     return `<a class="ex ${pct >= 1 || stopped ? 'done' : ''}" href="#/ex/${it.ex}/${i}">
       <div class="thumb" data-thumb="${it.ex}"></div>
       <div class="grow"><div class="nm">${esc(ex.name)}</div><div class="meta">${esc(meta)}</div>
-        <div class="row wrap" style="gap:4px;margin-top:5px">${ex.lumbar ? lumbarChip() : ''}${it.added ? '<span class="chip acc">added by you</span>' : ''}${it.swap ? '<span class="chip acc">swapped by you</span>' : ''}${(it.added && it.added.trialUntil) || (it.swap && it.swap.trialUntil) ? '<span class="chip warn">trial</span>' : ''}${it.rotated ? '<span class="chip">rotation</span>' : ''}${it.setsDelta > 0 ? '<span class="chip good">+1 set today</span>' : ''}${stopped ? '<span class="chip back">stopped</span>' : ''}${pct >= 1 ? '<span class="chip good">✓ done</span>' : ''}</div></div>
+        <div class="row wrap" style="gap:4px;margin-top:5px">${ex.lumbar ? lumbarChip() : ''}${it.added ? '<span class="chip acc">added by you</span>' : ''}${it.swap ? '<span class="chip acc">swapped by you</span>' : ''}${(it.added && it.added.trialUntil) || (it.swap && it.swap.trialUntil) ? '<span class="chip warn">trial</span>' : ''}${it.rotated ? '<span class="chip">rotation</span>' : ''}${it.setsDelta > 0 ? '<span class="chip good">+1 set today</span>' : ''}${!isCardio(ex) && aiAdj(it.ex) ? '<span class="chip acc">from your review</span>' : ''}${stopped ? '<span class="chip back">stopped</span>' : ''}${pct >= 1 ? '<span class="chip good">✓ done</span>' : ''}</div></div>
       <span class="chev">›</span><div class="bar" style="width:${pct * 100}%"></div></a>`;
   }
   const subline = (focus, mins) => [focus, mins ? `about ${mins} min` : ''].filter(Boolean).join(' · ');
@@ -551,6 +570,7 @@
       const notes = m.adj ? tryMod('FPPersonal', (P) => P.notesFor(m.adj, m), null) || m.adj.notes || [] : [];
       if (notes.length && s.energy) h += `<div class="yellowcard small fpe-notes">${notes.map((n) => `<div>${esc(n)}</div>`).join('')}</div>`;
     }
+    h += aiTile();
 
     // rotation + trial prompts (the original plan's own features)
     if (legacy()) h += rotationCards(dow) + trialCards(dow);
@@ -580,6 +600,7 @@
     h += checklist(m.cool, 'k', s, 'Cool-down');
     h += tryMod('FPPersonal', (P) => P.lateTip(), '') || '';
     h += dailyHabits();
+    h += aiReview('today');
     h += tryMod('FPPersonal', (P) => P.targetsCard('today'), '') || '';
     h += `<div style="margin-top:18px">${s.done ? `<div class="infocard"><b>✓ Workout finished.</b> <span class="mute">Nice work. Recovery starts now.</span></div>` : `<button class="btn pri block" data-act="finish">Finish workout</button>`}</div>`;
     h += `<p class="small mute" style="margin-top:16px">Not medical advice. Stop and see a doctor if you have worrying pain.</p>`;
@@ -594,13 +615,18 @@
   function viewRest(m) {
     const nx = nextTraining(new Date().getDay());
     return `<div class="card"><div class="celebrate">🌙</div><p>${esc(m.D.note || 'Rest day. An easy walk and a few minutes of stretching help you recover.')}</p></div>
+      ${aiTile()}
       ${checklist(m.cool, 'k', m.s, 'Optional stretch')}
       ${dailyHabits()}
+      ${aiReview('today')}
       ${tryMod('FPPersonal', (P) => P.targetsCard('today'), '') || ''}
       ${nx ? `<div class="section-h"><h2>${nx.inDays === 1 ? 'Tomorrow' : 'Next workout'}</h2></div><a class="daytile" href="#/day/${nx.d}"><div class="d">${DAYN[nx.d]}</div><div class="grow"><b>${esc(nx.D.name)}</b><div class="small mute">${esc(nx.D.focus)}</div></div><span class="chev">›</span></a>
       <button class="btn block" style="margin-top:10px" data-act="pickday">Missed a day? Do a different workout today</button>` : ''}`;
   }
   const lumbarChip = () => '<span class="chip back">⚠ lower back</span>';
+  // AI coach entry points (FPAI): empty when the module is missing or AI is not configured on the server
+  const aiTile = () => tryMod('FPAI', (A) => A.coachTile(), '') || '';
+  const aiReview = (placement) => tryMod('FPAI', (A) => A.reviewCard(placement), '') || '';
   function dailyHabits() {
     const d = S.daily[todayKey()] || {};
     return `<div class="section-h"><h2>Daily basics</h2></div><div class="row wrap" style="gap:8px">${FP.daily.map((x) => `<button class="btn sm ${d[x.id] ? 'pri' : ''}" data-daily="${x.id}">${d[x.id] ? '✓ ' : ''}${esc(x.name)}</button>`).join('')}</div>`;
@@ -709,6 +735,7 @@
     const ch = chainOf(exId);
     if (ch) h += `<div class="card small"><b>🔄 Rotation family:</b> ${ch.ids.map((i) => (i === exId ? `<b>${esc(X[i].name)}</b>` : `<a href="#/ex/${i}/v">${esc(X[i].name)}</a>`)).join(' → ')}<div class="mute">The app suggests a swap every ${esc(S.settings.rotWeeks)} weeks for variety and joint health.</div></div>`;
     const hist = visHistory(exId).slice(-4).reverse();
+    h += aiTile();
     if (hist.length) h += `<div class="card"><h3>History</h3><table><tr><th>Date</th><th>Sets${usesWeight(ex) ? ` (${units()} × reps)` : ''}</th></tr>${hist.map((x) => `<tr><td>${niceDate(x.date)}</td><td>${x.sets.map((st) => (isCardio(ex) ? `${esc(st.r)} min` : `${st.w ? esc(fmtW(st.w, { unit: false })) + '×' : ''}${esc(st.r)}`)).join(', ')}</td></tr>`).join('')}</table><a class="small" href="#/progress/${exId}">See chart ›</a></div>`;
     return h;
   }
@@ -734,6 +761,12 @@
     let h = `<div class="card"><div class="row between wrap"><h3 style="margin:0">${n} ${n === 1 ? 'set' : 'sets'} × ${esc(target)}</h3><span class="chip">${week() <= 2 && !ex.fixedSets ? 'Week ' + week() + ': 2 sets' : 'Rest ' + esc(ex.rest || S.settings.rest) + ' s'}</span></div>`;
     if (ex.startNote && !history(exId).length) h += `<div class="small mute" style="margin-top:4px">Starting weight: ${esc(kgText(ex.startNote))}</div>`;
     if (item && item.lighter) h += `<div class="small mute" style="margin-top:4px">About 10% lighter than Monday, slow and controlled.</div>`;
+    const adj = aiAdj(exId);
+    if (adj) {
+      const what = adj.deload ? 'An easier week: one set less and about 10% lighter.'
+        : typeof adj.kg === 'number' && w ? `Use ${fmtW(cap !== null && cap !== undefined && adj.kg > cap ? cap : adj.kg)} today${adj.setsDelta ? ', with one set less' : ''}.` : adj.setsDelta ? 'One set less this week. Push the other sets.' : '';
+      if (what) h += `<div class="infocard small" style="margin:8px 0 0"><b>From your weekly review:</b> ${esc(what)}</div>`;
+    }
     if (prog && prog.next) {
       h += isPro()
         ? `<div class="infocard small" style="margin:8px 0 0">📈 <b>Ready to progress:</b> you hit the top of the range on every set two sessions in a row. Try <b>${esc(fmtW(prog.next))}</b> (smallest jump). Same rules: 2 reps in reserve.</div>`
@@ -875,7 +908,7 @@
       }
     }
     const older = !pro && keys.some((k) => k < from && attended(S.sessions[k]));
-    let h = `<h1>Progress</h1><div class="mute">Week ${week()} of your plan</div>
+    let h = `<h1>Progress</h1><div class="mute">Week ${week()} of your plan</div>${aiReview('progress')}
       <div class="tiles" style="margin-top:12px"><div class="tile"><b>🔥 ${streak()}</b><span>training-day streak (rest days don't break it)</span></div><div class="tile"><b>${thisWeek}/${perWeek}</b><span>workouts this week</span></div>
       <div class="tile"><b>${att.length}</b><span>total workouts</span></div><div class="tile"><b>${Math.round(weeks[weeks.length - 1].y).toLocaleString()}</b><span>${units()} lifted this week</span></div></div>
       <h2>Attendance · last ${heatWeeks} weeks</h2><div class="card"><div class="heat">${heat}</div><div class="small mute" style="margin-top:6px">Rows: Mon to Sun. Bright = finished, dim = partly done, dashed = rest day.</div></div>
@@ -920,6 +953,7 @@
       ${accountCard()}
       ${mod('FPProfile') ? `<a class="daytile" href="#/profile"><div class="d" aria-hidden="true">👤</div><div class="grow"><b>Profile</b><div class="small mute">Units, experience, goals and limitations</div></div><span class="chev">›</span></a>` : ''}
       ${mod('FPPlans') ? `<a class="daytile" href="#/plans"><div class="d" aria-hidden="true">🗓</div><div class="grow"><b>Plans</b><div class="small mute">${act ? 'Now: ' + esc(act.name) : 'Ready-made plans and your own'}</div></div><span class="chev">›</span></a>` : ''}
+      ${aiTile()}
       <a class="daytile" href="#/support"><div class="d" aria-hidden="true">💬</div><div class="grow"><b>Help and support</b><div class="small mute">Common questions, or send us a message</div></div><span class="chev">›</span></a>
       ${adminState.is ? `<a class="daytile" href="admin"><div class="d" aria-hidden="true">🛠</div><div class="grow"><b>Admin</b><div class="small mute">Users, free Pro and the support inbox</div></div><span class="chev">›</span></a>` : ''}
       <div class="card"><h3>Program</h3><label class="f" for="sdate">Week 1 started on (Monday)</label><input type="date" id="sdate" value="${esc(S.startDate)}">
@@ -1154,6 +1188,9 @@
     if (p === 'profile') tryMod('FPProfile', (P) => P.mountProfile(), null);
     if (p === 'program') tryMod('FPProgram', (P) => P.mountBuild(app), null);
     if (p === 'support') tryMod('FPSupport', (P) => P.mountSupport(app), null);
+    if (p === 'coach') tryMod('FPAI', (A) => A.mountCoach(), null);
+    // weekly review cards (Today, Progress), wherever they were rendered
+    tryMod('FPAI', (A) => A.mountReview(app), null);
     // energy check-in, targets card and calendar button, wherever they were rendered (no-ops elsewhere)
     tryMod('FPPersonal', (P) => { P.mountCheckin(app); P.mountTargets(app); P.mountCalendar(app); }, null);
     if (p === 'account') tryMod('FPAccount', (A) => A.mountAccount(), null);
@@ -1311,11 +1348,19 @@
   // Modules read FPApp at call time, so it must exist before the first render.
   window.FPApp = {
     S: () => S, save, route: () => route(), modal, closeModal, toast, esc, X, todayKey, mountThumbs, audio,
-    planDays, isPro, paywall,
+    planDays, isPro, paywall, painFlow,
+    usesWeight: (e) => { const ex = typeof e === 'string' ? X[e] : e; return !!ex && usesWeight(ex); },
     session: (k) => session(k), week, legacy, capsOn, limits,
+    // pure-ish helpers, read by tests (tests/app-prefill.test.mjs)
+    prefill: (exId, idx, item) => prefill(exId, idx, item), planSets: (ex, item) => planSets(typeof ex === 'string' ? X[ex] : ex, item),
   };
   if (S.onboarded) tryMod('FPProfile', (P) => P.ensureProfileForExisting(), null);
+  // Google Play app first (it decides which Pro screens show), then the account, then the AI status
+  tryMod('FPPlay', (P) => P.init(), null);
   tryMod('FPAccount', (A) => A.init(), null);
+  tryMod('FPAI', (A) => A.refresh(), null);
+  // signed in, out or Pro changed: the cached AI status (10 minutes) is out of date
+  window.addEventListener('fpaccount:change', () => tryMod('FPAI', (A) => A.refresh(true), null));
   route();
   onboarding();
 })();

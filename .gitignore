@@ -3,3 +3,14 @@
 !.env.example
 node_modules/
 .vercel/
+
+# Android app (Bubblewrap): only the manifest and build notes are kept. Signing keys and builds never go in git.
+/android/*
+!/android/twa-manifest.json
+!/android/BUILD.md
+*.jks
+*.keystore
+*.p12
+*.aab
+*.apk
+*.idsig

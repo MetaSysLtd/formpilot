@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, test } from 'node:test';
 import { APP, call, makePro, PRICES, query, setup, signIn } from './helpers.mjs';
 
-const checkout = (await import('../api/checkout.js')).default;
-const portal = (await import('../api/portal.js')).default;
+// /api/checkout and /api/portal now live in the billing router (api/billing/[action].js).
+const billing = (await import('../api/billing/[action].js')).default;
+const portal = (req, res) => { req.url = '/api/billing/portal'; return billing(req, res); };
 
 let stripe;
-const buy = (cookie, plan) => call(checkout, { method: 'POST', url: '/api/checkout', cookie, body: { plan } });
+const buy = (cookie, plan) => call(billing, { method: 'POST', url: '/api/billing/checkout', cookie, body: { plan } });
 const sessionCalls = () => stripe.calls.filter((c) => c.name === 'checkout.sessions.create').map((c) => c.args[0]);
 
 describe('POST /api/checkout', () => {

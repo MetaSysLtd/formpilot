@@ -18,6 +18,21 @@
     'comp.grant': 'Waived Pro', 'comp.extend': 'Changed waiver', 'comp.revoke': 'Removed waiver',
     'sub.cancel_at_period_end': 'Set subscription to end', 'ticket.resolve': 'Resolved ticket',
     'ticket.reopen': 'Reopened ticket', 'user.view': 'Viewed user',
+    'ai_report.resolve': 'Resolved AI report', 'ai_report.reopen': 'Reopened AI report',
+  };
+  const STORE = { comp: 'Free Pro', stripe: 'Website (Stripe)', play: 'Google Play' };
+  const FEATURE = { coach: 'Ask your coach', review: 'Weekly review', parse: 'Plain-words program' };
+  const REASON = { harmful: 'Harmful', wrong: 'Wrong', medical: 'Medical advice', offensive: 'Offensive', other: 'Other' };
+  const PLAY_STATE = {
+    SUBSCRIPTION_STATE_ACTIVE: 'Active', SUBSCRIPTION_STATE_IN_GRACE_PERIOD: 'Payment problem (grace period)',
+    SUBSCRIPTION_STATE_ON_HOLD: 'On hold', SUBSCRIPTION_STATE_PAUSED: 'Paused', SUBSCRIPTION_STATE_CANCELED: 'Cancelled (Pro until expiry)',
+    SUBSCRIPTION_STATE_EXPIRED: 'Expired', SUBSCRIPTION_STATE_PENDING: 'Pending', SUBSCRIPTION_STATE_PENDING_PURCHASE_CANCELED: 'Pending, cancelled',
+    PURCHASED: 'Purchased', PENDING: 'Pending', CANCELED: 'Cancelled',
+  };
+  const AI_ERROR = {
+    balance: 'DeepSeek balance is empty. Top up at platform.deepseek.com.', timeout: 'DeepSeek took too long to answer.',
+    network: 'Could not reach DeepSeek.', bad_json: 'DeepSeek sent a reply that was not valid JSON.', blank: 'DeepSeek sent an empty reply.',
+    length: 'DeepSeek reply was cut off.', deadline: 'Gave up after 45 seconds.', bad_response: 'DeepSeek sent an unreadable reply.',
   };
   const ERR = {
     signed_out: 'You are signed out. Sign in again.',
@@ -34,6 +49,7 @@
     payments_not_configured: 'Stripe is not set up on the server.',
     payments_error: 'Stripe did not answer. Try again in a minute.',
     no_ticket: 'That ticket no longer exists.',
+    no_report: 'That report no longer exists.',
     invalid_code: 'That code did not work. Check it, or ask for a new one.',
     code_locked: 'Too many wrong codes today. Use the link in the email instead.',
     email_failed: 'The sign-in email could not be sent. Try again.',
@@ -53,6 +69,7 @@
     comps: { list: null, env: [], showRevoked: false },
     inbox: { status: 'open', tickets: null, more: false },
     audit: { entries: null, more: false },
+    ai: { stats: null, status: 'open', reports: null, more: false },
   };
 
   let root = null;
@@ -125,6 +142,11 @@
   const sourceLabel = (s) => SOURCE[s] || 'Free';
   const untilLabel = (c) => (c.until ? `until ${fmtDay(c.until)}` : 'forever');
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  // Dollars: whole cents when it is at least a dollar, otherwise enough digits to see small spend.
+  const money = (n) => {
+    const v = Number(n) || 0;
+    return `$${v >= 1 || v === 0 ? v.toFixed(2) : v.toFixed(4)}`;
+  };
 
   function busy(btn, text) {
     if (!btn) return () => {};
@@ -181,7 +203,7 @@
     </div>`);
   }
 
-  const TABS = [['stats', 'Stats'], ['users', 'Find a user'], ['waive', 'Waive Pro'], ['comps', 'Waivers'], ['inbox', 'Support inbox'], ['audit', 'Audit log']];
+  const TABS = [['stats', 'Stats'], ['users', 'Find a user'], ['waive', 'Waive Pro'], ['comps', 'Waivers'], ['inbox', 'Support inbox'], ['ai', 'AI'], ['audit', 'Audit log']];
 
   function renderMain() {
     const who = document.getElementById('fpad-who');
@@ -204,6 +226,7 @@
       case 'waive': return viewWaive();
       case 'comps': return viewComps();
       case 'inbox': return viewInbox();
+      case 'ai': return viewAi();
       case 'audit': return viewAudit();
       default: return viewStats();
     }
@@ -229,6 +252,9 @@
         ${tile(s.compsPending, 'Waivers waiting for sign-up')}
         ${tile(s.compPaying, 'Waived but still paying', s.compPaying > 0)}
         ${tile(s.tickets.open, 'Open support tickets', s.tickets.open > 0)}
+        ${s.pro && typeof s.pro.play === 'number' ? tile(s.pro.play, 'Pro through Google Play') : ''}
+        ${s.ai ? tile(`${money(s.ai.spentTodayUsd)} of ${money(s.ai.budgetUsd)}`, 'AI spend today', s.ai.budgetUsd > 0 && s.ai.spentTodayUsd >= s.ai.budgetUsd) : ''}
+        ${s.ai ? tile(s.ai.reportsOpen, 'Open AI reports', s.ai.reportsOpen > 0) : ''}
       </div>
       ${s.compPaying > 0 ? '<p class="small mute">Someone with free Pro still has a paid subscription. Find them under Find a user and stop the subscription at period end.</p>' : ''}
     </div>`;
@@ -276,6 +302,7 @@
       ['Name', u.name || 'Not set'],
       ['Plan', u.entitlement.pro ? `Pro (${u.entitlement.plan})` : 'Free'],
       ['Where Pro comes from', sourceLabel(u.source)],
+      ['Bought through', u.store ? STORE[u.store] || u.store : ''],
       ['Pro until', u.entitlement.pro ? (u.entitlement.until ? (u.entitlement.plan === 'comp' ? fmtDay(u.entitlement.until) : fmtDate(u.entitlement.until)) : 'No end date') : ''],
       ['Stripe', live ? `${live.status}${live.cancelAtPeriodEnd ? ', ends at period end' : ''}` : s && s.status ? `${s.status} (our record)` : 'No subscription'],
       ['Period ends', live ? fmtDate(live.currentPeriodEnd) : s ? fmtDate(s.currentPeriodEnd) : ''],
@@ -283,6 +310,7 @@
       ['Account created', fmtTime(u.createdAt)],
       ['Last sync', u.lastSyncAt ? `${fmtTime(u.lastSyncAt)} (version ${u.syncRev})` : 'Never'],
       ['Waiver', waiverLine(u)],
+      ['AI consent', d.aiConsentAt ? `Agreed ${fmtTime(d.aiConsentAt)}` : 'Not given'],
     ].filter(([, v]) => v !== '');
     return `<div class="card">
       <div class="row between"><h2>${esc(u.email)}</h2><button class="btn sm ghost" data-act="close-detail">Close</button></div>
@@ -291,7 +319,29 @@
       <dl class="fpad-dl">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
       <div class="row fpad-gap"><button class="btn sm" data-act="waive-for" data-email="${esc(u.email)}">${u.comp && u.comp.active ? 'Change waiver' : 'Waive Pro'}</button>
       ${u.comp && !u.comp.revokedAt ? `<button class="btn sm ghost fp-danger" data-act="revoke" data-email="${esc(u.email)}">Remove waiver</button>` : ''}</div>
-    </div>`;
+    </div>
+    ${playCard(d.play)}`;
+  }
+
+  // Google Play purchases for one user (never the purchase token).
+  function playCard(list) {
+    if (!Array.isArray(list) || !list.length) return '';
+    const row = (p) => {
+      const bits = [
+        PLAY_STATE[p.state] || p.state,
+        p.kind === 'subscription' && p.expiryTime ? `${p.revokedAt ? 'ended' : 'until'} ${fmtDate(p.expiryTime)}` : '',
+        p.kind === 'subscription' ? (p.autoRenewing ? 'renews' : 'does not renew') : 'one-time',
+        p.test ? 'test purchase' : '',
+      ].filter(Boolean).join(' · ');
+      const revoked = p.revokedAt ? `Access ended ${fmtDate(p.revokedAt)} (${p.revokeReason || 'revoked'})` : '';
+      return `<div class="fpad-row${p.revokedAt ? ' off' : ''}"><div class="grow">
+        <b>${esc(p.productId)}</b>
+        <div class="small mute">${esc(bits)}</div>
+        ${revoked ? `<div class="small fp-danger">${esc(revoked)}</div>` : ''}
+        <div class="small mute">Bought ${esc(fmtTime(p.createdAt))}${p.orderId ? ` · order ${esc(p.orderId)}` : ''}</div>
+      </div></div>`;
+    };
+    return `<div class="card"><h3>Google Play purchases</h3><p class="small mute">Refunds and cancellations are done in Play Console.</p>${list.map(row).join('')}</div>`;
   }
 
   function viewUsers() {
@@ -497,6 +547,108 @@
     rerenderSection();
   }
 
+  // AI -------------------------------------------------------------------------
+
+  function aiErrorText(code) {
+    if (AI_ERROR[code]) return AI_ERROR[code];
+    const m = /^http_(\d{3})$/.exec(String(code || ''));
+    if (m) return m[1] === '429' || m[1][0] === '5' ? `DeepSeek was busy or down (HTTP ${m[1]}).` : `DeepSeek refused the request (HTTP ${m[1]}). Check the API key and model name.`;
+    return String(code || 'Unknown problem');
+  }
+
+  function viewAiStats(s) {
+    if (!s) return '<div class="card"><p class="mute">Loading AI numbers...</p></div>';
+    const tile = (n, label, warn) => `<div class="fpad-tile${warn ? ' warn' : ''}"><b>${esc(n)}</b><span>${esc(label)}</span></div>`;
+    const over = s.budgetUsd > 0 ? s.spentTodayUsd >= s.budgetUsd : true;
+    const pct = s.budgetUsd > 0 ? Math.min(100, Math.round((s.spentTodayUsd / s.budgetUsd) * 100)) : 100;
+    const setup = !s.configured
+      ? '<p class="small mute">AI is off: DEEPSEEK_API_KEY is not set in Vercel, so every AI entry point is hidden in the app.</p>'
+      : `<p class="small mute">Model ${esc(s.model)}${s.fake ? ' (fake provider for testing, no real AI)' : ''} · safety check ${esc(s.safetyCheck)} · ${esc(s.consentedUsers)} ${s.consentedUsers === 1 ? 'person has' : 'people have'} agreed to the AI terms</p>`;
+    const feat = ['coach', 'review', 'parse'].map((f) => {
+      const t = s.today[f];
+      return `<tr><td>${esc(FEATURE[f])}</td><td>${esc(t.calls)}</td><td>${esc(t.ok)}</td><td>${esc(t.refused)}</td><td>${esc(t.errors)}</td><td>${esc(t.local)}</td><td>${esc(money(t.costUsd))}</td><td>${esc(s.caps[f])}</td></tr>`;
+    }).join('');
+    const maxCost = Math.max(...s.days.map((d) => d.costUsd), 0);
+    const days = s.days.slice().reverse().map((d) => `<div class="fpad-day"><span class="small">${esc(fmtDay(`${d.date}T00:00:00Z`))}</span>
+        <meter class="fpad-meter" min="0" max="100" value="${maxCost > 0 ? Math.round((d.costUsd / maxCost) * 100) : 0}" aria-hidden="true"></meter>
+        <span class="small mute">${esc(d.calls)} calls · ${esc(money(d.costUsd))}</span></div>`).join('');
+    const err = s.lastError
+      ? `<p class="small"><b>Last problem:</b> ${esc(aiErrorText(s.lastError.error))} <span class="mute">(${esc(fmtTime(s.lastError.at))})</span></p>`
+      : '<p class="small mute">No DeepSeek problems recorded.</p>';
+    return `<div class="card">
+      <div class="row between"><h2>AI</h2><button class="btn sm ghost" data-act="refresh-ai">Refresh</button></div>
+      ${setup}
+      <div class="fpad-tiles">
+        ${tile(`${money(s.spentTodayUsd)} of ${money(s.budgetUsd)}`, 'Estimated spend today (UTC)', over)}
+        ${tile(s.reports.open, 'Open AI reports', s.reports.open > 0)}
+      </div>
+      <meter class="fpad-meter fpad-budget" min="0" max="100" low="70" high="90" optimum="0" value="${pct}" aria-label="${esc(pct)}% of today's AI budget used">${esc(pct)}%</meter>
+      ${over && s.configured ? '<p class="small fp-danger">Today\'s budget is used up, so the coach is resting until midnight UTC. Raise AI_DAILY_BUDGET_USD in Vercel if you want more.</p>' : ''}
+      ${err}
+      <h3>Today</h3>
+      <div class="fpad-scroll"><table class="fpad-table"><thead><tr><th>Feature</th><th>Calls</th><th>OK</th><th>Refused</th><th>Errors</th><th>No AI needed</th><th>Cost</th><th>Cap a day</th></tr></thead><tbody>${feat}</tbody></table></div>
+      <h3 class="fpad-sub">Last 14 days</h3>
+      <div class="fpad-days">${days}</div>
+      <p class="small mute">Spend is an estimate from token counts and the prices in AI_PRICE_IN_PER_M and AI_PRICE_OUT_PER_M. Check the real balance at platform.deepseek.com.</p>
+    </div>`;
+  }
+
+  function reportCard(r) {
+    return `<div class="card fpad-ticket${r.status === 'resolved' ? ' off' : ''}">
+      <div class="row between"><b>${esc(FEATURE[r.feature] || r.feature)}: ${esc(REASON[r.reason] || r.reason)}</b><span class="chip${r.status === 'open' ? ' warn' : ' good'}">${esc(r.status === 'open' ? 'Open' : 'Resolved')}</span></div>
+      <div class="small mute">${esc(fmtTime(r.createdAt))} · ${esc(r.email || 'deleted account')} · #${esc(String(r.id).slice(0, 8))}</div>
+      ${r.note ? `<div class="small">Their note: ${esc(r.note)}</div>` : ''}
+      <div class="small mute fpad-label2">AI reply</div>
+      <div class="fpad-msg">${esc(r.reply)}</div>
+      ${r.prompt ? `<div class="small mute fpad-label2">What they asked</div><div class="fpad-msg">${esc(r.prompt)}</div>` : ''}
+      ${r.status === 'resolved' && r.resolvedAt ? `<div class="small mute">Resolved ${esc(fmtTime(r.resolvedAt))} by ${esc(r.resolvedBy)}</div>` : ''}
+      <div class="row fpad-gap">
+        ${r.status === 'open' ? `<button class="btn sm" data-act="ai-report" data-id="${esc(r.id)}" data-status="resolved">Mark resolved</button>` : `<button class="btn sm ghost" data-act="ai-report" data-id="${esc(r.id)}" data-status="open">Reopen</button>`}
+      </div>
+    </div>`;
+  }
+
+  function viewAi() {
+    const a = st.ai;
+    const f = (v, label) => `<button type="button" data-act="ai-filter" data-status="${v}" class="${a.status === v ? 'on' : ''}" aria-pressed="${a.status === v}">${label}</button>`;
+    return `${viewAiStats(a.stats)}
+      <div class="row between fpad-head"><h2>AI reports</h2><div class="seg">${f('open', 'Open')}${f('resolved', 'Resolved')}${f('all', 'All')}</div></div>
+      <p class="small mute fpad-note">People can report any AI reply from the app. Google Play expects you to review these.</p>
+      ${a.reports === null ? '<p class="mute">Loading...</p>' : a.reports.length ? a.reports.map(reportCard).join('') : '<div class="card"><p class="mute small">Nothing here.</p></div>'}
+      ${a.more ? '<button class="btn block" data-act="ai-more">Load more</button>' : ''}`;
+  }
+
+  async function loadAiStats() {
+    const r = await op('aiStats');
+    if (!r.ok) { if (r.status !== 401 && r.status !== 403) toast(errText(r)); return; }
+    st.ai.stats = r.data;
+    if (st.tab === 'ai') rerenderSection();
+  }
+
+  async function loadAiReports(more) {
+    const a = st.ai;
+    const before = more && a.reports && a.reports.length ? a.reports[a.reports.length - 1].createdAt : undefined;
+    const r = await op('listAiReports', { status: a.status, limit: 50, before });
+    if (!r.ok) { if (r.status !== 401 && r.status !== 403) toast(errText(r)); return; }
+    a.reports = more ? (a.reports || []).concat(r.data.reports) : r.data.reports;
+    a.more = r.data.reports.length === 50;
+    if (st.tab === 'ai') rerenderSection();
+  }
+
+  async function setAiReport(id, status, btn) {
+    const done = busy(btn, 'Saving...');
+    const r = await op('setAiReport', { id, status });
+    done();
+    if (!r.ok) { if (r.status !== 401 && r.status !== 403) toast(errText(r)); return; }
+    toast(status === 'resolved' ? 'Marked resolved' : 'Reopened');
+    const a = st.ai, rep = r.data.report;
+    if (a.reports) a.reports = a.reports.map((x) => (x.id === id ? rep : x)).filter((x) => a.status === 'all' || x.status === a.status);
+    const delta = status === 'resolved' ? -1 : 1;
+    if (a.stats) a.stats.reports.open = Math.max(0, a.stats.reports.open + delta);
+    if (st.stats && st.stats.ai) st.stats.ai.reportsOpen = Math.max(0, st.stats.ai.reportsOpen + delta);
+    rerenderSection();
+  }
+
   // Audit ----------------------------------------------------------------------
 
   function detailText(d) {
@@ -508,6 +660,7 @@
     }
     if (Array.isArray(d.subscriptions)) return `${d.subscriptions.join(', ')}${d.failed ? ' (stopped part way, check Stripe)' : ''}`;
     if (d.topic) return `${TOPIC[d.topic] || d.topic}${d.email ? `, ${d.email}` : ''}`;
+    if (d.feature) return `${FEATURE[d.feature] || d.feature}, ${REASON[d.reason] || d.reason}${d.email ? `, ${d.email}` : ''}`;
     return '';
   }
 
@@ -547,6 +700,7 @@
     if (tab === 'stats') loadStats();
     if (tab === 'comps') loadComps();
     if (tab === 'inbox') loadInbox(false);
+    if (tab === 'ai') { loadAiStats(); loadAiReports(false); }
     if (tab === 'audit') loadAudit(false);
   }
 
@@ -574,6 +728,10 @@
     if (act === 'inbox-more') return loadInbox(true);
     if (act === 'ticket') return setTicket(el.dataset.id, el.dataset.status, el);
     if (act === 'audit-more') return loadAudit(true);
+    if (act === 'refresh-ai') return loadAiStats();
+    if (act === 'ai-filter') { st.ai.status = el.dataset.status; st.ai.reports = null; rerenderSection(); return loadAiReports(false); }
+    if (act === 'ai-more') return loadAiReports(true);
+    if (act === 'ai-report') return setAiReport(el.dataset.id, el.dataset.status, el);
     return undefined;
   }
 

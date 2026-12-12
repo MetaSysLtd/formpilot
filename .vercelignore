@@ -1,0 +1,28 @@
+# Files Vercel never uploads, so they can never be served as static files.
+# Same syntax as .gitignore. A leading slash means "only at the repo root".
+#
+# Do NOT add api/, lib/ or db/ here. Ignored files are not uploaded at all, so the server
+# functions in api/ could not import lib/server/*, and lib/server/db.js could not read
+# db/schema.sql. Those folders are hidden from browsers by the redirects in vercel.json instead.
+# Keep package.json and package-lock.json too: Vercel installs the dependencies from them.
+
+# Android app project, build outputs and signing keys (never in the repo, ignored here as a backstop)
+/android/
+*.jks
+*.keystore
+*.p12
+*.aab
+*.apk
+*.idsig
+
+# Docs, store copy, tests and developer tools
+/docs/
+/store/
+/tests/
+/tools/
+*.md
+
+# Local development only
+/dev-server.mjs
+/.env*
+/.claude/

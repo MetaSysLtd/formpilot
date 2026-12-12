@@ -27,6 +27,10 @@ export async function cleanup() {
   await run('stripe_events', `DELETE FROM stripe_events WHERE received_at < now() - interval '60 days'`);
   await run('support_tickets', `DELETE FROM support_tickets WHERE status = 'resolved' AND resolved_at < now() - interval '365 days'`);
   await run('admin_audit', `DELETE FROM admin_audit WHERE created_at < now() - interval '730 days'`);
+  // Phase 3. play_purchases are purchase records and are kept.
+  await run('ai_usage', `DELETE FROM ai_usage WHERE created_at < now() - interval '180 days'`);
+  await run('ai_reports', `DELETE FROM ai_reports WHERE status = 'resolved' AND resolved_at < now() - interval '365 days'`);
+  await run('play_events', `DELETE FROM play_events WHERE received_at < now() - interval '60 days'`);
   return out;
 }
 

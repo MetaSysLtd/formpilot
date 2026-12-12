@@ -19,6 +19,12 @@
   var SCRIPT_SRC = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js';
   var FILL_TIMEOUT_MS = 8000;
   var HOUSE_TEXT = 'Go Pro: no ads, the full voice coach and cloud backup. $19.99/year.';
+  // Inside the Android app Pro is sold only through Google Play, so no web price there.
+  var HOUSE_TEXT_APP = 'Go Pro: no ads, the full voice coach and cloud backup.';
+  function inAndroidApp() {
+    try { return !!(window.FPPlay && typeof window.FPPlay.isTwa === 'function' && window.FPPlay.isTwa()); }
+    catch (e) { return false; }
+  }
 
   // 'idle' | 'loading' | 'ready' | 'failed'
   var scriptState = 'idle';
@@ -92,7 +98,7 @@
     return '<a class="fpad-house" href="#/pro">' +
       '<span class="fpad-house-icon" aria-hidden="true">' +
       '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg>' +
-      '</span><span class="fpad-house-text">' + esc(HOUSE_TEXT) + '</span>' +
+      '</span><span class="fpad-house-text">' + esc(inAndroidApp() ? HOUSE_TEXT_APP : HOUSE_TEXT) + '</span>' +
       '<span class="fpad-house-go" aria-hidden="true">&rsaquo;</span></a>';
   }
 

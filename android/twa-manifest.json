@@ -1,0 +1,44 @@
+{
+  "packageId": "com.metasysltd.formpilot",
+  "host": "formpilot.metasysltd.com",
+  "name": "FormPilot: Gym Trainer",
+  "launcherName": "FormPilot",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#0B0F17",
+  "themeColorDark": "#0B0F17",
+  "navigationColor": "#0B0F17",
+  "navigationColorDark": "#0B0F17",
+  "navigationDividerColor": "#0B0F17",
+  "navigationDividerColorDark": "#0B0F17",
+  "backgroundColor": "#0B0F17",
+  "enableNotifications": true,
+  "startUrl": "/?source=twa",
+  "iconUrl": "https://metasysltd.github.io/formpilot/icons/icon-512.png",
+  "maskableIconUrl": "https://metasysltd.github.io/formpilot/icons/icon-512-maskable.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "~/.formpilot-keys/upload.jks",
+    "alias": "upload"
+  },
+  "appVersionCode": 1,
+  "appVersion": "1.0.0",
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "fallbackType": "customtabs",
+  "features": {
+    "playBilling": {
+      "enabled": true
+    }
+  },
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "minSdkVersion": 24,
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": []
+}

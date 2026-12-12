@@ -7,8 +7,16 @@ export const APP = 'https://formpilot.test';
 export const WEBHOOK_SECRET = 'whsec_test_formpilot';
 export const PRICES = { monthly: 'price_monthly', yearly: 'price_yearly', lifetime: 'price_lifetime' };
 
+// Phase 3 settings: every test starts with AI, Play billing and the reviewer sign-in switched off.
+export const PHASE3_ENV = [
+  'DEEPSEEK_API_KEY', 'DEEPSEEK_MODEL', 'DEEPSEEK_BASE_URL', 'AI_FAKE', 'AI_SAFETY_CHECK', 'AI_DAILY_BUDGET_USD',
+  'AI_PRICE_IN_PER_M', 'AI_PRICE_OUT_PER_M', 'AI_CAP_COACH', 'AI_CAP_PARSE', 'AI_CAP_REVIEW', 'AI_DISABLED_COUNTRIES',
+  'GOOGLE_PLAY_SERVICE_ACCOUNT_JSON', 'PLAY_PACKAGE_NAME', 'PLAY_RTDN_AUDIENCE', 'PLAY_RTDN_SA_EMAIL',
+  'REVIEWER_EMAIL', 'REVIEWER_CODE',
+];
+
 export function resetEnv(extra = {}) {
-  for (const k of ['DATABASE_URL', 'RESEND_API_KEY', 'VERCEL_ENV', 'COMP_EMAILS', 'MIGRATE_ORIGINS', 'FOUNDERS_LIMIT', 'MIGRATE_GLOBAL_PER_HOUR', 'MIGRATE_DISABLED', 'CRON_SECRET', 'ADMIN_EMAILS', 'SUPPORT_EMAIL']) delete process.env[k];
+  for (const k of ['DATABASE_URL', 'RESEND_API_KEY', 'VERCEL_ENV', 'COMP_EMAILS', 'MIGRATE_ORIGINS', 'FOUNDERS_LIMIT', 'MIGRATE_GLOBAL_PER_HOUR', 'MIGRATE_DISABLED', 'CRON_SECRET', 'ADMIN_EMAILS', 'SUPPORT_EMAIL', ...PHASE3_ENV]) delete process.env[k];
   Object.assign(process.env, {
     NODE_ENV: 'test',
     APP_URL: APP,
@@ -39,7 +47,7 @@ export async function setup(extraEnv = {}) {
   resetEnv(extraEnv);
   const db = await dbPromise;
   setDb(db);
-  await db.query('TRUNCATE users, login_tokens, sync_state, entitlements, stripe_events, migrations, rate_limits, trial_ledger, counters, lifetime_sales, lifetime_holds, comps, admin_audit, support_tickets CASCADE');
+  await db.query('TRUNCATE users, login_tokens, sync_state, entitlements, stripe_events, migrations, rate_limits, trial_ledger, counters, lifetime_sales, lifetime_holds, comps, admin_audit, support_tickets, ai_usage, ai_reports, play_purchases, play_events CASCADE');
   const stripe = fakeStripe();
   setStripe(stripe);
   return { db, stripe };

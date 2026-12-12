@@ -6,7 +6,8 @@ import { call, makePro, query, setup, signIn } from './helpers.mjs';
 
 const me = (await import('../api/me.js')).default;
 const sync = (await import('../api/sync.js')).default;
-const checkout = (await import('../api/checkout.js')).default;
+// /api/checkout now lives in the billing router (api/billing/[action].js).
+const billing = (await import('../api/billing/[action].js')).default;
 const { activeComp, compActive, grantComp, listComps, openComp, revokeComp } = await import('../lib/server/comps.js');
 const { computeEntitlement, entitlementSource, getEntitlement } = await import('../lib/server/entitlements.js');
 
@@ -29,7 +30,7 @@ describe('comps table', () => {
     assert.deepEqual(await meOf(mum.cookie), { pro: true, plan: 'comp', status: 'active', until: until.toISOString(), cancelAtPeriodEnd: false });
     // requirePro passes, and checkout says already_pro
     assert.equal((await call(sync, { url: '/api/sync', cookie: mum.cookie })).status, 200);
-    const c = await call(checkout, { method: 'POST', url: '/api/checkout', cookie: mum.cookie, body: { plan: 'monthly' } });
+    const c = await call(billing, { method: 'POST', url: '/api/billing/checkout', cookie: mum.cookie, body: { plan: 'monthly' } });
     assert.equal(c.status, 409);
     assert.equal(c.body.error, 'already_pro');
   });
@@ -106,7 +107,9 @@ describe('comps table', () => {
     await query(`INSERT INTO entitlements (user_id, plan, status) VALUES ($1, 'lifetime', 'active')`, [l.userId]);
     await grantComp({ email: 'founder@example.com', until: null, by: ADMIN });
     body = (await call(me, { url: '/api/me', cookie: l.cookie })).body;
-    assert.deepEqual(body.paid, { plan: 'lifetime', status: 'active', until: null, willBill: false });
+    assert.deepEqual(body.paid, { plan: 'lifetime', status: 'active', until: null, willBill: false, store: 'stripe' });
+    assert.equal(body.store, 'comp');
+    assert.equal(body.playSku, null);
 
     const f = await signIn('nopay@example.com');
     assert.equal((await call(me, { url: '/api/me', cookie: f.cookie })).body.paid, null);

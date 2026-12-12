@@ -434,12 +434,13 @@ describe('admin users, double billing and stats', () => {
     assert.equal(r.status, 200);
     assert.deepEqual(r.body, {
       users: 10, // owner, m, y, t, l, c, cp, envcomp, expired, free
-      pro: { monthly: 1, yearly: 1, lifetime: 1, comp: 3, trial: 1, total: 7 },
+      pro: { monthly: 1, yearly: 1, lifetime: 1, comp: 3, trial: 1, total: 7, play: 0 },
       compPaying: 1,
       compsPending: 1,
       foundersLeft: 49,
       foundersLimit: 50,
       tickets: { open: 1 },
+      ai: { spentTodayUsd: 0, budgetUsd: 5, reportsOpen: 0 },
     });
   });
 });

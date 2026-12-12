@@ -10,7 +10,11 @@
   "scripts": {
     "dev": "node dev-server.mjs",
     "test": "node --test --experimental-test-isolation=none --test-concurrency=1 tests/*.test.mjs",
-    "db:migrate": "node lib/server/migrate.js"
+    "db:migrate": "node lib/server/migrate.js",
+    "android:generate": "cd android && npx --yes @bubblewrap/cli@1.28.1 update --manifest=./twa-manifest.json --skipVersionUpgrade",
+    "android:build-release": "cd android && npx --yes @bubblewrap/cli@1.28.1 build --manifest=./twa-manifest.json --signingKeyPath=\"$HOME/.formpilot-keys/upload.jks\" --signingKeyAlias=upload",
+    "android:fingerprint": "node tools/assetlinks.mjs --print-upload",
+    "android:assetlinks": "node tools/assetlinks.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

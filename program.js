@@ -868,6 +868,26 @@
       <dl class="fpg-dl">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></div>`;
   }
 
+  // ---------------- plain words (FPAI, optional: Pro and AI configured) ----------------
+  const aiMod = () => W().FPAI || null;
+  /** The "describe your program" card from ai.js; '' when that module is missing or AI is off. */
+  function aiWordsCard() {
+    const A = aiMod();
+    try { return A && typeof A.wordsCard === 'function' ? A.wordsCard() || '' : ''; } catch (e) { return ''; }
+  }
+  /** The plain-words box understood some builder fields: merge them into the profile (limits only added), then build. */
+  function applyWords(patch) {
+    const P = W().FPProfile;
+    if (!P || typeof P.set !== 'function' || !patch || typeof patch !== 'object') { toast('Your profile is not available right now. Please reload the app.'); return false; }
+    const cur = profileNow();
+    const curLim = cur.limits && typeof cur.limits === 'object' ? cur.limits : {};
+    const next = Object.assign({}, patch);
+    if (patch.limits) next.limits = LIMIT_KEYS.reduce((o, k) => { o[k] = curLim[k] === true || patch.limits[k] === true; return o; }, {});
+    try { P.set(next); } catch (e) { toast('Could not update your profile. Please try again.'); return false; }
+    build({ variant: 0, days: null });
+    return true;
+  }
+
   function viewBuild() {
     const p = profileNow();
     const top = `<div class="top"><a class="back" href="#/plans">‹ Plans</a></div>`;
@@ -878,6 +898,7 @@
     return `<div class="fpg" id="fpg">${top}<h1>Build my program</h1>
       <div class="mute">A full plan made for you: your goal, days, time, equipment, limits, focus areas and typical energy. You can edit it afterwards.</div>
       ${fresh ? '<div class="infocard small">Check your profile first, so the plan matches your goal and the days you can train. You can still build one now.</div>' : ''}
+      ${aiWordsCard()}
       ${summaryCard(p)}
       <button type="button" class="btn pri block" data-g="build">Build my program</button>
       <p class="small mute fpg-foot">Not medical advice. Stop any exercise that causes sharp pain.</p></div>`;
@@ -1018,6 +1039,8 @@
       else if (g === 'back') { resetUi(); rerender(); }
       else if (g === 'save') save();
     });
+    const A = aiMod();
+    if (A && typeof A.mountWords === 'function') { try { A.mountWords(root, { onFields: (patch) => applyWords(patch) }); } catch (e) { /* the plain-words box is optional */ } }
   }
 
   const api = { generate, allowed, TAGS, estimateMinutes, viewBuild, mountBuild, _internal: { norm, guessWarm, coolFor, restDay, equipOk, limitBlock, CANDS, GROUP_SUBS } };

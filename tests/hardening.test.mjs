@@ -5,8 +5,9 @@ import { beforeEach, describe, test } from 'node:test';
 import { APP, call, makeEvent, makeSubscription, query, setup, signIn, signPayload } from './helpers.mjs';
 
 const webhook = (await import('../api/stripe-webhook.js')).default;
-const checkout = (await import('../api/checkout.js')).default;
-const portal = (await import('../api/portal.js')).default;
+// /api/checkout and /api/portal now live in the billing router (api/billing/[action].js).
+const billing = (await import('../api/billing/[action].js')).default;
+const portal = (req, res) => { req.url = '/api/billing/portal'; return billing(req, res); };
 const account = (await import('../api/account.js')).default;
 const me = (await import('../api/me.js')).default;
 const migrate = (await import('../api/migrate.js')).default;
@@ -17,7 +18,7 @@ async function send(event) {
   const payload = JSON.stringify(event);
   return call(webhook, { method: 'POST', url: '/api/stripe-webhook', body: payload, csrf: false, headers: { 'content-type': 'application/json', 'stripe-signature': signPayload(payload) } });
 }
-const buy = (cookie, plan) => call(checkout, { method: 'POST', url: '/api/checkout', cookie, body: { plan } });
+const buy = (cookie, plan) => call(billing, { method: 'POST', url: '/api/billing/checkout', cookie, body: { plan } });
 const meOf = async (cookie) => (await call(me, { url: '/api/me', cookie })).body;
 const row = async (userId) => (await query('SELECT * FROM entitlements WHERE user_id = $1', [userId])).rows[0];
 const refunds = () => stripe.calls.filter((c) => c.name === 'refunds.create').map((c) => c.args[0]);

@@ -185,6 +185,10 @@ svg .ghost { stroke: var(--text); opacity: .10; }
 #hurt::before { content: "🩹 "; }
 /* the rest timer sheet must never hide the pain button: it moves above the sheet, top right */
 body.sheet-open #hurt { z-index: 45; bottom: auto; top: calc(64px + var(--safe-t)); }
+/* the pain button floats over the bottom of the page: leave room so the last buttons can scroll clear of it */
+body.hurt-on { padding-bottom: calc(136px + var(--safe-b)); }
+/* coach screen: Send sits on the left, away from the pain button */
+.fpai-send { flex-direction: row-reverse; }
 
 /* sheet & modal */
 #sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--bg2); border-top: 1px solid var(--line); border-radius: 24px 24px 0 0; padding: 14px 16px calc(16px + var(--safe-b)); box-shadow: 0 -10px 40px rgba(0, 0, 0, .35); animation: up .25s ease; max-width: 640px; margin: 0 auto; }
@@ -689,3 +693,102 @@ details > summary::-webkit-details-marker { display: none; }
 .fpe-locked { appearance: none; width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; color: var(--text); font: inherit; cursor: pointer; }
 .fpe-locked:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 .fpf input[type=time] { width: 100%; min-height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg2); color: var(--text); font-family: inherit; font-size: 16px; padding: 0 12px; color-scheme: light dark; }
+
+/* ========== AI coach (ai.js, window.FPAI): #/coach chat, consent and report sheets, weekly review card,
+   plain words on #/program. Class prefix .fpai-. Uses only the theme tokens, so light and dark both work. ========== */
+.fpai-text { display: block; width: 100%; min-height: 84px; resize: vertical; border-radius: 12px; border: 1px solid var(--line); background: var(--bg2); color: var(--text); font-family: inherit; font-size: 16px; line-height: 1.4; padding: 10px 12px; }
+.fpai-text:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+.fpai-gap { margin-top: 10px; }
+.fpai-sub { margin-bottom: 8px; }
+.fpai-err { color: var(--warn); margin: 6px 0; }
+.fpai-foot { margin-top: 10px; }
+.fpai-link { appearance: none; background: none; border: 0; padding: 6px 2px; color: var(--acc); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.fpai-label { display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--mute); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg2); white-space: nowrap; }
+.fpai-meta { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+
+/* chips: starters and report reasons */
+.fpai-chip { appearance: none; font: inherit; font-size: 14px; font-weight: 600; text-align: left; padding: 8px 12px; min-height: 40px; border-radius: 999px; background: var(--card); color: var(--text); border: 1px solid color-mix(in srgb, var(--acc) 40%, var(--line)); cursor: pointer; }
+.fpai-chip.on { background: var(--acc); color: var(--accInk); border-color: transparent; }
+.fpai-chip:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.fpai-starters, .fpai-reasons { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+
+/* chat */
+.fpai-list { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
+.fpai-turn { display: flex; flex-direction: column; max-width: 88%; }
+.fpai-me { align-self: flex-end; align-items: flex-end; }
+.fpai-bot { align-self: flex-start; align-items: flex-start; }
+.fpai-bubble { padding: 10px 13px; border-radius: 18px; overflow-wrap: anywhere; line-height: 1.45; }
+.fpai-me .fpai-bubble { background: color-mix(in srgb, var(--acc) 18%, var(--card)); border: 1px solid color-mix(in srgb, var(--acc) 40%, transparent); border-bottom-right-radius: 6px; }
+.fpai-bot .fpai-bubble { background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); border-bottom-left-radius: 6px; }
+.fpai-fixed .fpai-bubble { border-color: color-mix(in srgb, var(--acc) 45%, transparent); background: color-mix(in srgb, var(--acc) 8%, var(--card)); }
+.fpai-k-pain .fpai-bubble, .fpai-k-care .fpai-bubble { border-color: color-mix(in srgb, var(--warn) 55%, transparent); background: color-mix(in srgb, var(--warn) 9%, var(--card)); }
+.fpai-act { margin-top: 8px; }
+.fpai-ex { font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.fpai-typing { color: var(--mute); }
+.fpai-typing span { animation: fpai-blink 1.2s infinite both; }
+.fpai-typing span:nth-child(2) { animation-delay: .2s; }
+.fpai-typing span:nth-child(3) { animation-delay: .4s; }
+@keyframes fpai-blink { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .fpai-typing span { animation: none; } }
+.fpai-empty { margin: 4px 0; }
+.fpai-compose { margin-top: 8px; }
+.fpai-compose label.f { margin-top: 0; }
+.fpai-send { margin-top: 8px; }
+.fpai-send .btn { flex: none; min-width: 96px; }
+
+/* locked rows (no server Pro) */
+.fpai-locked { appearance: none; width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; color: var(--text); font: inherit; cursor: pointer; }
+.fpai-locked:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.fpai-lock h3 { margin-bottom: 4px; }
+
+/* consent and report sheets */
+.fpai-consent p { margin: 8px 0; }
+.fpai-consent .grid2, .fpai-report .grid2 { margin-top: 12px; }
+
+/* weekly review */
+.fpai-review h3 { margin: 0; }
+.fpai-sum { margin: 8px 0 4px; }
+.fpai-stats { margin: 10px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.fpai-stats div { min-width: 0; }
+.fpai-stats dt { font-size: 12px; color: var(--mute); font-weight: 600; }
+.fpai-stats dd { margin: 2px 0 0; font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+.fpai-cands { margin-top: 12px; display: grid; gap: 8px; }
+.fpai-cand { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg2); }
+.fpai-cand.picked { border-color: color-mix(in srgb, var(--acc) 50%, transparent); }
+.fpai-cand .chip { margin-bottom: 4px; }
+.fpai-cl { font-weight: 600; }
+.fpai-cand .btn { flex: none; }
+.fpai-done { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
+
+/* plain words on #/program */
+.fpai-words .fpai-text { margin-top: 8px; }
+.fpai-msg { margin-top: 10px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg2); }
+.fpai-msg.fpai-care { border-color: color-mix(in srgb, var(--warn) 55%, transparent); background: color-mix(in srgb, var(--warn) 9%, var(--card)); }
+.fpai-understood { margin-top: 12px; padding: 12px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--acc) 45%, transparent); background: color-mix(in srgb, var(--acc) 6%, var(--card)); }
+.fpai-understood ul { margin: 8px 0; padding-left: 20px; }
+.fpai-understood li { margin: 3px 0; }
+
+/* narrow phones: one column of numbers */
+@media (max-width: 360px) { .fpai-stats { grid-template-columns: 1fr; } .fpai-turn { max-width: 94%; } }
+
+/* ========== Large screens and landscape ==========
+   Android 16 ignores the app's portrait lock on tablets and foldables (targetSdk 36), and desktop browsers are
+   wide too. The page column stays centred at 640 px; the fixed bars, buttons, sheets and dialogs follow it. */
+@media (min-width: 700px) {
+  /* padding and right percentages of fixed elements are relative to the viewport */
+  #tabs { padding-left: max(8px, calc(50% - 320px)); padding-right: max(8px, calc(50% - 320px)); }
+  #hurt { right: max(14px, calc(50% - 306px)); }
+  #modal { align-items: center; }
+  #toast { max-width: 520px; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  /* phones on their side: dialogs use the full height and scroll, the tab bar gets slimmer */
+  #modal { align-items: center; padding-top: 8px; padding-bottom: calc(8px + var(--safe-b)); }
+  #modal .box { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+  #sheet { max-height: 92vh; overflow: auto; }
+  #tabs a { flex-direction: row; justify-content: center; gap: 6px; padding: 4px 0; }
+  #tabs a svg { width: 22px; height: 22px; }
+  body { padding-bottom: calc(56px + var(--safe-b)); }
+  body.hurt-on { padding-bottom: calc(116px + var(--safe-b)); }
+  #hurt { bottom: calc(64px + var(--safe-b)); }
+}

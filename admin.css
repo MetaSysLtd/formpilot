@@ -55,3 +55,16 @@ body.fpad-page { padding-bottom: calc(24px + var(--safe-b, 0px)); }
   .fpad-dl { grid-template-columns: 1fr; gap: 0 0; }
   .fpad-dl dd { margin-bottom: 8px; }
 }
+/* AI section (phase 3). No inline styles: the admin CSP is style-src 'self', so bars are <meter> elements. */
+.fpad-meter { width: 100%; height: 10px; }
+.fpad-budget { margin: 10px 0 4px; height: 12px; }
+.fpad-sub { margin-top: 14px; }
+.fpad-days { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.fpad-day { display: grid; grid-template-columns: 7.5em 1fr 9.5em; align-items: center; gap: 10px; }
+.fpad-day .mute { text-align: right; white-space: nowrap; }
+.fpad-label2 { margin-top: 8px; }
+.fpad-note { margin: 0 2px 8px; }
+@media (max-width: 520px) {
+  .fpad-day { grid-template-columns: 1fr auto; }
+  .fpad-day .fpad-meter { grid-column: 1 / -1; order: 3; }
+}

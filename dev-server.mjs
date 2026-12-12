@@ -1,6 +1,6 @@
-// Local dev server: `npm run dev` -> http://localhost:5174
+// Local dev server: `npm run dev` -> http://localhost:5174 (PORT=... to change it)
 // Serves the static app from the repo root and routes /api/* to the Vercel handlers in
-// api/. Without DATABASE_URL it uses an in-memory PGlite database (data resets on restart).
+// api/. `AI_FAKE=1 npm run dev` switches on the AI coach with a fake provider (no DeepSeek key). Without DATABASE_URL it uses an in-memory PGlite database (data resets on restart).
 // Without RESEND_API_KEY, sign-in links are printed here instead of emailed.
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -48,13 +48,17 @@ const MIME = {
   '.woff2': 'font/woff2',
 };
 // Same paths vercel.json hides in production.
-const BLOCKED_DIRS = new Set(['api', 'lib', 'db', 'tests', 'docs', 'tools', 'node_modules']);
-const BLOCKED_FILES = new Set(['package.json', 'package-lock.json', 'dev-server.mjs', 'vercel.json', 'LAUNCH-PLAN.md', 'README.md']);
+const BLOCKED_DIRS = new Set(['api', 'lib', 'db', 'tests', 'docs', 'tools', 'node_modules', 'android', 'store']);
+const BLOCKED_FILES = new Set(['package.json', 'package-lock.json', 'dev-server.mjs', 'vercel.json', 'LAUNCH-PLAN.md', 'README.md', 'PLAY-LAUNCH.md']);
 const NO_CACHE = new Set(['/sw.js', '/index.html', '/config.js']);
+// The one dot-folder file that is served: Android app links (Digital Asset Links), as JSON, never cached.
+const ASSETLINKS = '/.well-known/assetlinks.json';
+// Old client URLs, same as the rewrites in vercel.json (checkout and portal now live in the billing router).
+const API_REWRITES = { '/api/checkout': '/api/billing/checkout', '/api/portal': '/api/billing/portal' };
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), screen-wake-lock=(self)',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), screen-wake-lock=(self)',
   'X-Frame-Options': 'SAMEORIGIN',
 };
 // Same Content-Security-Policy as production, read from vercel.json.
@@ -100,6 +104,7 @@ function resolveStatic(pathname) {
   }
   if (rel.includes('\0')) return null;
   const parts = rel.split('/').filter(Boolean);
+  if (rel === ASSETLINKS) return join(ROOT, '.well-known', 'assetlinks.json');
   if (parts.some((p) => p.startsWith('.'))) return null;
   if (parts.length && BLOCKED_DIRS.has(parts[0])) return null;
   if (parts.length === 1 && (BLOCKED_FILES.has(parts[0]) || /^\.env/.test(parts[0]))) return null;
@@ -120,7 +125,7 @@ function serveStatic(req, res, pathname) {
   const headers = {
     'Content-Type': MIME[extname(file).toLowerCase()] || 'application/octet-stream',
     'Accept-Ranges': 'bytes',
-    'Cache-Control': NO_CACHE.has(pathname) || pathname === '/' ? 'no-cache' : 'public, max-age=0',
+    'Cache-Control': pathname === ASSETLINKS ? 'no-store' : NO_CACHE.has(pathname) || pathname === '/' ? 'no-cache' : 'public, max-age=0',
     ...SECURITY_HEADERS,
   };
   // Range support: Safari will not play <video> without it.
@@ -146,6 +151,10 @@ function serveStatic(req, res, pathname) {
 const server = createServer(async (req, res) => {
   const url = new URL(req.url || '/', 'http://localhost');
   const started = Date.now();
+  if (Object.hasOwn(API_REWRITES, url.pathname)) {
+    url.pathname = API_REWRITES[url.pathname];
+    req.url = url.pathname + url.search;
+  }
   if (url.pathname.startsWith('/api/')) {
     try {
       const handler = await loadHandler(url.pathname.slice(5));
@@ -174,6 +183,8 @@ server.listen(PORT, () => {
   console.log(process.env.DATABASE_URL ? 'Database: DATABASE_URL' : 'Database: in-memory PGlite (resets on restart). Starting it now...');
   if (!process.env.RESEND_API_KEY) console.log('Email: not configured. Sign-in links will be printed here.');
   if (!process.env.STRIPE_SECRET_KEY) console.log('Payments: not configured. Checkout answers 503 payments_not_configured.');
+  if (/^(1|true|yes)$/i.test(process.env.AI_FAKE || '')) console.log('AI coach: fake provider (AI_FAKE=1), no DeepSeek key needed.');
+  else if (!process.env.DEEPSEEK_API_KEY) console.log('AI coach: not configured. Every AI button stays hidden. Run with AI_FAKE=1 to try it.');
   import('./lib/server/db.js')
     .then(({ getDb }) => {
       const t = Date.now();

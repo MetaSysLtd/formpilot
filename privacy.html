@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#11171a" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f1f4f6" media="(prefers-color-scheme: light)">
 <title>Privacy policy | FormPilot</title>
-<meta name="description" content="What FormPilot stores on your phone and on our servers, who helps us run it, and how to export or delete your data.">
+<meta name="description" content="What FormPilot stores on your phone and on our servers, what the optional AI coach sends to DeepSeek, who helps us run it, and how to export or delete your data.">
 <link rel="canonical" href="https://formpilot.metasysltd.com/privacy">
 <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -19,13 +19,14 @@
 <meta property="og:image" content="https://formpilot.metasysltd.com/icons/icon-512.png">
 <meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="landing.css">
+<script src="twa-web-only.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <div class="wrap">
     <a class="brand" href="welcome.html" aria-label="FormPilot home"><img src="icons/icon-192.png" alt="" width="30" height="30"><span>FormPilot<small>by MetaSys</small></span></a>
-    <nav class="nav" aria-label="Main"><a class="link" href="terms.html">Terms</a><a class="btn pri sm" href="./">Open the app</a></nav>
+    <nav class="nav" aria-label="Main"><a class="link" href="terms.html">Terms</a><a class="link" href="/delete-account">Delete account</a><a class="btn pri sm" href="./">Open the app</a></nav>
   </div>
 </header>
 
@@ -33,7 +34,7 @@
   <div class="wrap">
     <a class="back" href="welcome.html">&larr; FormPilot</a>
     <h1>Privacy policy</h1>
-    <p class="date">Effective 10 December 2026</p>
+    <p class="date">Effective 12 December 2026</p>
 
     <div class="summary">
       <h2>The short version</h2>
@@ -42,12 +43,14 @@
         <li>With an account, we store your email, your name, a copy of your workout data for backup and sync, and your subscription status.</li>
         <li>We do not sell your data and we do not use our own analytics or tracking cookies.</li>
         <li>Free users see a small Google ad on some screens. Google uses its own cookies for that. Pro has no ads.</li>
-        <li>You can export or delete everything from Settings at any time.</li>
+        <li>The AI coach is optional and asks first. When you use it, your workout numbers, limits and message go to DeepSeek, an AI company in China, to write the reply. Never your name or email.</li>
+        <li>In the Android app, Google Play handles payments.</li>
+        <li>You can export or delete everything from Settings at any time, or follow the steps on our <a href="/delete-account">delete account page</a>.</li>
       </ul>
     </div>
 
     <h2>Who we are</h2>
-    <p>FormPilot is made by MetaSys, the trading name of <mark>[COMPANY LEGAL NAME]</mark>, based in <mark>[COUNTRY/STATE]</mark>. &ldquo;We&rdquo; and &ldquo;us&rdquo; in this policy mean that company. We are responsible for your personal data when you use FormPilot at formpilot.metasysltd.com. You can reach us at <a href="mailto:support@metasysltd.com">support@metasysltd.com</a>.</p>
+    <p>FormPilot is made by MetaSys, the trading name of <mark>[COMPANY LEGAL NAME]</mark>, based in <mark>[COUNTRY/STATE]</mark>. &ldquo;We&rdquo; and &ldquo;us&rdquo; in this policy mean that company. We are responsible for your personal data when you use FormPilot at formpilot.metasysltd.com or in the FormPilot Android app from Google Play. You can reach us at <a href="mailto:support@metasysltd.com">support@metasysltd.com</a>.</p>
 
     <h2>What stays on your phone</h2>
     <p>FormPilot is built to work offline, so it keeps your data in your browser's storage on your device. That includes:</p>
@@ -56,7 +59,8 @@
       <li>your plans, logged sets, weights, reps, streaks and history;</li>
       <li>notes from the &ldquo;Something hurts&rdquo; button (where it hurt and what it felt like);</li>
       <li>body measurements, if you log them;</li>
-      <li>your settings, such as theme, voice and rest timer.</li>
+      <li>your settings, such as theme, voice and rest timer;</li>
+      <li>your AI coach chat (the last 20 messages), your AI consent choice and your latest weekly review, if you use the AI coach. The chat is never synced or stored on our servers.</li>
     </ul>
     <p>If you do not sign in, none of this is sent to us. Clearing your browser data or deleting the app from your home screen can erase it, so use Export backup in Settings to keep a copy.</p>
 
@@ -74,6 +78,9 @@
     <h3>Support messages</h3>
     <p>If you write to us through Help and support in the app, we store what you send: the topic and your message, your email address (your account email if you are signed in, or the one you type, which is optional), and basic app information (the app version, the screen you were on, your plan, your browser type and whether you were signed in). We email it to our support inbox through Resend so we can reply. An email typed while signed out is not checked, so we treat it as unverified: messages sent that way are not included in your cloud data export, but they are deleted with your account if they carry your email. We keep messages until a year after the issue is closed, and they are deleted with your account. If you email us directly, we keep that email in our inbox for as long as we need it to help you.</p>
 
+    <h3>App review account</h3>
+    <p>Google's app reviewers cannot receive our sign-in emails, so we keep one review account that signs in with a fixed code while the app is being reviewed. It belongs to us, holds test data only and is not linked to any customer.</p>
+
     <h3>Free Pro gifts</h3>
     <p>We sometimes give Pro for free, for example to family and friends. To do that we keep the email address on our list of free Pro gifts, with an end date if there is one and a short note. It stays on that list until we remove it, even if that person deletes their account, so the gift still works if they come back.</p>
     <h3>Admin action log</h3>
@@ -84,7 +91,33 @@
     <p>If you used FormPilot at its old address and choose to move your data to the new one, a copy of your on-phone data is stored on our server under a one-time code for up to 48 hours. It is deleted as soon as you import it on the new address, or when the 48 hours run out.</p>
 
     <h2>Payments</h2>
-    <p>Payments are handled by Stripe on Stripe's own checkout and billing pages. Your card details go straight to Stripe. We never see or store your full card number. Stripe tells us whether a payment or subscription succeeded so we can turn Pro on or off. Stripe processes your payment data under its own <a href="https://stripe.com/privacy" rel="noopener">privacy policy</a>.</p>
+    <p><b>On our website,</b> payments are handled by Stripe on Stripe's own checkout and billing pages. Your card details go straight to Stripe. We never see or store your full card number. Stripe tells us whether a payment or subscription succeeded so we can turn Pro on or off. Stripe processes your payment data under its own <a href="https://stripe.com/privacy" rel="noopener">privacy policy</a>.</p>
+    <p><b>In the Android app,</b> Pro is sold through Google Play Billing. Google takes the payment and we never see your card or Google account details. Google gives the app a purchase token, which we send to our server and check with Google. We store, linked to your account: the purchase token, the product (monthly, yearly or lifetime), its state, when it renews or ends, whether it renews automatically, Google's order number, and whether it was a test purchase. Google also tells our server when a purchase is renewed, cancelled or refunded, so Pro stays correct. Google processes your payment under the <a href="https://payments.google.com/payments/apis-secure/u/0/get_legal_document?ldo=0&amp;ldt=privacynotice" rel="noopener">Google Payments privacy notice</a>.</p>
+    <p data-web-only>If you bought Pro in one place and sign in in the other, Pro works in both. You manage the purchase where you made it: Stripe purchases in Settings, then Account, then Manage billing; Google Play purchases in the Play Store under Payments and subscriptions.</p>
+    <p data-app-only hidden>Pro on your account works wherever you sign in. You manage a purchase where you made it: Google Play purchases in the Play Store under Payments and subscriptions, and website purchases on our website.</p>
+
+    <h2 id="ai">The AI coach (Pro)</h2>
+    <p>Pro includes an optional AI coach: you can ask it questions about your training, get a short weekly review of your progress, and describe a program in your own words. It is off until you agree. The first time you open it, we explain what is sent and ask for your consent.</p>
+    <h3>What we send, and to whom</h3>
+    <p>The replies are generated by DeepSeek, an AI provider run by Hangzhou DeepSeek Artificial Intelligence Co., Ltd. in China. To answer you, our server sends DeepSeek only what that answer needs:</p>
+    <ul>
+      <li>your workout numbers: exercises in your plan, sets, reps and weights, sessions done, and simple trends;</li>
+      <li>your limits, such as lower back, knees, shoulders or neck;</li>
+      <li>your goal, experience, training days, session length, equipment and today's energy;</li>
+      <li>your age, sex, height and weight, if you added them;</li>
+      <li>the message you type, and a few recent messages from the same chat, or the words you type to describe a program;</li>
+      <li>a random code for your account, so DeepSeek can spot abuse. It is made from our own account number and cannot be turned back into it or your email.</li>
+    </ul>
+    <p>We never send your name, your email address, your plan names or your notes. Before anything is sent, our server removes email addresses and long numbers from your messages. Coach messages that mention pain, injury, self-harm, eating disorders or urgent symptoms such as chest pain get a fixed safety reply from the app instead, and are not sent to DeepSeek. This check looks for common words and phrases, so it may not catch every message. The words you type to describe a program can include limits such as a bad knee; those are sent, so the plan can go easy on that body part.</p>
+    <p>DeepSeek stores and processes data in the People's Republic of China, under Chinese law, and its own terms and <a href="https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html" rel="noopener">privacy policy</a> apply to what it receives. DeepSeek has not signed data protection terms with us beyond its standard terms, and those terms do not rule out DeepSeek keeping what it receives or using it to improve its models. That is why we send as little as possible and only after you agree. Treat anything you type to the coach as shared with DeepSeek.</p>
+    <h3>What we keep on our server</h3>
+    <ul>
+      <li><b>Your consent:</b> the date and time you agreed. You can withdraw it at any time with Turn off AI in the coach screen menu. We then stop sending anything to DeepSeek for you.</li>
+      <li><b>Usage counts:</b> for each AI request, which feature you used, when, whether it worked, and how many words (tokens) were processed and what that cost us. Never what you wrote or what the coach replied. We use these counts for the daily limits, to cap our spending and to find problems. If you delete your account, we keep that day's request counts for up to 2 days under a one-way scrambled code made from your email (not the address itself), so deleting and signing up again does not reset the daily limits.</li>
+      <li><b>Reports:</b> if you tap Report on an AI reply, we store the reply, the message it answered, the reason you picked, your note and your email, so we can check it and improve the coach.</li>
+    </ul>
+    <p>Your chat history is not stored on our servers. It stays on your phone, and Clear chat removes it.</p>
+    <p>AI replies can be wrong and are not medical advice. If something hurts, stop and use the Something hurts button.</p>
 
     <h2>Ads for free users</h2>
     <p>If you use the free version, you may see one small Google AdSense ad on the plan, progress and library screens. Ads never appear during a workout, a timer, a video demo or the &ldquo;Something hurts&rdquo; flow. Google and its partners may use cookies or similar technology to show and measure ads, and may personalise them based on your activity on other sites.</p>
@@ -99,27 +132,31 @@
         <tr><td>Stripe cookies</td><td>Set by Stripe on its checkout and billing pages, mainly to prevent fraud.</td></tr>
       </tbody>
     </table>
-    <p>We do not use analytics or tracking cookies of our own.</p>
+    <p>We do not use analytics or tracking cookies of our own. In the Android app, FormPilot also keeps a note in the browser for the current visit only (not a cookie) that it is running inside the app, so it shows Google Play prices instead of our website checkout.</p>
 
     <h2>Who helps us run FormPilot</h2>
-    <p>We use a small number of service providers. Each one handles data only to provide its service to us, under a contract with data protection terms.</p>
+    <p>We use a small number of service providers. Each one handles data only to provide its service to us, under a contract with data protection terms. DeepSeek is listed separately below because its role is different.</p>
     <table>
       <thead><tr><th>Provider</th><th>What they do for us</th></tr></thead>
       <tbody>
         <tr><td>Vercel</td><td>Hosts the app and runs our server code.</td></tr>
         <tr><td>Neon</td><td>Runs our database, which holds the account data described above.</td></tr>
-        <tr><td>Stripe</td><td>Takes payments, runs subscriptions and the billing portal.</td></tr>
+        <tr><td>Stripe</td><td>Takes payments on our website, runs subscriptions and the billing portal.</td></tr>
+        <tr><td>Google Play</td><td>Distributes the Android app, takes payments in it and tells our server about purchases, renewals and refunds.</td></tr>
         <tr><td>Resend</td><td>Sends your sign-in emails and passes support messages to our support inbox.</td></tr>
         <tr><td>Google AdSense</td><td>Shows ads to free users, with its own cookies and consent.</td></tr>
       </tbody>
     </table>
     <p>Some of these providers are based in, or store data in, the United States. Where data leaves the UK or European Economic Area, we rely on the safeguards the law allows, such as the European Commission's standard contractual clauses or the EU-US Data Privacy Framework.</p>
+    <h3>Shared with DeepSeek (only if you use the AI coach)</h3>
+    <p>We send DeepSeek the data described in <a href="#ai">The AI coach</a> so it can write a reply. Because DeepSeek has no data protection terms with us and decides for itself how it handles what it receives, we treat this as sharing your data with a third party, not as a service provider. China has no adequacy decision from the EU or UK and DeepSeek offers no standard contractual clauses, so this transfer relies on your explicit consent. You give it on the AI consent screen, which links to this section, and you can withdraw it at any time with Turn off AI.</p>
 
     <h2>What we never do</h2>
     <ul>
       <li>We do not sell or rent your personal data.</li>
       <li>We do not share your workout or health details with advertisers.</li>
-      <li>We do not use your data to train AI models.</li>
+      <li>We do not train AI models on your data. We cannot control what DeepSeek does with what it receives, which is why we send it only the minimum and only after you agree.</li>
+      <li>We do not send your name or email address to DeepSeek.</li>
     </ul>
 
     <h2>Why we use your data</h2>
@@ -127,7 +164,8 @@
     <ul>
       <li><b>To provide what you asked for</b> (contract): your account, sign-in, Pro, backup and sync.</li>
       <li><b>Your explicit consent</b>: storing health-related details in your cloud backup. You give it when you sign in with Pro and use backup, and you can withdraw it at any time by deleting your account.</li>
-      <li><b>Our legitimate interests</b>: keeping the service secure, preventing abuse and fixing problems.</li>
+      <li><b>Your explicit consent</b>: sending your workout numbers, limits and messages to DeepSeek for the AI coach, including the transfer to China described above. You give it on the AI consent screen, which links to this policy, and can withdraw it with Turn off AI.</li>
+      <li><b>Our legitimate interests</b>: keeping the service secure, preventing abuse and fixing problems, including AI usage counts and reviewing reported AI replies.</li>
       <li><b>Consent collected by Google's consent message</b>: personalised ads, where required.</li>
       <li><b>Legal obligations</b>: keeping payment records for tax and accounting.</li>
     </ul>
@@ -141,12 +179,17 @@
       <li>Data moved from the old address: up to 48 hours. A daily clean-up deletes any copy that was not picked up.</li>
       <li>Free trial record: if you used a free trial and then delete your account, we keep a one-way scrambled code made from your email address (not the address itself) so the same email does not get a second free trial. It cannot be turned back into your email.</li>
       <li>Payment records: Stripe and we keep these as long as tax and accounting law requires, even after you delete your account.</li>
+      <li>Google Play purchase records: kept after you delete your account, without the link to it, as purchase records for tax and accounting, and so a purchase can be restored into a new account. Notices from Google about purchase changes are deleted after 60 days.</li>
+      <li>AI usage counts: 180 days. If you delete your account sooner, they lose the link to it.</li>
+      <li>AI reports: deleted with your account, or a year after we have dealt with them.</li>
+      <li>AI consent: until you turn AI off or delete your account.</li>
     </ul>
 
-    <h2>Your choices and rights</h2>
+    <h2 id="rights">Your choices and rights</h2>
     <ul>
-      <li><b>Export:</b> Settings, then Export backup, saves everything on your phone as a file. If you have an account, Settings, then Account, then Export my cloud data, downloads your account details, subscription record, cloud backup and the support messages you sent while signed in. For anything else we hold, such as the admin action log, email us.</li>
-      <li><b>Delete:</b> Settings, then Account, then Delete account. This cancels any active subscription straight away and permanently deletes your account, cloud backup and support messages from our database. The free Pro gift list and the admin action log described above keep their entries. Data on your phone stays until you clear it.</li>
+      <li><b>Export:</b> Settings, then Export backup, saves everything on your phone as a file. If you have an account, Settings, then Account, then Export my cloud data, downloads your account details, subscription record, cloud backup, the support messages you sent while signed in, your AI consent date, AI usage counts for the last 90 days, the AI replies you reported, and your Google Play purchase records. For anything else we hold, such as the admin action log, email us.</li>
+      <li><b>Delete:</b> Settings, then Account, then Delete account. This cancels a website subscription straight away and permanently deletes your account, cloud backup, support messages, AI consent and AI reports from our database. For a Google Play subscription we also try to stop the renewal, but please cancel it in Google Play first to be sure. The free Pro gift list, the admin action log, purchase records and AI usage counts described above are kept as explained. Data on your phone stays until you clear it. Our <a href="/delete-account">delete account page</a> has the steps, including how to ask by email if you cannot open the app.</li>
+      <li><b>Turn off AI:</b> in the coach screen menu. We stop sending anything to DeepSeek for you and clear your consent.</li>
       <li><b>Correct:</b> change your name in the app, or ask us to fix anything else.</li>
       <li><b>Sign out everywhere:</b> signing out ends your session on every device.</li>
     </ul>
@@ -154,10 +197,10 @@
     <p>If you live in California, you have the right to know what we collect and to ask us to delete it. We do not sell or share personal information as those terms are defined in California law, other than the ad cookies Google sets for free users, which you can control in Google's ad settings or avoid with Pro.</p>
 
     <h2>Security</h2>
-    <p>All traffic uses HTTPS. Sign-in links are stored only in scrambled form and work once. Your session cookie is signed, cannot be read by page scripts and is only sent over HTTPS. Access to our database is limited to the systems that run FormPilot. No system is perfectly secure, and we will tell you promptly if a breach affects your data.</p>
+    <p>All traffic uses HTTPS, including our calls to Stripe, Google and DeepSeek. Sign-in links are stored only in scrambled form and work once. Your session cookie is signed, cannot be read by page scripts and is only sent over HTTPS. Access to our database is limited to the systems that run FormPilot. No system is perfectly secure, and we will tell you promptly if a breach affects your data.</p>
 
     <h2>Children</h2>
-    <p>FormPilot is not meant for anyone under 16, and we do not knowingly collect data from children. If you think a child has given us their data, email us and we will delete it.</p>
+    <p>FormPilot is for adults aged 18 and over. We do not knowingly collect data from anyone under 18. If you think a child has given us their data, email us and we will delete it.</p>
 
     <h2>Changes to this policy</h2>
     <p>If we change this policy, we will update the date at the top. If the change is significant, we will tell signed-in users by email or in the app before it takes effect.</p>
@@ -170,7 +213,7 @@
 <footer class="foot">
   <div class="wrap">
     <a class="brand" href="welcome.html"><img src="icons/icon-192.png" alt="" width="30" height="30" loading="lazy"><span>FormPilot<small>by MetaSys</small></span></a>
-    <nav aria-label="Footer"><a href="./">Open the app</a><a href="privacy.html" aria-current="page">Privacy</a><a href="terms.html">Terms</a><a href="https://metasysltd.com" rel="noopener">MetaSys</a></nav>
+    <nav aria-label="Footer"><a href="./">Open the app</a><a href="privacy.html" aria-current="page">Privacy</a><a href="terms.html">Terms</a><a href="/delete-account">Delete account</a><a href="https://metasysltd.com" rel="noopener">MetaSys</a></nav>
     <span>&copy; 2026 MetaSys</span>
   </div>
 </footer>

@@ -453,16 +453,22 @@
     if (!isObj(e)) return Object.assign({}, EMPTY_ENT);
     return { pro: e.pro === true, plan: e.plan || null, status: e.status || null, until: e.until || null, cancelAtPeriodEnd: e.cancelAtPeriodEnd === true };
   }
+  /** Where a purchase was made: 'stripe' (the website) or 'play' (the Android app). */
+  const normStore = (v) => (v === 'stripe' || v === 'play' ? v : null);
+  /** Where the shown entitlement comes from (/api/me `store`): 'comp' | 'stripe' | 'play' | null. */
+  const normSource = (v) => (v === 'comp' ? 'comp' : normStore(v));
+  const PLAY_SKUS = ['pro_monthly', 'pro_yearly', 'pro_lifetime'];
+  const normSku = (v) => (PLAY_SKUS.indexOf(v) >= 0 ? v : null);
   /** What the user pays for underneath any free Pro (from /api/me), or null. */
   function normPaid(p) {
     if (!isObj(p) || ['monthly', 'yearly', 'lifetime'].indexOf(p.plan) < 0) return null;
-    return { plan: p.plan, status: p.status ? String(p.status) : null, until: p.until ? String(p.until) : null, willBill: p.willBill === true };
+    return { plan: p.plan, status: p.status ? String(p.status) : null, until: p.until ? String(p.until) : null, willBill: p.willBill === true, store: normStore(p.store) };
   }
   function cache() {
     const c = W ? lsGet(ACCT_KEY, null) : null;
-    if (!isObj(c)) return { user: null, entitlement: Object.assign({}, EMPTY_ENT), checkedAt: 0, foundersLeft: null, hasBilling: false, paid: null, admin: false };
+    if (!isObj(c)) return { user: null, entitlement: Object.assign({}, EMPTY_ENT), checkedAt: 0, foundersLeft: null, hasBilling: false, paid: null, admin: false, store: null, playSku: null };
     const u = isObj(c.user) ? c.user : null;
-    return { user: u, entitlement: normEnt(c.entitlement), checkedAt: num(c.checkedAt), foundersLeft: typeof c.foundersLeft === 'number' ? c.foundersLeft : null, hasBilling: c.hasBilling === true, paid: normPaid(c.paid), admin: !!u && c.admin === true };
+    return { user: u, entitlement: normEnt(c.entitlement), checkedAt: num(c.checkedAt), foundersLeft: typeof c.foundersLeft === 'number' ? c.foundersLeft : null, hasBilling: c.hasBilling === true, paid: normPaid(c.paid), admin: !!u && c.admin === true, store: u ? normSource(c.store) : null, playSku: u ? normSku(c.playSku) : null };
   }
   /** The signed-in account is an admin (ADMIN_EMAILS). Ads never show for admins. */
   const isAdmin = () => cache().admin === true;
@@ -525,8 +531,11 @@
         hasBilling: d.hasBilling === true,
         paid: normPaid(d.paid),
         admin: d.admin === true,
+        // missing when signed out (or from an older server): treated as null
+        store: normSource(d.store),
+        playSku: normSku(d.playSku),
       };
-      const changed = canon([c.user, c.entitlement, c.foundersLeft, c.hasBilling, c.paid]) !== canon([next.user, next.entitlement, next.foundersLeft, next.hasBilling, next.paid]);
+      const changed = canon([c.user, c.entitlement, c.foundersLeft, c.hasBilling, c.paid, c.store, c.playSku]) !== canon([next.user, next.entitlement, next.foundersLeft, next.hasBilling, next.paid, next.store, next.playSku]);
       // switching straight to another account starts sync bookkeeping over. Signing back in to the
       // same account keeps it (meta() ignores bookkeeping that belongs to a different account).
       if (c.user && next.user && c.user.id !== next.user.id) resetSyncMeta(next.user.id);
@@ -619,9 +628,11 @@
   function setPendingPlan(plan) { lsSet(PLAN_KEY, plan ? { plan, at: Date.now() } : null); }
   function pendingPlan() { const p = W ? lsGet(PLAN_KEY, null) : null; return isObj(p) && PLANS.indexOf(p.plan) >= 0 && Date.now() - num(p.at) < 2 * 3600000 ? p.plan : null; }
 
-  /** Start Stripe Checkout for 'monthly' | 'yearly' | 'lifetime'. Redirects on success. */
+  /** Start Stripe Checkout for 'monthly' | 'yearly' | 'lifetime'. Redirects on success.
+   * Inside the Android app Pro is sold only through Google Play, so this hands over to FPPlay. */
   async function startCheckout(plan) {
     if (PLANS.indexOf(plan) < 0) plan = 'yearly';
+    if (twa()) { const r = await W.FPPlay.purchase(plan); return !!(r && r.ok); }
     if (isOffline()) { toast('You are offline. Connect to the internet to go Pro.'); return false; }
     if (!user()) {
       setPendingPlan(plan);
@@ -629,7 +640,7 @@
       if (W.location.hash !== '#/account') W.location.hash = '#/account'; else softRerender();
       return false;
     }
-    const r = await call('POST', '/api/checkout', { plan });
+    const r = await call('POST', '/api/billing/checkout', { plan });
     if (r.ok && r.data && typeof r.data.url === 'string' && /^https:\/\//.test(r.data.url)) {
       setPendingPlan(null);
       W.location.assign(r.data.url);
@@ -651,7 +662,8 @@
   /** Open the Stripe billing portal (cancel, change card, receipts). */
   async function openPortal() {
     if (isOffline()) { toast('You are offline. Billing needs a connection.'); return false; }
-    const r = await call('POST', '/api/portal', {});
+    if (twa()) { toast('You bought Pro on our website, so it is managed there.'); return false; }
+    const r = await call('POST', '/api/billing/portal', {});
     if (r.ok && r.data && typeof r.data.url === 'string' && /^https:\/\//.test(r.data.url)) { W.location.assign(r.data.url); return true; }
     if (r.status === 401) { await refresh(); toast('Please sign in again.'); return false; }
     if (r.status === 409 || r.status === 404 || r.status === 400) {
@@ -671,7 +683,8 @@
       const c0 = cache(), ent = c0.entitlement;
       // Warn about what they pay for, even when free Pro is what the app shows.
       const paidPlan = c0.paid ? c0.paid.plan : ent.plan === 'comp' ? null : ent.plan;
-      const lost = (paidPlan === 'monthly' || paidPlan === 'yearly' ? '<li>your Pro subscription, which is cancelled right away</li>' : paidPlan === 'lifetime' ? '<li>your founders lifetime Pro, which cannot be bought back once the founders seats are gone</li>' : '')
+      const viaPlay = c0.paid ? c0.paid.store === 'play' : c0.store === 'play';
+      const lost = (paidPlan === 'monthly' || paidPlan === 'yearly' ? (viaPlay ? '<li>your Google Play subscription stops renewing (manage it in Google Play)</li>' : '<li>your Pro subscription, which is cancelled right away</li>') : paidPlan === 'lifetime' ? '<li>your founders lifetime Pro, which cannot be bought back once the founders seats are gone</li>' : '')
         + (ent.plan === 'comp' ? '<li>your free Pro on this account (it comes back if you sign up again with the same email)</li>' : '');
       modal(`<div class="fpa"><h2>Delete your account?</h2>
         <p>This permanently deletes from our server:</p>
@@ -953,6 +966,7 @@
     swaps: { title: 'Exercise swaps and suggestions', body: 'Swap an exercise for a similar one when a machine is busy, and get suggestions to keep training fresh.', points: ['On the back-friendly 6-day plan', 'Same muscles, new exercise', 'Try it for a week, then decide'] },
     targets: { title: 'Daily food and water targets', body: 'Pro estimates how much to eat and drink each day for your goal, from your height, weight and training days.', points: ['Calories for your goal', 'Protein and water', 'Updates when your weight changes'] },
     sync: { title: 'Cloud backup and sync', body: 'Back up your workouts automatically and use FormPilot on more than one phone.', points: ['Automatic backup when online', 'Same data on every phone', 'Nothing lost if you change phones'] },
+    ai: { title: 'AI coach', body: 'Ask your coach questions about your training, get a short weekly review of your progress, and describe a program in your own words. Replies are generated by DeepSeek AI and can be wrong.', points: ['Answers about your plan and lifts', 'A weekly review with one-tap changes', 'Build a program from plain words'] },
   };
 
   /** Show the Pro modal for a feature key. */
@@ -963,7 +977,7 @@
       <h2>${esc(f.title)}</h2>
       <p>${esc(f.body)}</p>
       ${f.points.length ? `<ul class="fpa-ticks">${f.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
-      <p class="small mute">$19.99/year or $2.99/month, with a 7-day free trial for new subscribers. Safety features are always free.</p>
+      <p class="small mute">${twa() ? 'Safety features are always free.' : '$19.99/year or $2.99/month, with a 7-day free trial for new subscribers. Safety features are always free.'}</p>
       <div class="grid2"><button class="btn" data-fpa-pw="close">Not now</button><button class="btn pri" data-fpa-pw="go">See Pro</button></div></div>`, (m) => {
       m.querySelector('[data-fpa-pw=close]').onclick = closeModal;
       m.querySelector('[data-fpa-pw=go]').onclick = () => { closeModal(); W.location.hash = '#/pro'; };
@@ -991,7 +1005,36 @@
   }
   const PLAN_NAME = { monthly: 'Pro monthly', yearly: 'Pro yearly', lifetime: 'Pro for life (founders deal)', comp: 'Pro, on the house' };
 
-  function planStatusHtml(ent, stale, paid) {
+  /* ---------- Google Play (the Android app) ---------- */
+  /** Running inside the Android app (FPPlay, PHASE3-SPEC 10). Pro is then sold only through Google Play:
+   * no Stripe buttons, no web prices, no "buy on the website". */
+  function twa() {
+    const P = W && W.FPPlay;
+    try { return !!(P && typeof P.isTwa === 'function' && typeof P.purchase === 'function' && P.isTwa()); } catch (e) { return false; }
+  }
+  const PLAY_PACKAGE = 'com.metasysltd.formpilot';
+  function playManageUrl(sku) {
+    const P = W && W.FPPlay;
+    if (P && typeof P.manageUrl === 'function') { try { return P.manageUrl(sku); } catch (e) { /* fall through */ } }
+    const base = 'https://play.google.com/store/account/subscriptions';
+    return sku && sku !== 'pro_lifetime' ? `${base}?sku=${encodeURIComponent(sku)}&package=${PLAY_PACKAGE}` : `${base}?package=${PLAY_PACKAGE}`;
+  }
+  const playManageHtml = (sku) => `<a class="btn block" href="${esc(playManageUrl(sku))}" target="_blank" rel="noopener">Manage or cancel in Google Play</a>`;
+  /** The plan bought through Google Play, shown or underneath free Pro: 'monthly' | 'yearly' | 'lifetime' | null. */
+  function playPlanOf(c) {
+    if (c.store === 'play' && ['monthly', 'yearly', 'lifetime'].indexOf(c.entitlement.plan) >= 0) return c.entitlement.plan;
+    if (c.paid && c.paid.store === 'play') return c.paid.plan;
+    return null;
+  }
+  const playSkuOf = (c, plan) => c.playSku || (plan ? 'pro_' + plan : null);
+  /** Pro (or a subscription underneath free Pro) bought on the website. */
+  const stripeBought = (c) => c.store === 'stripe' || !!(c.paid && c.paid.store === 'stripe');
+  const WEB_MANAGED = 'You bought Pro on our website, so it is managed there.';
+
+  function planStatusHtml(ent, stale, paid, c) {
+    c = c || cache();
+    const inTwa = twa();
+    const viaPlay = c.store === 'play';
     if (!ent.pro || stale) {
       const ended = ent.status === 'canceled' || ent.status === 'unpaid' || ent.status === 'incomplete_expired';
       return `<div class="fpa-line"><b>Free</b>${ended ? '<div class="small mute">Your Pro subscription has ended.</div>' : ''}${stale && ent.pro ? '<div class="small mute">Connect to the internet so we can confirm your Pro.</div>' : ''}</div>`;
@@ -1002,18 +1045,27 @@
     if (ent.plan === 'comp' && paid && paid.willBill) {
       // Free Pro on top of a subscription that still charges: say so plainly.
       const when = paid.until ? fmtDate(paid.until) : '';
-      const what = paid.status === 'trialing' ? `Your free trial still turns into a paid ${paid.plan === 'monthly' ? '$2.99/month' : '$19.99/year'} plan${when ? ` on ${when}` : ''}` : `Your paid ${paid.plan === 'monthly' ? 'monthly' : 'yearly'} subscription is still active${when ? ` and renews on ${when}` : ''}`;
+      const playBill = paid.store === 'play';
+      const kind = inTwa || playBill ? (paid.plan === 'monthly' ? 'monthly' : 'yearly') : paid.plan === 'monthly' ? '$2.99/month' : '$19.99/year';
+      const what = paid.status === 'trialing' ? `Your free trial still turns into a paid ${kind} plan${when ? ` on ${when}` : ''}` : `Your paid ${paid.plan === 'monthly' ? 'monthly' : 'yearly'} subscription is still active${when ? ` and renews on ${when}` : ''}`;
+      const how = playBill ? 'Cancel it in Google Play if you do not need it.' : inTwa ? 'It is managed on our website, so cancel it there if you do not need it.' : 'Open Manage billing to cancel it if you do not need it.';
       return `<div class="fpa-line"><b>${esc(PLAN_NAME.comp)}</b><div class="small mute">${esc(until ? `Free Pro until ${until}.` : 'Free Pro, no end date.')}</div></div>`
-        + `<div class="yellowcard small"><b>You are still being charged.</b> ${esc(what)}. Open Manage billing to cancel it if you do not need it.</div>`;
+        + `<div class="yellowcard small"><b>You are still being charged.</b> ${esc(what)}. ${esc(how)}</div>`
+        + (playBill && paid.plan !== 'lifetime' ? `<div style="margin-top:8px">${playManageHtml(playSkuOf(c, paid.plan))}</div>` : '');
     }
     if (ent.plan === 'lifetime') sub = 'No renewal needed.';
     else if (ent.plan === 'comp') sub = until ? `Free Pro until ${until}.` : 'No renewal needed.';
     else if (ent.cancelAtPeriodEnd) sub = until ? `Pro ends on ${until}. You will not be charged again.` : 'Pro ends at the end of this period. You will not be charged again.';
-    else if (ent.status === 'trialing') sub = until ? `Free trial until ${until}. After that you pay ${ent.plan === 'monthly' ? '$2.99/month' : '$19.99/year'} unless you cancel.` : 'Free trial.';
+    else if (ent.status === 'trialing') sub = !until ? 'Free trial.' : inTwa || viaPlay ? `Free trial until ${until}. After that it renews unless you cancel.` : `Free trial until ${until}. After that you pay ${ent.plan === 'monthly' ? '$2.99/month' : '$19.99/year'} unless you cancel.`;
     else if (ent.status === 'past_due') sub = until ? `Pro until ${until}.` : '';
     else if (until) sub = `Paid through ${until}.`;
-    let h = `<div class="fpa-line"><b>${esc(PLAN_NAME[ent.plan] || 'Pro')}</b>${sub ? `<div class="small mute">${esc(sub)}</div>` : ''}</div>`;
-    if (ent.status === 'past_due') h += `<div class="yellowcard small"><b>Your last payment did not go through.</b> Update your card in Manage billing to keep Pro.</div>`;
+    const name = (PLAN_NAME[ent.plan] || 'Pro') + (viaPlay && ent.plan !== 'comp' ? ' (Google Play)' : '');
+    let h = `<div class="fpa-line"><b>${esc(name)}</b>${sub ? `<div class="small mute">${esc(sub)}</div>` : ''}</div>`;
+    if (ent.status === 'past_due') {
+      if (viaPlay) h += `<div class="yellowcard small"><b>Your last payment did not go through.</b> Update your payment method in Google Play to keep Pro.<div style="margin-top:8px">${playManageHtml(playSkuOf(c, ent.plan))}</div></div>`;
+      else if (inTwa) h += `<div class="yellowcard small"><b>Your last payment did not go through.</b> ${esc(WEB_MANAGED)}</div>`;
+      else h += `<div class="yellowcard small"><b>Your last payment did not go through.</b> Update your card in Manage billing to keep Pro.</div>`;
+    }
     return h;
   }
 
@@ -1071,11 +1123,20 @@
     const ent = c.entitlement, pro = serverPro(), stale = ent.pro && !pro, early = !pro && grandfathered();
     const st = syncStatus();
     let h = `<div class="card"><div class="row between"><div class="grow"><div class="small mute">Signed in as</div><b class="fpa-email">${esc(c.user.email)}</b></div><span class="chip ${pro || early ? 'acc' : ''}">${pro ? 'Pro' : early ? 'Early user' : 'Free'}</span></div></div>`;
-    const billing = c.hasBilling || (pro && ent.plan !== 'comp');
-    h += `<div class="card"><h3>Your plan</h3>${planStatusHtml(ent, stale, c.paid)}
-      ${billing ? `<button class="btn block" data-fpa="portal" style="margin-top:10px">${ent.plan === 'lifetime' ? 'Receipts and billing' : 'Manage billing'}</button><div class="small mute" style="margin-top:6px">${ent.plan === 'lifetime' ? 'See your receipt and payment details.' : 'Change plan, update your card or cancel. Cancel any time in two taps.'}</div>` : ''}
-      ${pro && (ent.plan === 'monthly' || ent.plan === 'yearly') && c.foundersLeft > 0 ? `<a class="btn sm ghost block" href="#/pro" style="margin-top:8px">Switch to founders lifetime ($39 once)</a>` : ''}
+    const inTwa = twa(), playPlan = playPlanOf(c), playSub = playPlan === 'monthly' || playPlan === 'yearly';
+    // Stripe's billing portal: on the website only, and not for Pro that comes from Google Play
+    const billing = !inTwa && (c.hasBilling || (pro && ent.plan !== 'comp' && c.store !== 'play'));
+    const stripeLifetime = ent.plan === 'lifetime' && c.store !== 'play';
+    h += `<div class="card"><h3>Your plan</h3>${planStatusHtml(ent, stale, c.paid, c)}
+      ${billing ? `<button class="btn block" data-fpa="portal" style="margin-top:10px">${stripeLifetime ? 'Receipts and billing' : 'Manage billing'}</button><div class="small mute" style="margin-top:6px">${stripeLifetime ? 'See your receipt and payment details.' : 'Change plan, update your card or cancel. Cancel any time in two taps.'}</div>` : ''}
+      ${playSub && !(ent.status === 'past_due' && c.store === 'play') && !(ent.plan === 'comp' && c.paid && c.paid.willBill) ? `<div style="margin-top:10px">${playManageHtml(playSkuOf(c, playPlan))}</div><div class="small mute" style="margin-top:6px">Change plan or cancel any time in Google Play.</div>` : ''}
+      ${inTwa && pro && !playPlan && stripeBought(c) && !(ent.plan === 'comp' && c.paid && c.paid.willBill) ? `<div class="small mute" style="margin-top:10px">${esc(WEB_MANAGED)}</div>` : ''}
+      ${pro && (ent.plan === 'monthly' || ent.plan === 'yearly') && c.foundersLeft > 0 ? `<a class="btn sm ghost block" href="#/pro" style="margin-top:8px">${inTwa ? 'Switch to founders lifetime' : 'Switch to founders lifetime ($39 once)'}</a>` : ''}
       ${!pro ? `<a class="btn pri block" href="#/pro" style="margin-top:10px">See Pro</a>` : ''}</div>`;
+    if (inTwa) {
+      h += `<div class="card"><h3>Google Play purchases</h3><div class="small mute">Bought Pro in this app on another phone, or after reinstalling? Restore it here.</div>
+        <button class="btn block" data-fpa="play-restore" style="margin-top:10px" ${isOffline() ? 'disabled' : ''}>Restore Google Play purchases</button></div>`;
+    }
     if (needsLinkConsent()) {
       h += `<div class="yellowcard fpa-link"><h3>Back up this phone's workouts?</h3>
         <p class="small">Combine the workouts on this phone with the account <b>${esc(c.user.email)}</b>? They will back up to it and mix with workouts from other phones on this account.</p>
@@ -1128,20 +1189,35 @@
       ['Cloud backup and sync', 'No', 'Yes'],
       ['Ads', 'Small banner, never mid-workout', 'None'],
     ];
+    if (aiEnabled()) rows.splice(rows.length - 2, 0, ['AI coach (DeepSeek)', 'No', 'Yes']);
+    const inTwa = twa(), playPlan = playPlanOf(c);
     let h = `<h1>FormPilot Pro</h1><p class="mute" style="margin-top:2px">The full coach, every plan, and your history backed up. Safety features stay free for everyone.</p>`;
     if (!pro && grandfathered()) h += EARLY_NOTE;
     const upgrade = pro && (c.entitlement.plan === 'monthly' || c.entitlement.plan === 'yearly') && left > 0;
     if (pro) {
-      h += `<div class="infocard"><h3>You have Pro</h3>${planStatusHtml(c.entitlement, false, c.paid)}
-        ${c.hasBilling || c.entitlement.plan !== 'comp' ? '<button class="btn block" data-fpa="portal" style="margin-top:10px">Manage billing</button>' : ''}</div>`;
+      let manage = '';
+      const ent = c.entitlement, comp = ent.plan === 'comp';
+      const chargedUnderComp = comp && c.paid && c.paid.willBill; // planStatusHtml already says how to cancel
+      if ((playPlan === 'monthly' || playPlan === 'yearly') && !chargedUnderComp && !(ent.status === 'past_due' && c.store === 'play')) manage = `<div style="margin-top:10px">${playManageHtml(playSkuOf(c, playPlan))}</div>`;
+      else if (inTwa) manage = !playPlan && !comp && stripeBought(c) ? `<p class="small mute" style="margin:10px 0 0">${esc(WEB_MANAGED)}</p>` : '';
+      else if (c.hasBilling || (!comp && c.store !== 'play')) manage = '<button class="btn block" data-fpa="portal" style="margin-top:10px">Manage billing</button>';
+      h += `<div class="infocard"><h3>You have Pro</h3>${planStatusHtml(ent, false, c.paid, c)}${manage}</div>`;
     }
-    if (upgrade) {
+    if (upgrade && inTwa) {
+      // the Google Play price fills in when it loads (mountPro); the card stays hidden without it
+      h += `<div class="card" data-fpplay-lifetime hidden><h3>Pay once instead</h3><p class="small" data-fpplay-lt-text></p>
+        <button class="btn pri block" data-fpa="play-lifetime" ${isOffline() ? 'disabled' : ''}>Buy lifetime with Google Play</button></div>`;
+    } else if (upgrade) {
       h += `<div class="card"><h3>Pay once instead</h3><p class="small">Switch to the founders lifetime deal for $39 once. Only ${left} left. Your subscription stops renewing and you keep Pro for as long as FormPilot runs.</p>
         <button class="btn pri block" data-fpa="lifetime" ${isOffline() ? 'disabled' : ''}>Buy lifetime for $39 once</button></div>`;
     }
     h += `<div class="card fpa-table-wrap"><table class="fpa-table"><thead><tr><th></th><th>Free</th><th class="fpa-pro-col">Pro</th></tr></thead><tbody>
       ${rows.map(([a, f, p]) => `<tr><td>${esc(a)}</td><td class="mute">${esc(f)}</td><td class="fpa-pro-col">${esc(p)}</td></tr>`).join('')}</tbody></table></div>`;
-    if (!pro) {
+    if (!pro && inTwa) {
+      // Android app: Google Play prices, subscription terms, buy and restore (play.js)
+      h += W.FPPlay.plansHtml({ signedIn: !!c.user, foundersLeft: left, pro: false });
+      if (!c.user) h += '<p class="small mute fpa-center">Already have Pro? <a href="#/account">Sign in to restore it</a>.</p>';
+    } else if (!pro) {
       const soldOut = left === 0;
       h += `<div class="fpa-plans" role="radiogroup" aria-label="Choose a plan">
         ${planOpt('yearly', 'Yearly', '$19.99/year', 'Works out to $1.67 a month', 'Best value')}
@@ -1156,6 +1232,8 @@
     }
     return `<div class="fpa fpa-pro">${h}</div>`;
   }
+  /** The AI coach is switched on on the server (FPAI status). */
+  function aiEnabled() { const A = W && W.FPAI; try { return !!(A && typeof A.enabled === 'function' && A.enabled()); } catch (e) { return false; } }
   function planOpt(id, name, price, sub, badge, disabled) {
     const on = proPlan === id && !disabled;
     return `<button type="button" class="fpa-plan${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-plan="${id}" ${disabled ? 'disabled' : ''}>
@@ -1342,7 +1420,32 @@
     if (o.body !== undefined) o.body = arr(o.body).filter(isObj).map((e) => { const y = {}; Object.keys(e).forEach((f) => { const v = e[f]; if (v === null || (typeof v === 'number' && isFinite(v)) || (typeof v === 'string' && v.length <= 20)) y[f] = v; }); return y; });
     if (isObj(o.settings) && o.settings.rest !== undefined && !(typeof o.settings.rest === 'number' && isFinite(o.settings.rest))) delete o.settings.rest;
     if (isObj(o.settings) && o.settings.rotWeeks !== undefined && !(typeof o.settings.rotWeeks === 'number' && isFinite(o.settings.rotWeeks))) delete o.settings.rotWeeks;
+    if (o.aiAdj !== undefined) { const a = cleanAiAdj(o.aiAdj); if (a) o.aiAdj = a; else delete o.aiAdj; }
     return o;
+  }
+
+  /**
+   * Weekly review adjustments (S.aiAdj, PHASE3-SPEC 6.5), checked before outside data is saved:
+   * { w: { [exId]: { kg, from, until, id } }, s: { [exId]: { delta: -1, from, until, id } },
+   *   deload: { from, until, id } | null, _u }. Anything else is dropped. One atomic sync key, stamped by _u.
+   */
+  const AI_ID_RE = /^[a-z][a-z0-9_]{0,39}$/;
+  const AI_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  function cleanAiAdj(v) {
+    if (!isObj(v)) return null;
+    const span = (e) => isObj(e) && AI_DATE_RE.test(String(e.from)) && AI_DATE_RE.test(String(e.until)) && e.from <= e.until && typeof e.id === 'string' && AI_ID_RE.test(e.id);
+    const out = { w: {}, s: {}, deload: null };
+    if (isObj(v.w)) Object.keys(v.w).forEach((ex) => {
+      const e = v.w[ex];
+      if (AI_ID_RE.test(ex) && span(e) && typeof e.kg === 'number' && isFinite(e.kg) && e.kg >= 0 && e.kg <= 1000) out.w[ex] = { kg: e.kg, from: e.from, until: e.until, id: e.id };
+    });
+    if (isObj(v.s)) Object.keys(v.s).forEach((ex) => {
+      const e = v.s[ex];
+      if (AI_ID_RE.test(ex) && span(e) && e.delta === -1) out.s[ex] = { delta: -1, from: e.from, until: e.until, id: e.id };
+    });
+    if (span(v.deload)) out.deload = { from: v.deload.from, until: v.deload.until, id: v.deload.id };
+    if (typeof v._u === 'number' && isFinite(v._u) && v._u > 0) out._u = v._u;
+    return out;
   }
 
   /** After this phone's data was replaced from outside (import, restore), stop trusting the old sync base,
@@ -1457,6 +1560,12 @@
     bind(root, 'delete', () => { deleteAccount().then((ok) => { if (ok) rerender(); }); });
     bind(root, 'link-yes', (b) => { const u = user(); if (!u) return rerender(); setLinked(u.id, true); const undo = busy(b, 'Combining...'); syncNow().then((r) => { undo(); toast(r.ok ? 'Combined and backed up' : 'Saved. It will back up when it can.'); rerender(); }); });
     bind(root, 'link-no', async (b) => { const undo = busy(b, 'Signing out...'); const ok = await signOut(); if (!ok) undo(); else rerender(); });
+    bind(root, 'play-restore', async (b) => {
+      if (!twa()) return;
+      const undo = busy(b, 'Checking Google Play...');
+      await W.FPPlay.restore();
+      undo(); rerender();
+    });
     bind(root, 'recheck', async (b) => { const undo = busy(b, 'Checking...'); await refresh(); undo(); if (serverPro()) { toast('You are Pro now. Thank you!'); syncNow(); } else toast('Not showing yet. Give it a minute and check again.'); rerender(); });
   }
   function mountPro() {
@@ -1473,6 +1582,21 @@
     bind(root, 'checkout', (b) => { const undo = busy(b, 'Opening checkout...'); startCheckout(proPlan || 'yearly').then((ok) => { if (!ok) undo(); }); });
     bind(root, 'lifetime', (b) => { const undo = busy(b, 'Opening checkout...'); startCheckout('lifetime').then((ok) => { if (!ok) undo(); }); });
     bind(root, 'portal', (b) => { const undo = busy(b, 'Opening...'); openPortal().then((ok) => { if (!ok) undo(); }); });
+    if (twa()) {
+      W.FPPlay.mountPlans(root);
+      bind(root, 'play-lifetime', async (b) => { const undo = busy(b, 'Opening Google Play...'); await W.FPPlay.purchase('lifetime'); undo(); });
+      const lt = q('[data-fpplay-lifetime]', root);
+      if (lt) {
+        Promise.resolve(W.FPPlay.details()).then((d) => {
+          const it = d && d.ok && d.items ? d.items.lifetime : null;
+          if (!it || !it.price || !W.document.body.contains(lt)) return;
+          const left = cache().foundersLeft;
+          const t = q('[data-fpplay-lt-text]', lt);
+          if (t) t.textContent = `Switch to the founders lifetime deal for ${it.price} once. No subscription.${typeof left === 'number' ? ` Only ${left} left.` : ''} Your subscription stops renewing and you keep Pro for as long as FormPilot runs.`;
+          lt.hidden = false;
+        }).catch(() => { /* no Google Play prices: the card stays hidden */ });
+      }
+    }
   }
   function bind(root, act, fn) { qa(`[data-fpa="${act}"]`, root).forEach((b) => { b.onclick = (e) => { e.preventDefault(); fn(b); }; }); }
   function rerender() { const A = app(); if (A && typeof A.route === 'function') A.route(); }
@@ -1535,6 +1659,6 @@
   };
   if (W) W.FPAccount = api;
   if (typeof module !== 'undefined' && module && module.exports) {
-    module.exports = { mergeState, sanitizeState, _internal: { mergeFields, mergeStops, mergeSetList, mergeSession, mergeBody, mergeLog, baseOf, fpOf, stampClocks, applyInPlace, canon, sameData } };
+    module.exports = { mergeState, sanitizeState, cleanAiAdj, _internal: { mergeFields, mergeStops, mergeSetList, mergeSession, mergeBody, mergeLog, baseOf, fpOf, stampClocks, applyInPlace, canon, sameData } };
   }
 })();

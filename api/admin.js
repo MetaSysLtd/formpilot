@@ -1,8 +1,22 @@
 // POST /api/admin { op, ...args } -> the admin page's single endpoint.
 // Every call is a POST with a JSON body (emails never appear in URLs or logs) and passes the
 // standard CSRF check. The signed-in user's email must be in ADMIN_EMAILS (403 not_admin);
-// this is checked on every request. Ops and shapes: docs/PHASE2-SPEC.md section 3.3.
-import { audit, auditEntries, compCoversRenewal, hasComp, requireAdmin, rowDoubleBilling, searchUsers, stats, userByEmail } from '../lib/server/admin.js';
+// this is checked on every request. Ops and shapes: docs/PHASE2-SPEC.md section 3.3, plus the AI
+// ops and Play purchase details in docs/PHASE3-SPEC.md section 5.7.
+import {
+  aiReportOut,
+  aiStats,
+  audit,
+  auditEntries,
+  compCoversRenewal,
+  hasComp,
+  playPurchasesFor,
+  requireAdmin,
+  rowDoubleBilling,
+  searchUsers,
+  stats,
+  userByEmail,
+} from '../lib/server/admin.js';
 import { compOut, grantComp, listComps, revokeComp } from '../lib/server/comps.js';
 import { one, query } from '../lib/server/db.js';
 import { isComp, PRO_STATUSES, subscriptionPeriodEnd } from '../lib/server/entitlements.js';
@@ -123,7 +137,13 @@ const ops = {
     const email = emailArg(body.email);
     const found = await userByEmail(email);
     if (!found) throw new HttpError(404, 'no_user');
-    const out = { user: found.summary, stripeLive: null, doubleBilling: false };
+    const out = {
+      user: found.summary,
+      stripeLive: null,
+      doubleBilling: false,
+      play: await playPurchasesFor(found.user.id),
+      aiConsentAt: found.aiConsentAt ? new Date(found.aiConsentAt).toISOString() : null,
+    };
     const stripe = getStripe();
     if (stripe && (found.row?.stripe_subscription_id || found.user.stripe_customer_id)) {
       try {
@@ -279,6 +299,44 @@ const ops = {
     );
     if (!row) throw new HttpError(404, 'no_ticket');
     return { ticket: ticketOut(row) };
+  },
+
+  async aiStats() {
+    return aiStats();
+  },
+
+  async listAiReports({ body }) {
+    const status = body.status ?? 'open';
+    if (!['open', 'resolved', 'all'].includes(status)) throw new HttpError(400, 'invalid_status');
+    const limit = intArg(body.limit, { min: 1, max: 100, dflt: 50, name: 'limit' });
+    const before = beforeArg(body.before);
+    const r = await query(
+      `SELECT * FROM ai_reports
+       WHERE ($1::text = 'all' OR status = $1::text) AND ($3::timestamptz IS NULL OR created_at < $3::timestamptz)
+       ORDER BY created_at DESC LIMIT $2`,
+      [status, limit, before],
+    );
+    return { reports: r.rows.map(aiReportOut) };
+  },
+
+  async setAiReport({ admin, body }) {
+    if (typeof body.id !== 'string' || !UUID_RE.test(body.id)) throw new HttpError(400, 'invalid_id');
+    if (!['open', 'resolved'].includes(body.status)) throw new HttpError(400, 'invalid_status');
+    const resolve = body.status === 'resolved';
+    // The change and its audit row are one statement, so either both happen or neither does.
+    const row = await one(
+      `WITH changed AS (
+         UPDATE ai_reports
+         SET status = $3::text, resolved_at = CASE WHEN $4::boolean THEN now() END, resolved_by = CASE WHEN $4::boolean THEN $2::text END
+         WHERE id = $1 RETURNING *),
+       audited AS (
+         INSERT INTO admin_audit (admin_email, action, target, detail)
+         SELECT $2::text, $5::text, changed.id::text, jsonb_build_object('email', changed.email, 'feature', changed.feature, 'reason', changed.reason) FROM changed)
+       SELECT * FROM changed`,
+      [body.id, String(admin.email).toLowerCase(), body.status, resolve, resolve ? 'ai_report.resolve' : 'ai_report.reopen'],
+    );
+    if (!row) throw new HttpError(404, 'no_report');
+    return { report: aiReportOut(row) };
   },
 
   async audit({ body }) {
