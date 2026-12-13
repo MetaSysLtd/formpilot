@@ -1,5 +1,7 @@
 # Design brief 2: every remaining FormPilot screen, the website and the store images
 
+> Replaced by DESIGN-BRIEF-3.md (round 2 is built and live; that file has the checked prompts for everything left).
+
 There are 3 prompts below. Paste each one into the SAME Claude Design project as the first round (logo, tokens, welcome, quiz, Today, Exercise), so it reuses that work.
 
 ---
