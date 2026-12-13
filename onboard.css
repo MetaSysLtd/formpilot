@@ -1,0 +1,210 @@
+/* Onboarding (welcome, quiz, plan ready, home screen sheet), round 2 look. Loaded after style.css.
+   profile.js draws it full screen inside #modal (.box.fpo-box). Values follow the Claude Design artboards
+   V2_Dark/Light_Welcome and Dark/Light_02..07 and _10, restyled with the round 2 hairlines and pills. */
+
+.fpo {
+  --fpo-dot: #2B353C;
+  --fpo-ring: rgba(245, 248, 249, 0.10);
+  --fpo-hair: rgba(255, 255, 255, 0.07);
+  --fpo-edge: rgba(255, 255, 255, 0.08);
+  --fpo-on: rgba(45, 212, 191, 0.10);
+  --fpo-glow: rgba(45, 212, 191, 0.10);
+  --fpo-g0: #17B4CC;
+  --fpo-grad: linear-gradient(135deg, #17B4CC, #2DD4BF);
+  --fpo-ink: #06222B;
+}
+:root[data-theme="light"] .fpo {
+  --fpo-dot: #D3DCE1;
+  --fpo-ring: rgba(14, 34, 48, 0.08);
+  --fpo-hair: rgba(14, 34, 48, 0.08);
+  --fpo-edge: rgba(14, 34, 48, 0.10);
+  --fpo-on: rgba(11, 114, 133, 0.08);
+  --fpo-glow: rgba(11, 114, 133, 0.08);
+  --fpo-g0: #0B7285;
+  --fpo-grad: #0B7285;
+  --fpo-ink: #FFFFFF;
+}
+
+/* full-screen host: the shared #modal box, made into a page */
+#modal .box.fpo-box {
+  position: fixed; inset: 0; width: auto; max-width: none; max-height: none; height: 100%;
+  margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none;
+  background: var(--page); color: var(--text); overflow-x: hidden; overflow-y: auto;
+  -webkit-overflow-scrolling: touch; overscroll-behavior: contain; animation: fpo-in .2s ease;
+}
+@keyframes fpo-in { from { opacity: 0; } }
+
+.fpo-screen {
+  display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; max-width: 520px; margin: 0 auto;
+  padding: max(48px, calc(var(--safe-t) + 8px)) 24px max(34px, calc(var(--safe-b) + 16px));
+  font-family: var(--font-body);
+}
+.fpo button { font-family: inherit; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.fpo svg { display: block; flex: none; }
+.fpo :focus { outline: none; }
+.fpo button:focus-visible, .fpo input:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+
+/* ---------- welcome (V2) ---------- */
+.fpo-welcome { padding-top: max(56px, calc(var(--safe-t) + 12px)); padding-bottom: var(--safe-b); max-width: none; background: radial-gradient(420px 360px at 70% 24%, var(--fpo-glow), transparent 70%); }
+.fpo-welcome > * { width: 100%; max-width: 472px; margin-left: auto; margin-right: auto; }
+.fpo-welcome > .fpo-quiet { width: auto; }
+.fpo-brand { display: flex; align-items: center; gap: 7px; flex: none; }
+.fpo-brand > span { display: flex; flex-direction: column; gap: 3px; }
+.fpo-brand b { font-family: var(--font-head); font-weight: 800; font-size: 18px; letter-spacing: -0.045em; line-height: 1; color: var(--text); }
+.fpo-brand i { font-style: normal; font-weight: 600; opacity: 0.62; }
+.fpo-brand small { font-weight: 500; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--mute); line-height: 1.2; }
+.fpo-art { flex: 1 1 auto; min-height: 120px; display: flex; align-items: center; justify-content: center; }
+.fpo-motion { width: 250px; height: 240px; max-height: 100%; overflow: visible; }
+@media (max-height: 760px) { .fpo-motion { width: 190px; height: 182px; } }
+@media (max-height: 680px) { .fpo-motion { width: 150px; height: 144px; } }
+.fpo-ring { fill: none; stroke: var(--fpo-ring); stroke-width: 1; }
+.fpo-shadow { fill: none; stroke: var(--fpo-ring); stroke-width: 14; stroke-linecap: round; }
+.fpo-g0 { stop-color: var(--fpo-g0); }
+.fpo-g1 { stop-color: #2DD4BF; }
+.fpo-gl0 { stop-color: var(--acc); stop-opacity: 0.45; }
+.fpo-gl1 { stop-color: var(--acc); stop-opacity: 0; }
+.fpo-arc { fill: none; stroke: var(--acc); stroke-width: 2; stroke-linecap: round; }
+.fpo-joint { fill: var(--page); stroke: var(--acc); stroke-width: 2.5; }
+.fpo-hip { fill: var(--acc); }
+.fpo-deg { fill: var(--acc); font-family: var(--font-body); font-size: 12px; font-weight: 600; }
+.fpo-hero { margin: 0; font-family: var(--font-head); font-weight: 800; font-size: 44px; line-height: 1.02; letter-spacing: -0.045em; color: var(--text); text-wrap: initial; }
+.fpo-hero span { color: var(--acc); }
+.fpo-lead { margin: 12px 0 0; font-size: 16px; line-height: 23px; color: var(--mute); }
+.fpo-points { list-style: none; margin: 18px 0 0; padding: 0; }
+.fpo-points li { display: flex; align-items: center; gap: 14px; padding: 12px 0; font-size: 15px; line-height: 20px; color: var(--text); }
+.fpo-points li + li { border-top: 1px solid var(--fpo-hair); }
+.fpo-points svg { color: var(--acc); }
+.fpo-welcome .fpo-cta { margin-top: 18px; }
+.fpo-link { display: block; width: 100%; min-height: 44px; margin: 2px 0 0; padding: 0 12px; border: 0; background: transparent; color: var(--text); font-size: 15px; font-weight: 600; }
+.fpo-quiet { display: block; align-self: center; min-height: 44px; min-width: 44px; margin: -6px 0 0; padding: 0 12px; border: 0; background: transparent; color: var(--mute); font-size: 12px; font-weight: 400; }
+
+/* ---------- primary pill ---------- */
+.fpo-cta {
+  display: flex; align-items: center; justify-content: center; width: 100%; height: var(--button-h, 56px); flex: none;
+  border: 0; border-radius: var(--radius-pill); background: var(--fpo-grad); color: var(--fpo-ink);
+  font-family: var(--font-head) !important; font-weight: 700; font-size: 17px; letter-spacing: -0.01em;
+  transition: transform .12s ease, opacity .15s ease;
+}
+.fpo-cta:active { transform: scale(0.98); }
+.fpo-cta:disabled { opacity: 0.38; cursor: not-allowed; transform: none; }
+
+/* ---------- question screens ---------- */
+.fpo-top { display: flex; align-items: center; justify-content: space-between; height: 44px; flex: none; }
+.fpo-back { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-left: -10px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text); }
+.fpo-sp { width: 44px; flex: none; }
+.fpo-dots { display: flex; align-items: center; gap: 8px; }
+.fpo-dots i { display: block; width: 8px; height: 8px; border-radius: 99px; background: var(--fpo-dot); transition: width .25s ease, background-color .25s ease; }
+.fpo-dots i.done { background: var(--acc); }
+.fpo-dots i.now { width: 26px; background: var(--acc); }
+.fpo-h { margin: 28px 0 0; font-family: var(--font-head); font-weight: 800; font-size: 34px; line-height: 1.05; letter-spacing: -0.045em; color: var(--text); flex: none; }
+.fpo-sub { margin: 10px 0 0; font-size: 16px; line-height: 23px; color: var(--mute); flex: none; }
+.fpo-body { margin-top: 28px; flex: none; }
+.fpo-foot { margin-top: auto; padding-top: 24px; flex: none; }
+.fpo-label { font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--mute); }
+
+/* cards: round 2 surface (card colour, hairline edge, no shadow); the picked one gets the accent edge */
+.fpo-card {
+  position: relative; display: flex; align-items: center; gap: 16px; width: 100%; min-height: 44px; margin: 0; padding: 0 18px;
+  border: 1px solid var(--fpo-edge); border-radius: var(--radius-lg); background: var(--card); color: var(--text); text-align: left;
+  transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
+}
+.fpo-card.on { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); background: linear-gradient(var(--fpo-on), var(--fpo-on)), var(--card); }
+.fpo-card:active { transform: scale(0.985); }
+.fpo-ic { color: var(--acc); display: flex; flex: none; }
+.fpo-ic svg { width: 26px; height: 26px; }
+.fpo-lb { flex: 1; min-width: 0; font-family: var(--font-head); font-weight: 700; font-size: 18px; line-height: 1.2; letter-spacing: -0.01em; }
+.fpo-lb small { display: block; margin-top: 3px; font-family: var(--font-body); font-weight: 400; font-size: 14px; letter-spacing: 0; color: var(--mute); }
+.fpo-tick { width: 24px; height: 24px; flex: none; border-radius: 99px; border: 2px solid var(--fpo-dot); display: flex; align-items: center; justify-content: center; }
+.fpo-tick.sq { border-radius: 7px; }
+.fpo-tick.on { border: 0; background: var(--acc); color: var(--accInk); }
+.fpo-list { display: flex; flex-direction: column; gap: 12px; }
+.fpo-card.row { height: 80px; }
+.fpo-card.row.slim { height: auto; min-height: 68px; padding-top: 12px; padding-bottom: 12px; }
+.fpo-card.row.slim .fpo-lb { font-size: 16px; }
+.fpo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.fpo-card.tall { flex-direction: column; justify-content: space-between; align-items: flex-start; height: 124px; padding: 16px; }
+.fpo-card.tall .fpo-lb { flex: none; font-size: 17px; }
+.fpo-card.tall .fpo-tick { position: absolute; top: 12px; right: 12px; }
+.fpo-card.tall .fpo-tick:not(.on) { display: none; }
+.fpo-card.tall.wide { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: flex-start; height: 76px; padding: 0 18px; gap: 16px; }
+.fpo-card.tall.wide .fpo-lb { flex: 1; }
+.fpo-card.tall.wide .fpo-tick { position: static; }
+.fpo-card.chip { height: 72px; padding: 0 16px; gap: 8px; justify-content: space-between; }
+.fpo-card.chip .fpo-lb { font-size: 17px; }
+.fpo-card.chip:last-child { grid-column: 1 / -1; justify-self: start; width: auto; min-width: calc(50% - 6px); gap: 16px; }
+/* narrow phones (360 px): keep a clear gap between the label and the tick */
+@media (max-width: 380px) { .fpo-card.chip { padding: 0 12px 0 14px; gap: 10px; } .fpo-card.chip .fpo-lb { font-size: 16px; } }
+.fpo-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.fpo-num {
+  display: flex; align-items: center; justify-content: center; height: 92px; margin: 0; padding: 0;
+  border: 1px solid var(--fpo-edge); border-radius: var(--radius-lg); background: var(--card); color: var(--text);
+  font-family: var(--font-head) !important; font-weight: 800; font-size: 30px; letter-spacing: -0.03em;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.fpo-num.on { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); background: linear-gradient(var(--fpo-on), var(--fpo-on)), var(--card); color: var(--acc); }
+.fpo-nums.sm .fpo-num { height: 60px; font-size: 20px; letter-spacing: -0.02em; }
+.fpo-body > .fpo-label { margin: 32px 0 12px; }
+
+/* ---------- plan ready ---------- */
+.fpo-ready .fpo-h { margin-top: 20px; }
+.fpo-rowh { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.fpo-plan { margin-top: 28px; }
+.fpo-pname { font-family: var(--font-head); font-weight: 800; font-size: 24px; line-height: 1.15; letter-spacing: -0.035em; color: var(--text); }
+.fpo-pmeta { margin-top: 6px; font-size: 14px; color: var(--mute); }
+.fpo-mini { min-height: 44px; padding: 0 2px 0 12px; border: 0; background: transparent; color: var(--acc); font-size: 14px; font-weight: 600; }
+.fpo-mini.solid { padding: 0 18px; border-radius: var(--radius-pill); background: var(--fpo-grad); color: var(--fpo-ink); font-family: var(--font-head) !important; font-weight: 700; font-size: 15px; white-space: nowrap; }
+.fpo-first { margin-top: 26px; }
+.fpo-count { font-size: 14px; color: var(--mute); }
+.fpo-exlist { list-style: none; margin: 2px 0 0; padding: 0; }
+.fpo-exlist li { display: flex; align-items: center; gap: 16px; height: 60px; border-top: 1px solid var(--fpo-hair); }
+.fpo-exlist .n { width: 28px; flex: none; font-family: var(--font-head); font-weight: 700; font-size: 14px; color: var(--mute); }
+.fpo-exlist .nm { flex: 1; min-width: 0; font-family: var(--font-head); font-weight: 700; font-size: 16px; letter-spacing: -0.01em; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fpo-exlist .ds { flex: none; font-size: 14px; color: var(--mute); }
+
+/* ---------- sheets inside the first run (not medical advice, welcome back, change plan) ---------- */
+.fpo-scrim { position: fixed; inset: 0; z-index: 1; background: var(--scrim, rgba(5, 9, 11, 0.55)); animation: fpo-in .2s ease; }
+.fpo-sheet, .box.fpo-hs-box {
+  background: var(--bg2); color: var(--text); border-radius: var(--radius-xl) var(--radius-xl) 0 0; box-shadow: var(--shadow-3);
+}
+.fpo-sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; max-width: 560px; max-height: 88%; margin: 0 auto; overflow-y: auto;
+  padding: 12px 24px max(28px, calc(var(--safe-b) + 16px)); animation: fpo-up .25s ease;
+}
+@keyframes fpo-up { from { transform: translateY(100%); } }
+.fpo-grab { width: 40px; height: 4px; border-radius: 99px; background: var(--fpo-dot); margin: 0 auto 20px; }
+.fpo-sheet h2, .fpo-hs h2 { margin: 0; font-family: var(--font-head); font-weight: 800; font-size: 24px; line-height: 1.15; letter-spacing: -0.03em; color: var(--text); }
+.fpo-sheet-p { margin: 10px 0 20px; font-size: 15px; line-height: 22px; color: var(--mute); }
+.fpo-sheet .fpo-list { margin-bottom: 4px; }
+.fpo-fine { margin: 14px 0 18px; font-size: 13px; line-height: 18px; color: var(--mute); }
+.fpo-srows { display: flex; flex-direction: column; margin: 16px 0 8px; }
+.fpo-srow { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; margin: 0; padding: 10px 0; border: 0; border-top: 1px solid var(--fpo-hair); background: transparent; color: var(--text); text-align: left; }
+.fpo-srow:first-child { border-top: 0; }
+.fpo-srow .fpo-lb { font-size: 16px; }
+.fpo-sic { width: 40px; height: 40px; flex: none; border-radius: 12px; background: var(--acc-tint); color: var(--acc); display: flex; align-items: center; justify-content: center; }
+.fpo-code { display: flex; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--fpo-hair); }
+.fpo-code input { flex: 1; min-width: 0; min-height: 48px; border-radius: var(--radius-pill); padding: 0 18px; }
+
+/* iPhone "Add to Home Screen" sheet after the first run (Dark_10, restyled): dim Today behind it, no blur */
+#modal:has(> .box.fpo-hs-box) { padding: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+#modal .box.fpo-hs-box {
+  position: fixed; left: 0; right: 0; bottom: 0; width: auto; max-width: 560px; max-height: none; margin: 0 auto;
+  padding: 12px 24px max(34px, calc(var(--safe-b) + 16px)); border: 0; overflow: visible;
+}
+.fpo-hs-steps { display: flex; flex-direction: column; gap: 14px; margin-top: 20px; }
+.fpo-hs-steps > div { display: flex; align-items: center; gap: 14px; font-size: 16px; color: var(--text); }
+.fpo-hs .fpo-cta { margin-top: 24px; }
+
+/* small phones: keep everything on one screen where possible */
+@media (max-height: 700px) {
+  .fpo-h { margin-top: 18px; font-size: 30px; }
+  .fpo-body { margin-top: 20px; }
+  .fpo-card.tall { height: 104px; }
+  .fpo-card.row { height: 68px; }
+  .fpo-num { height: 76px; }
+  .fpo-hero { font-size: 38px; }
+  .fpo-points li { padding: 9px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #modal .box.fpo-box, .fpo-sheet, .fpo-scrim, .fpo-card, .fpo-num, .fpo-dots i, .fpo-cta { animation: none; transition: none; }
+}
+.fpo-fit { margin-top: 8px; font-size: 14px; color: var(--text); }

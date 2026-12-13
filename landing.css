@@ -1,5 +1,8 @@
 /* FormPilot landing and legal pages. Static, no JS.
    MetaSys theme tokens (same values as style.css). Dark by default, light via prefers-color-scheme. */
+/* self-hosted wordmark font (fonts/, latin only, SIL Open Font License): no Google Fonts request */
+@font-face { font-family: "Manrope"; font-style: normal; font-weight: 600; font-display: swap; src: url(fonts/manrope-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Manrope"; font-style: normal; font-weight: 800; font-display: swap; src: url(fonts/manrope-latin-800-normal.woff2) format("woff2"); }
 :root {
   --page: hsl(205 18% 8%);
   --bg: hsl(205 16% 11%); --bg2: hsl(205 14% 15.5%); --card: hsl(205 14% 14% / .82); --line: hsl(0 0% 100% / .09); --line2: hsl(0 0% 100% / .14);
@@ -58,10 +61,13 @@ p { margin: 0; text-wrap: pretty; }
 /* top bar */
 .top { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--page) 78%, transparent); -webkit-backdrop-filter: saturate(160%) blur(14px); backdrop-filter: saturate(160%) blur(14px); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px); }
 .top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 60px; }
-.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 700; letter-spacing: -0.01em; }
-.brand img { width: 30px; height: 30px; border-radius: 8px; }
-.brand small { display: block; font-size: 11px; font-weight: 500; color: var(--mute); letter-spacing: 0; line-height: 1.1; }
-.brand span { line-height: 1.15; }
+/* logo lockup (round 2): Flight F mark + lowercase "formpilot" wordmark, "BY METASYS" under it */
+.brand { display: inline-flex; align-items: center; gap: 7px; color: var(--text); text-decoration: none; }
+.brand img { width: 27px; height: 27px; border-radius: 0; flex: none; }
+.brand span { display: flex; flex-direction: column; gap: 3px; line-height: 1; }
+.brand b { font-family: "Manrope", var(--font); font-size: 18px; font-weight: 800; letter-spacing: -0.045em; line-height: 1; }
+.brand b i { font-style: normal; font-weight: 600; opacity: .62; }
+.brand small { display: block; font-size: 10px; font-weight: 500; color: var(--mute); letter-spacing: .14em; text-transform: uppercase; line-height: 1; }
 .nav { display: flex; align-items: center; gap: 4px; }
 .nav a.link { display: none; color: var(--mute); text-decoration: none; font-size: 15px; font-weight: 500; padding: 8px 12px; border-radius: 10px; }
 .nav a.link:hover { color: var(--text); background: var(--bg2); }

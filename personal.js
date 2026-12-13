@@ -421,7 +421,7 @@
 
   // calendar
   function calendarButton() {
-    return `<button type="button" class="btn block fpe-ics" data-fpe-ics>📅 Add my training days to my calendar</button>`;
+    return `<button type="button" class="btn block fpe-ics" data-fpe-ics>Add training days to my calendar</button>`;
   }
   function hashSeed(s) {
     let h = 5381;

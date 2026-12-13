@@ -100,7 +100,7 @@ const brother = () => ({
 // A brand-new visitor who just finished the quiz (the quiz writes grandfathered: false).
 const newcomer = () => Object.assign(brother(), { grandfathered: false, profile: { name: '', units: 'kg', level: 'some', goal: 'muscle', daysPerWeek: 3, minutes: 45, equipment: 'gym', limits: { back: false, knees: false, shoulders: false, neck: false }, focus: [], energy: 'medium', _u: 1 } });
 
-const ROUTES = ['#/', '#/day/1', '#/ex/chest_press_machine', '#/ex/chest_press_machine/v', '#/sug/1/0', '#/plan', '#/plans', '#/plans/new',
+const ROUTES = ['#/', '#/extras', '#/go', '#/go/0', '#/go/done', '#/day/1', '#/ex/chest_press_machine', '#/ex/chest_press_machine/v', '#/sug/1/0', '#/plan', '#/plans', '#/plans/new',
   '#/lib', '#/progress', '#/progress/chest_press_machine', '#/settings', '#/profile', '#/program', '#/support', '#/coach',
   '#/account', '#/pro', '#/import/abcdefghijkl'];
 const PITCH = /\$\s?\d|Go Pro|go Pro|See Pro|per month|per year|\/month|\/year|free trial|Sign in|sign-in code|Move my workouts|new home/;
@@ -192,7 +192,7 @@ describe('static edition on the old address (newHomeLive false)', () => {
     assert.equal(b.window.FPAccount.isPro(), true);
     assert.equal(b.window.FPApp.isPro(), true);
     assert.equal(b.window.FPAds.slot('progress'), '');
-    assert.ok(!b.modalHtml().includes('fpq-'), 'no onboarding quiz');
+    assert.ok(!b.modalHtml().includes('fpo-'), 'no onboarding (welcome or quiz)');
     const settings = b.render('#/settings');
     assert.match(settings, /Early user/);
     // full history (Pro) instead of the 4-week free view
@@ -206,8 +206,8 @@ describe('static edition on the old address (newHomeLive false)', () => {
     S.onboarded = false;
     delete S.grandfathered;
     const b = boot({ state: S });
-    assert.match(b.modalHtml(), /Welcome to FormPilot/, 'the quiz is shown');
-    assert.ok(b.modalHtml().includes('fpq-'));
+    assert.match(b.modalHtml(), /Train safely\./, 'the welcome screen is shown');
+    assert.ok(b.modalHtml().includes('fpo-welcome'));
     assert.deepEqual(b.fetches, []);
   });
 });

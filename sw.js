@@ -2,13 +2,15 @@
    Same-origin GETs only. Never touches /api/ (accounts, sync, payments, AI), /.well-known/ (Android app links),
    the admin page, or other hosts (Stripe, Google Play, AdSense).
    Offline, any navigation (including the Android app's start URL /?source=twa) answers with the cached app shell. */
-const CACHE = 'formpilot-v13';
+const CACHE = 'formpilot-v14';
 // Vercel serves the app at ./ (cleanUrls turns /index.html into a redirect to /). A cached redirect
 // cannot answer a navigation, so only ./ is cached and used as the offline page.
 const VOICE = ['push', 'pull', 'up', 'squeeze', 'hold', 'lower', 'down', 'drive', 'back', 'reach', 'brace', 'rest', 'ten', 'go', 'switch', 'time', 'lastset', 'complete', 'coachon', 'pain'];
-const ASSETS = ['./', './style.css', './config.js', './data.js', './templates.js', './videos.js', './anim.js',
+const ASSETS = ['./', './style.css', './onboard.css', './workout.css', './config.js', './data.js', './templates.js', './videos.js', './anim.js',
   './profile.js', './plans.js', './program.js', './personal.js', './support.js', './play.js', './ai.js', './account.js', './ads.js', './app.js', './manifest.webmanifest',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './demos/goblet_squat.jpg', './demos/goblet_squat.mp4',
+  './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon.svg', './icons/favicon-32.png', './icons/formpilot-mark.svg', './demos/goblet_squat.jpg', './demos/goblet_squat.mp4',
+  './fonts/manrope-latin-600-normal.woff2', './fonts/manrope-latin-700-normal.woff2', './fonts/manrope-latin-800-normal.woff2',
+  './fonts/inter-latin-400-normal.woff2', './fonts/inter-latin-500-normal.woff2', './fonts/inter-latin-600-normal.woff2',
   ...VOICE.map((k) => `./voice/${k}.mp3`)];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())); });

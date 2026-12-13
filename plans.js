@@ -456,7 +456,7 @@
     try { const pf = profile(); if (pf && window.FPProfile.recommend) rec = 'tpl:' + window.FPProfile.recommend(pf); } catch (e) { rec = null; }
 
     let h = `<div class="fpp" id="fpp-plans"><div class="top"><a class="back" href="#/plan">‹ Plan</a></div>
-      <h1>Plans</h1><div class="mute">Pick a ready-made plan or build your own. Switching never deletes your logged workouts.</div>`;
+      <h1>Plans</h1><div class="mute">Switching keeps your logged workouts.</div>`;
 
     const d = draft || readStoredDraft();
     if (d && isDirty(d) && (d.key === 'new' || has(P.custom, d.key))) {
@@ -466,7 +466,7 @@
 
     h += `<div class="card fpp-active"><div class="fpp-kicker">Your plan</div><h2>${esc(act.name)}</h2>
       ${weekStrip(actDays)}<div class="small mute">${trainingDays(actDays).length} training days a week · about ${avgMins(actDays)} min a session${act.kind === 'custom' ? ' · built by you' : ''}</div>
-      <div class="row" style="margin-top:12px"><a class="btn sm pri" href="#/plan">See this week</a>${act.kind === 'custom' && actR ? `<a class="btn sm" href="#/plans/edit/${encodeURIComponent(actR.key)}">Edit</a>` : ''}</div></div>`;
+      <div class="row" style="margin-top:4px"><a class="fp-link" href="#/plan">See this week</a>${act.kind === 'custom' && actR ? `<a class="fp-link" href="#/plans/edit/${encodeURIComponent(actR.key)}">Edit</a>` : ''}</div></div>`;
 
     h += `<h2>Ready-made plans</h2>`;
     TPL().forEach((t) => {
@@ -474,9 +474,8 @@
       const locked = !pro && !isAct && fc && fc !== id;
       h += `<div class="card fpp-plan${isAct ? ' is-active' : ''}">
         <div class="row between" style="align-items:flex-start"><h3>${esc(t.name)}</h3>${isAct ? '<span class="chip good">Active</span>' : locked ? '<span class="chip acc">Pro</span>' : ''}</div>
-        <div class="row wrap fpp-chips-s">${rec === id ? '<span class="chip acc">Recommended for you</span>' : ''}<span class="chip">${t.daysPerWeek} days a week</span><span class="chip">${esc(EQUIP_LABEL[t.equipment] || t.equipment)}</span><span class="chip">${esc(LEVEL[t.level] || 'Beginner')}</span>${t.backFriendly ? '<span class="chip good">Back-friendly</span>' : ''}</div>
-        <p class="small fpp-blurb">${esc(t.blurb)}</p>${weekStrip(t.days)}
-        <details class="fpp-prev"><summary>See the days</summary>${daysPreview(t.days)}</details>
+        <div class="small mute fpp-meta">${rec === id ? '<b class="fpp-rec">Recommended</b> · ' : ''}${t.daysPerWeek} days · ${esc(EQUIP_LABEL[t.equipment] || t.equipment)} · ${esc(LEVEL[t.level] || 'Beginner')}${t.backFriendly ? ' · Back-friendly' : ''}</div>
+        <details class="fpp-prev"><summary>See the days</summary><p class="small fpp-blurb">${esc(t.blurb)}</p>${daysPreview(t.days)}</details>
         <div class="fpp-actions">${isAct ? '<button type="button" class="btn sm" disabled>Using this plan</button>' : `<button type="button" class="btn sm pri" data-a="use" data-id="${esc(id)}">Use this plan</button>`}<button type="button" class="btn sm ghost" data-a="copy" data-id="${esc(t.id)}">Copy and edit</button></div></div>`;
     });
 
@@ -488,7 +487,7 @@
       const isAct = act.id === r.id, dys = r.plan.days, g = !isAct ? gate(r) : null;
       h += `<div class="card fpp-plan${isAct ? ' is-active' : ''}">
         <div class="row between" style="align-items:flex-start"><h3>${esc(r.name)}</h3>${isAct ? '<span class="chip good">Active</span>' : g ? '<span class="chip acc">Pro</span>' : ''}</div>
-        ${weekStrip(dys)}<div class="small mute">${trainingDays(dys).length} training days a week</div>
+        <div class="small mute fpp-meta">${trainingDays(dys).length} training days a week</div>
         <div class="fpp-actions">${isAct ? '<button type="button" class="btn sm" disabled>Using this plan</button>' : `<button type="button" class="btn sm pri" data-a="use" data-id="${esc(r.id)}">Use this plan</button>`}<a class="btn sm" href="#/plans/edit/${encodeURIComponent(r.key)}">Edit</a><button type="button" class="btn sm ghost" data-a="del" data-id="${esc(r.id)}">Delete</button></div></div>`;
     });
     h += `<button type="button" class="btn block fpp-build" data-a="new">+ Build your own plan</button>`;
