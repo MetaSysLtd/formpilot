@@ -5,7 +5,7 @@ This replaces DESIGN-BRIEF-2.md. Round 2 (Flight F logo, Welcome, quiz, Today, D
 How to use this file:
 1. Paste **Prompt A**, then **B**, then **C** into the SAME Claude Design project as round 2 ("FormPilot logo and first-run screens"), one at a time.
 2. When all three are done, download the project zip.
-3. Start a cloud Claude Code session on MetaSysLtd/formpilot, paste **Prompt D** and attach the zip.
+3. Send the zip to Claude in the FormPilot session. Claude builds it into the app, tests it and shows you screenshots before anything goes live.
 
 Videos are not part of this. The 9 missing exercise videos get made slowly on ElevenLabs after the credits refresh (around 10 Jan 2027). Until then those exercises show the animated drawing.
 
@@ -111,61 +111,3 @@ Make the Google Play graphics in the same round 2 look, dark theme:
 
 Export each image at the exact pixel size.
 
----
-
-## Prompt D: the cloud coding session (builds all of it)
-
-Paste this into a new Claude Code cloud session on MetaSysLtd/formpilot, and attach the Claude Design project zip.
-
-```
-Build the attached Claude Design export (round 3) into FormPilot. Match the designs exactly; do not invent your own visuals. Where a design and the app's real behaviour disagree, keep the behaviour and follow the design's look.
-
-REPO AND BRANCHES
-- Repo MetaSysLtd/formpilot. Start from branch phase1-launch and create branch redesign-round3 from it.
-- Push only redesign-round3 and open a pull request into phase1-launch. NEVER push to main: main is the live app my brother uses on https://metasysltd.github.io/formpilot/ and I approve going live myself.
-- Unzip the design export into a scratch folder outside the repo. Do not commit the zip. Its PNGs are the reference for every screen. If you have no zip, stop and ask me for it.
-- Read docs/DESIGN-BRIEF-3.md (prompts A to C) to see what each design screen is for.
-
-HOW THE APP WORKS (read before changing anything)
-- Vanilla JS PWA, no build step, no framework. Each file is an IIFE that sets one window global, loaded in this order by index.html: config.js = FP_CONFIG, data.js = FP, templates.js = FP_TEMPLATES, videos.js = FP_VIDEOS, anim.js = FPAnim, profile.js = FPProfile (onboarding quiz), plans.js = FPPlans, program.js = FPProgram, personal.js = FPPersonal, support.js = FPSupport, play.js = FPPlay, ai.js = FPAI, account.js = FPAccount, ads.js = FPAds, app.js = FPApp (router and screens). twa-web-only.js is only for the four public pages. A new script goes into index.html and sw.js ASSETS.
-- All user data is in localStorage key "formpilot.v1". NEVER change its shape. Logged sets are S.sessions[date].sets[exerciseId] = [{w, r, e, t}]. Existing users (like my brother) must keep every workout and must never see the onboarding quiz.
-- Design tokens and the round 2 look are already in style.css (top section), onboard.css and workout.css. Reuse those tokens; add new ones there, not inline colours.
-- Fonts are self-hosted in fonts/. No Google Fonts, no CDNs, no new third-party hosts (CSP font-src is 'self' data: only).
-- CSP: no inline <script> blocks and no inline on*= handlers anywhere; put code in .js files. Do not edit the inline theme script at the top of index.html: vercel.json allows it only by its sha256 hash. If you really must change it, recompute the hash and update vercel.json in the same commit.
-- "Static edition": FP_CONFIG.staticEdition() in config.js is true on the GitHub Pages address (and on localhost when localStorage "formpilot.forceStatic" is "1"). In it there are no /api calls, no prices, no "Go Pro" or "See Pro", no ads, no support form (FAQ and email only), no move banner, and no account buttons (sign in, sign out, sync, export to server, delete, checkout, portal). Sign in, Pro and AI coach show "coming soon". Build the paywall, sign-in, account and coach designs, but every new screen must ask FP_CONFIG.staticEdition() and respect this (tests/static-edition.test.mjs checks every route).
-- Offline: sw.js has the CACHE name and the ASSETS precache list. Every new JS, CSS, font or icon file that index.html loads goes in ASSETS (a test checks every <script src> in index.html is listed and every listed file exists). Do NOT add .html pages (Vercel cleanUrls makes them redirects), store images or demo videos. Bump CACHE once (formpilot-v14 -> formpilot-v15).
-- Videos: demos/*.mp4 and videos.js. 32 of 41 exercises have video; the other 9 use the animated drawing (anim.js). Keep the drawing fallback and the Video / Side / Front switcher working. Do not touch the videos and do not use ElevenLabs.
-- Pages: welcome.html + landing.css (website), privacy.html, terms.html, delete-account.html. Restyle only: keep all legal wording, ids and links (tests in tests/store.test.mjs and tests/static-edition.test.mjs check exact strings). Keep <script src="config.js"></script> before <script src="twa-web-only.js"></script> on all four pages, keep every data-web-only / data-app-only block (they keep web prices out of the Android app), add no other scripts and no on*= handlers. Keep Settings > Account > Delete account working in the app, and keep /delete-account opening. No delete form on the web page.
-- Store images: capture the phone shots from the real redesigned app, not from the design PNGs, following store/screenshot-plan.md exactly (PORT=5193 AI_FAKE=1 COMP_EMAILS=shots@example.com node dev-server.mjs, open /?source=twa, 360x640 at device pixel ratio 3), framed like the design's template. Save them as store/images/phone-1.png..phone-6.png (1080x1920) and phone-1-alt.png. Make the feature graphic by editing store/feature-graphic.html (keep width 1024px and height 500px, no scripts, no external links, no price, no "free"/"best"/"#1") and export it to store/images/feature-graphic.png (1024x500). The app icon stays the current Flight F icon unless the export changes it; if it does, replace icons/icon-512.png, icon-512-maskable.png, icon-192.png, apple-touch-icon.png, favicon-32.png and favicon.svg together and list under "Needs me" that the Android app must be rebuilt. Update store/screenshot-plan.md to match.
-
-RULES FOR TEXT AND CODE
-- No emoji anywhere in the UI. No em dashes anywhere: not in UI text, code comments, CSS or docs in store/ (tests scan whole files). Use a comma, colon or full stop instead.
-- Short words, no paragraphs (follow the designs).
-- Keep the existing class names, element ids and data-* attributes (data-act, data-q, data-fpa, data-fpa-pw, data-ai, data-v, data-k, data-check, data-gstep, data-mi, data-sore, data-cardio, data-daily, data-fpe-*, data-pw, data-web-only, data-app-only) that the code and tests rely on. grep tests/ before renaming anything; if you must rename, update the code and the tests in the same commit.
-- Tap targets of at least 44 px. Contrast of at least 4.5:1 in dark and light.
-- The app version line in Settings shows the CACHE value from sw.js (for example v15).
-
-DO NOT
-- Commit secrets or keys, change payment or Play billing logic beyond its visuals, or change config values like newHomeLive.
-- Add npm dependencies to package.json. If you need a tool, fetch it into a scratch folder.
-- Build features the app does not have just because a design shows them. If a design shows something new, list it under "Needs me" instead.
-
-HOW TO WORK
-1. List every screen in the export and map each one to its route, sheet or file (#/, #/extras, #/go flow, #/plan, #/day, #/ex, #/sug, #/plans, #/plans/new, #/program, #/lib, #/progress, #/settings, #/profile, #/account, #/pro, #/coach, #/support, #/import, the sheets and modals, welcome.html, the legal pages, the store images). Write the map into docs/ROUND3-MAP.md.
-2. Run npm install once (Node 22.8 or newer). Build screen by screen. Run npm test after each group; it must stay green. Add tests for new behaviour.
-3. Check it in headless Chrome with its own --user-data-dir in a temp folder (never a real profile). Run AI_FAKE=1 COMP_EMAILS=shots@example.com node dev-server.mjs (http://localhost:5174; sign-in codes print in the terminal) so the coach, account and Pro screens show. Take screenshots at 390x844 and 375x667, dark and light, and compare each with its design PNG.
-4. Test three users:
-   a) a new visitor: welcome, quiz, plan ready, Today
-   b) an existing user with old data (onboarded true, sessions with logged sets): no quiz, history intact
-   c) static edition (localStorage "formpilot.forceStatic" = "1" on localhost): zero /api requests, no prices, no account buttons
-   Watch the console for errors.
-5. Then run a separate review with three reviewers: visual match against the PNGs, regressions and data safety, and one-handed use at the gym. Fix everything they find.
-6. Commit in small logical commits, push redesign-round3 and open the PR into phase1-launch.
-
-REPORT BACK in plain, simple English:
-- Done
-- Gaps found and fixed
-- Still pending
-- Needs me
-Include the PR link and before/after screenshots of the main screens.
-```

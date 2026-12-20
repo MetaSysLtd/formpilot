@@ -35,3 +35,9 @@ The ElevenLabs flows that hold the earlier start images:
 - pull group: `dRH2NJoe09bdXYvhpA2c`
 - legs group: `RDW3KPFAY4x4S9YoLYXR`
 - core group: `hpdSdBgyV0euU7jQR3lg`
+
+## Check on 2026-12-21
+
+- The app has 32 clips, and `videos.js` lists the same 32. Nothing downloaded is waiting to be added.
+- The ElevenLabs flows still hold 18 more clips for the 9 exercises above (bench 2, incline press 3, crossover 2, pulldown 3, face pull 3, leg press feet-high 2, rear delt fly 1, reverse fly 1, incline curl 1). All 18 failed the safety check, which is why none are in the app.
+- Credits left on 2026-12-21: about 2,800, down from about 38,000 on 12 Dec; FormPilot spent none of that. One clip costs about 5,100, so nothing more can be made until the reset on 10 Jan 2027. After the reset, make them slowly, one at a time, still with the two-reviewer check.
