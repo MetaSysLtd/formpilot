@@ -310,3 +310,18 @@ test('existing users never see the first run: their profile is added silently an
   assert.equal(S.grandfathered, true);
   assert.equal(b.modal.opened, 0);
 });
+
+test('the cloud copy arriving during the first run closes it and shows the app', () => {
+  const b = load({ staticEdition: false });
+  b.P.onboardingQuiz();
+  b.fire('fpaccount:merged');
+  assert.equal(b.modal.hidden, false, 'a merge without a finished setup keeps the first run');
+  b.S.onboarded = true;
+  b.S.sessions = { '2026-12-22': { sets: {} } };
+  b.fire('fpaccount:merged');
+  assert.equal(b.modal.hidden, true);
+  assert.equal(b.routes.length, 1, 'the screen underneath is drawn again');
+  assert.equal(b.toasts.length, 1);
+  b.fire('fpaccount:merged');
+  assert.equal(b.routes.length, 1, 'only once');
+});

@@ -15,6 +15,7 @@
   const MIGRATED_KEY = 'formpilot.migrated';
   const SIGNIN_KEY = 'formpilot.signin';
   const EDITS_KEY = 'formpilot.edits';     // per-field hashes of the last saved state (edit-time clocks)
+  const BUYING_KEY = 'formpilot.buying';   // the plan sent to checkout (this tab only)
   const LINKED_KEY = 'formpilot.linked';   // account ids this phone agreed to back up to
   const LEGACY_HOST = 'metasysltd.github.io';
   const DEFAULT_APP_URL = 'https://formpilot.metasysltd.com';
@@ -442,7 +443,9 @@
     if (r.offline) return 'You are offline. Try again when you have signal.';
     if (r.timeout) return 'The server took too long to answer. Try again.';
     if (r.status === 429) return 'Too many tries. Wait a few minutes and try again.';
-    if (code === 'payments_not_configured' || r.status === 503) return 'Payments are not switched on yet. Please try again later.';
+    if (code === 'payments_not_configured') return 'Payments are not switched on yet. Please try again later.';
+    if (code === 'email_not_configured') return 'Sign-in emails are not switched on yet. Please try again later.';
+    if (r.status === 503) return 'The server is not ready yet. Please try again later.';
     if (code === 'founders_sold_out') return 'The founders deal has sold out. Yearly is the best value now.';
     if (r.status === 401) return 'Please sign in first.';
     if (r.status === 413) return 'That is more data than the server accepts. Export a backup file instead.';
@@ -473,8 +476,10 @@
     const c = W ? lsGet(ACCT_KEY, null) : null;
     if (!isObj(c)) return { user: null, entitlement: Object.assign({}, EMPTY_ENT), checkedAt: 0, foundersLeft: null, hasBilling: false, paid: null, admin: false, store: null, playSku: null };
     const u = isObj(c.user) ? c.user : null;
-    return { user: u, entitlement: normEnt(c.entitlement), checkedAt: num(c.checkedAt), foundersLeft: typeof c.foundersLeft === 'number' ? c.foundersLeft : null, hasBilling: c.hasBilling === true, paid: normPaid(c.paid), admin: !!u && c.admin === true, store: u ? normSource(c.store) : null, playSku: u ? normSku(c.playSku) : null };
+    return { user: u, entitlement: normEnt(c.entitlement), checkedAt: num(c.checkedAt), foundersLeft: typeof c.foundersLeft === 'number' ? c.foundersLeft : null, hasBilling: c.hasBilling === true, paid: normPaid(c.paid), admin: !!u && c.admin === true, store: u ? normSource(c.store) : null, playSku: u ? normSku(c.playSku) : null, lastUid: u && u.id ? String(u.id) : typeof c.lastUid === 'string' ? c.lastUid : null };
   }
+  /** The AI chat and review on this phone belong to one person: gone on sign-out, deletion or a new account. */
+  function forgetAi() { try { if (W.FPAI && typeof W.FPAI.forget === 'function') W.FPAI.forget(); } catch (e) { /* ignore */ } }
   /** The signed-in account is an admin (ADMIN_EMAILS). Ads never show for admins. */
   const isAdmin = () => cache().admin === true;
   const user = () => cache().user;
@@ -540,6 +545,8 @@
         store: normSource(d.store),
         playSku: normSku(d.playSku),
       };
+      next.lastUid = next.user ? next.user.id : c.lastUid || null;
+      if (next.user && c.lastUid && c.lastUid !== next.user.id) forgetAi();
       const changed = canon([c.user, c.entitlement, c.foundersLeft, c.hasBilling, c.paid, c.store, c.playSku]) !== canon([next.user, next.entitlement, next.foundersLeft, next.hasBilling, next.paid, next.store, next.playSku]);
       // switching straight to another account starts sync bookkeeping over. Signing back in to the
       // same account keeps it (meta() ignores bookkeeping that belongs to a different account).
@@ -622,6 +629,7 @@
     const r = await call('POST', '/api/auth/logout', {});
     if (!r.ok && r.status !== 401) { toast(errText(r, 'Could not sign out. Try again.')); return false; }
     lsSet(ACCT_KEY, { user: null, entitlement: Object.assign({}, EMPTY_ENT), checkedAt: Date.now(), foundersLeft: cache().foundersLeft });
+    forgetAi();
     // sync bookkeeping stays: signing back in to the same account carries on from it
     ssSet(SIGNIN_KEY, null);
     flash = null;
@@ -648,6 +656,7 @@
     const r = await call('POST', '/api/billing/checkout', { plan });
     if (r.ok && r.data && typeof r.data.url === 'string' && /^https:\/\//.test(r.data.url)) {
       setPendingPlan(null);
+      ssSet(BUYING_KEY, plan);
       W.location.assign(r.data.url);
       return true;
     }
@@ -713,7 +722,15 @@
           yes.onclick = async () => {
             yes.disabled = true; yes.textContent = 'Deleting...';
             const r = await call('DELETE', '/api/account', {}, { timeout: 30000 });
-            if (!r.ok && r.status !== 401) {
+            if (r.status === 401) {
+              // signed out from another phone: nothing was deleted, so never say it was
+              closeModal();
+              await refresh();
+              toast('You were signed out, so nothing was deleted. Sign in again to delete your account.');
+              resolve(false);
+              return;
+            }
+            if (!r.ok) {
               err.textContent = errText(r, 'Could not delete your account. Nothing was deleted. Try again.'); err.hidden = false;
               yes.disabled = false; yes.textContent = 'Delete for good';
               return;
@@ -722,6 +739,7 @@
             lsSet(ACCT_KEY, { user: null, entitlement: Object.assign({}, EMPTY_ENT), checkedAt: Date.now(), foundersLeft: cache().foundersLeft });
             resetSyncMeta(null);
             if (gone) setLinked(gone.id, false);
+            forgetAi();
             closeModal();
             toast('Your account has been deleted.');
             notify();
@@ -756,7 +774,7 @@
     if (!isObj(m) || m.uid !== uid) return freshMeta(uid);
     return Object.assign(freshMeta(uid), m);
   }
-  function saveMeta(m) { lsSet(SYNC_KEY, m); }
+  function saveMeta(m) { if (!forgotten) lsSet(SYNC_KEY, m); }
   function resetSyncMeta(uid) { lsSet(SYNC_KEY, uid ? freshMeta(uid) : null); }
 
   let syncTimer = null, retryTimer = null, retryMs = 0, syncing = null, rerun = false, applying = false, gen = 0, tooBigWarned = false;
@@ -770,9 +788,9 @@
   function linkedIds() { const l = W ? lsGet(LINKED_KEY, []) : []; return Array.isArray(l) ? l.filter((x) => typeof x === 'string') : []; }
   function setLinked(uid, on) {
     if (!uid) return;
-    const l = linkedIds().filter((x) => x !== uid);
-    if (on) l.push(uid);
-    lsSet(LINKED_KEY, l.slice(-10));
+    // one account at a time: once this phone's workouts were combined with another account, going back to the
+    // first one asks again (or one person's workouts would end up in the other's backup)
+    lsSet(LINKED_KEY, on ? [uid] : linkedIds().filter((x) => x !== uid));
   }
   function hasLocalWorkouts() {
     const A = app();
@@ -792,12 +810,14 @@
   }
   /** Signed in with server Pro, but this phone has not agreed to combine its workouts yet. */
   const needsLinkConsent = () => !!(W && !isLegacyHost() && !staticEdition() && user() && serverPro() && !linkOk());
-  const syncEligible = () => !!(W && !isLegacyHost() && !staticEdition() && user() && serverPro() && linkOk());
+  let forgotten = false; // "Erase everything" was tapped: no sync and no writes until the reload
+  function forgetPhone() { forgotten = true; clearTimeout(syncTimer); clearTimeout(retryTimer); syncTimer = retryTimer = null; }
+  const syncEligible = () => !!(W && !forgotten && !isLegacyHost() && !staticEdition() && user() && serverPro() && linkOk());
 
   /** Save the app state without kicking off another sync (our own writes). */
   function saveQuiet() {
     const A = app();
-    if (!A || typeof A.save !== 'function') return;
+    if (forgotten || !A || typeof A.save !== 'function') return;
     applying = true;
     try { A.save({ fromSync: true }); } finally { applying = false; }
     // what sync wrote is not a local edit: remember it as the new starting point
@@ -827,7 +847,7 @@
     return o;
   }
   function stampEdits(S, quiet) {
-    if (!W || !isObj(S)) return false;
+    if (!W || forgotten || !isObj(S)) return false;
     const prev = lsGet(EDITS_KEY, null), cur = editHashes(S), now = Date.now();
     let any = false;
     if (!quiet && isObj(prev)) {
@@ -933,6 +953,7 @@
     const m = meta();
     m.rev = rev; m.base = base; m.baseTime = at; m.fp = fp; m.stampFp = {}; m.syncedAt = Date.now(); m.err = null; m.dirty = !!stillDirty;
     saveMeta(m);
+    if (m.uid && linkedIds().some((x) => x !== m.uid)) lsSet(LINKED_KEY, linkedIds().filter((x) => x === m.uid));
   }
   function done(res) {
     if (res.changed) {
@@ -1657,9 +1678,12 @@
       }
     }
     if (kind === 'checkout') {
-      if (!serverPro() && ok) {
+      // someone already Pro who bought another plan (monthly to lifetime): wait for that plan, not just any Pro
+      const want = ssGet(BUYING_KEY); ssSet(BUYING_KEY, null);
+      const arrived = () => serverPro() && (PLANS.indexOf(want) < 0 || entitlement().plan === want || (cache().paid || {}).plan === want);
+      if (!arrived() && ok) {
         softRerender();
-        for (let i = 0; i < 8 && !serverPro(); i++) { await sleep(i < 3 ? 2000 : 4000); await refresh(); }
+        for (let i = 0; i < 8 && !arrived(); i++) { await sleep(i < 3 ? 2000 : 4000); await refresh(); }
       }
       polling = false;
       if (serverPro()) { setPendingPlan(null); toast('You are Pro now. Thank you!'); }
@@ -1673,7 +1697,7 @@
   const api = {
     init, refresh, isPro, serverPro, grandfathered, isAdmin, user, entitlement, onChange,
     signIn, signInWithCode, signOut, startCheckout, openPortal, deleteAccount, exportCloud,
-    scheduleSync, syncNow, syncStatus, mergeState, sanitizeState, resetSyncBase, hasPreviousData, restorePrevious, stampEdits,
+    scheduleSync, syncNow, syncStatus, mergeState, sanitizeState, resetSyncBase, forgetPhone, hasPreviousData, restorePrevious, stampEdits,
     paywall, requirePro, FEATURES: Object.keys(FEATURES),
     viewAccount, viewPro, viewImport, mountAccount, mountPro, mountImport,
     maybeMigrateBanner,

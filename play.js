@@ -160,6 +160,7 @@
     const a = acct();
     try { return !!(a && typeof a.user === 'function' && a.user()); } catch (e) { return false; }
   }
+  const uid = () => { const a = acct(); try { const u = a && a.user(); return u && u.id ? String(u.id) : null; } catch (e) { return null; } };
   async function refreshAccount() {
     const a = acct();
     try { if (a && typeof a.refresh === 'function') await a.refresh(); } catch (e) { /* the cache stays */ }
@@ -244,7 +245,7 @@
     return (Array.isArray(l) ? l : []).filter((p) => isObj(p) && PLAN_OF[p.sku] && typeof p.token === 'string' && p.token.length <= 4096 && Date.now() - (Number(p.at) || 0) < PENDING_MAX_AGE).slice(-10);
   }
   function addPending(sku, token) {
-    lsSet(PENDING_KEY, pendingList().filter((p) => p.token !== token).concat([{ sku, token, at: Date.now() }]));
+    lsSet(PENDING_KEY, pendingList().filter((p) => p.token !== token).concat([{ sku, token, at: Date.now(), uid: uid() }]));
   }
   function removePending(token) {
     const rest = pendingList().filter((p) => p.token !== token);
@@ -254,7 +255,8 @@
   let retrying = false;
   async function retryPending() {
     if (retrying || !isTwa() || isOffline() || !signedIn()) return;
-    const list = pendingList();
+    // only this account's purchases: the next person to sign in on the phone must not get them
+    const me = uid(), list = pendingList().filter((p) => !p.uid || p.uid === me);
     if (!list.length) return;
     retrying = true;
     try {

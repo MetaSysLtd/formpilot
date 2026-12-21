@@ -574,6 +574,11 @@
     const turns = c && Array.isArray(c.turns) ? c.turns.map(cleanTurn).filter(Boolean) : [];
     return turns.slice(-MAX_TURNS);
   }
+  /** Remove the chat, the cached review and the consent from this phone (sign-out, another account, erase). */
+  function forget() {
+    try { [CHAT, STORE].forEach((k) => W().localStorage.removeItem(k)); } catch (e) { /* no storage */ }
+    words.text = ''; words.out = null;
+  }
   function saveChat(turns) { lsSet(CHAT, { v: 1, turns: turns.slice(-MAX_TURNS) }); }
   function addTurn(t) { const turns = chat(); const c = cleanTurn(Object.assign({ id: newId(), at: Date.now() }, t)); if (c) turns.push(c); saveChat(turns); return c; }
   function dropTurn(id) { saveChat(chat().filter((t) => t.id !== id)); }
@@ -1255,7 +1260,7 @@
 
   // ---------------- interface ----------------
   const api = {
-    refresh, status, enabled, open,
+    refresh, status, enabled, open, forget,
     viewCoach, mountCoach, coachTile,
     reviewCard, mountReview,
     wordsCard, mountWords, parse,

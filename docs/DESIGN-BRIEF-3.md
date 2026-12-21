@@ -83,7 +83,7 @@ Keep it short and visual: headlines of 6 words or fewer, one line under each, no
 1. **Home page (welcome):**
    - Top nav: How it works, Safety, Pricing, FAQ and "Open the app" (a menu button on mobile).
    - Hero: Flight F logo, "Train safely. Get stronger.", one line, an "Open the app" button, a "Get it on Google Play" badge slot (hidden until the store listing is live), and a phone showing the real Today screen.
-   - 3 benefits, each with a real app screen: video for every move, a plan that protects your back, the Something hurts button.
+   - 3 benefits, each with a real app screen: a demo for every move, a plan that protects your back, the Something hurts button.
    - AI coach (Pro): one phone and one line.
    - Pricing: Free vs Pro as 2 simple cards, with space for real prices. (This block is hidden inside the Android app.)
    - FAQ: 5 questions, collapsed.
@@ -102,7 +102,7 @@ Make the Google Play graphics in the same round 2 look, dark theme:
 1. **Feature graphic, 1024 x 500:** logo, "Train safely. Get stronger." and one phone showing Today. No prices, and no "best", "#1" or "free" (Google rules).
 2. **Screenshot frame template, 1080 x 1920:** a simple frame with a 3 to 5 word caption above a phone screen. Show it filled with these 6 screens from this project (the real app captures replace them later, because Google wants real screens):
    - "Today's workout, ready" (Today)
-   - "Real video for every move" (During a set)
+   - "A demo for every move" (During a set)
    - "Built to protect your back" (Your plan is ready)
    - "Pain button, clear next step" (Something hurts result)
    - "See your progress" (Progress)

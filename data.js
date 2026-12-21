@@ -835,7 +835,7 @@
       setup: ['Knee joint lined up with the machine pivot.', 'Pad just above the ankles, back against the seat.'],
       move: ['Extend for 2 s to just short of lockout.', 'Squeeze 1 s.', 'Lower for 3 s.'],
       feel: 'Front of the thigh only.',
-      cautions: [C('No kicking the weight up.'), C('Stay light on purpose after your last session.'), C('Capped at 15–20 kg until you raise it in Settings.')],
+      cautions: [C('No kicking the weight up.'), C('Start light on purpose and add weight slowly.'), C('Capped at 15–20 kg until you raise it in Settings.')],
       demo: 'leg extension machine form',
     },
     leg_curl: {
@@ -862,7 +862,7 @@
       setup: ['Feet hip-width, toes straight.', 'Fingertips on a wall for balance.'],
       move: ['Rise for 2 s.', 'Pause 1 s at the top.', 'Lower for 3 s until the foot is flat.'],
       feel: 'Calves.',
-      cautions: [C('Keep it at 2 × 15 for now. 90 reps in one go is what wrecked your calves before.'), C('Bodyweight only until you raise it in Settings.')],
+      cautions: [C('Keep it at 2 × 15 to start. Calves get very sore when you do too many too soon.'), C('Bodyweight only until you raise it in Settings.')],
       demo: 'standing calf raise bodyweight form',
     },
     dead_bug: {
@@ -878,7 +878,7 @@
       name: 'Push-ups', muscle: 'Chest, shoulders, triceps', equip: 'Floor (knees if needed)',
       sets: 3, reps: [0, 0], amrap: true, start: null, rest: 60, tempo: [2, 0.5, 2], anim: A.push_up,
       setup: ['Hands slightly wider than the shoulders, fingers forward.', 'Straight line from heels to head.', 'Core braced, glutes squeezed.'],
-      move: ['Lower for 2 s with elbows about 45° from the body, chest to just above the floor.', 'Press up for 2 s.', 'Stop each set 2 reps short of max — keep Friday’s chest fresh.'],
+      move: ['Lower for 2 s with elbows about 45° from the body, chest to just above the floor.', 'Press up for 2 s.', 'Stop each set 2 reps short of max.'],
       feel: 'Chest, shoulders, triceps.',
       cautions: [C('End the set when the hips sag or the lower back arches.', true), C('Warm the wrists up first.')],
       demo: 'push up proper form',

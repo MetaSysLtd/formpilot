@@ -486,8 +486,8 @@
         <p class="fpo-lead">A personal trainer that protects your back.</p>
         <ul class="fpo-points">
           <li>${svg('calCheck', 20)}<span>Today's workout, ready</span></li>
-          <li>${svg('play', 20)}<span>Video for every move</span></li>
-          <li>${svg('shield', 20)}<span>Pain button, safer swaps</span></li>
+          <li>${svg('play', 20)}<span>A demo for every move</span></li>
+          <li>${svg('shield', 20)}<span>A pain button in every workout</span></li>
         </ul>
         <button type="button" class="fpo-cta" data-q="next">Get started</button>
         <button type="button" class="fpo-link" data-q="sheet" data-v="back">I already use FormPilot</button>
@@ -637,7 +637,19 @@
 
     // "I already use FormPilot": leave the first run for a screen of the app, and come back to it if this
     // phone is still not set up when the person moves on (a backup or the cloud copy usually sets it up).
-    function closeFlow() { closeModal(); box = null; }
+    function closeFlow() {
+      try { window.removeEventListener('fpaccount:merged', onMerged); } catch (e) { /* no window events */ }
+      closeModal(); box = null;
+    }
+    // The phone's storage was cleared but the sign-in is still there (Safari does this after a week without a
+    // visit): the first run opened before the cloud copy came back. Once it is here, step aside for it.
+    function onMerged() {
+      const S = state();
+      if (!box || !S || S.onboarded !== true) return;
+      closeFlow();
+      rerouteApp();
+      toast('Welcome back. Your workouts are here.');
+    }
     function leave(hash) {
       closeFlow();
       watchReturn();
@@ -713,6 +725,7 @@
       box.onkeydown = onKey;
       go(0);
     });
+    try { window.addEventListener('fpaccount:merged', onMerged); } catch (e) { /* no window events */ }
     return true;
   }
 
@@ -877,7 +890,7 @@
           const on = p.focus.indexOf(k) >= 0;
           return `<button type="button" class="fpf-chip${on ? ' on' : ''}" aria-pressed="${on}" data-pf-focus="${k}">${on ? '✓ ' : ''}${esc(label)}</button>`;
         }).join('')}</div></div>
-      <div class="card fpf"><h3>When you train</h3><div class="small mute">Today shows your planned time. Early sessions get a longer warm-up.</div>
+      <div class="card fpf"><h3>When you train</h3><div class="small mute">Early sessions get a longer warm-up.</div>
         <div class="fpf-grid3" role="radiogroup" aria-label="Training time">${TIMES.map(([k, label, def]) => {
           const on = p.trainTime === k;
           return `<button type="button" role="radio" aria-checked="${on}" class="fpf-slot${on ? ' on' : ''}" data-pf-key="trainTime" data-v="${k}"><b>${esc(label)}</b><span>${esc(fmt12(def))}</span></button>`;

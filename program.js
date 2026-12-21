@@ -896,7 +896,9 @@
     // a preview built from an older profile is dropped, so it can never be saved by mistake
     if (ui.result && ui.sig !== profileSig(p)) resetUi();
     if (ui.stage === 'preview' && ui.result) return `<div class="fpg" id="fpg">${top}${previewHtml(ui.result)}</div>`;
-    const fresh = !p || !p._u;
+    // the first run saves its answers without an edit time (_u 0), so look at onboarded too
+    const a = APP(), S = a && typeof a.S === 'function' ? a.S() : null;
+    const fresh = !p || (!p._u && !(S && S.onboarded && S.grandfathered === false));
     return `<div class="fpg" id="fpg">${top}<h1>Build my program</h1>
       <div class="mute">A full plan made for you: your goal, days, time, equipment, limits, focus areas and typical energy. You can edit it afterwards.</div>
       ${fresh ? '<div class="infocard small">Check your profile first, so the plan matches your goal and the days you can train. You can still build one now.</div>' : ''}

@@ -35,7 +35,7 @@
 
   const FAQ = [
     ['Does it work offline?', 'Yes. Once FormPilot has opened with signal, your plan, logging, timers and drawings work without signal. Video demos need signal the first time they play.'],
-    ['How do I cancel Pro?', 'Go to Settings, then Account, then Manage billing. You can cancel there at any time. Pro keeps working until the end of the period you paid for.'],
+    ['How do I cancel Pro?', 'Go to Settings, then Account, then Manage billing. If you bought Pro in the Android app, the button there says Manage or cancel in Google Play. You can cancel at any time. Pro keeps working until the end of the period you paid for.'],
     ['How do I move to a new phone?', 'With Pro, sign in on the new phone with the same email and your data comes back from the backup. Without Pro, use Settings, then Export backup on the old phone, and Import on the new one.'],
     ['How do I change my plan?', 'Open the Plan tab. You can switch to another plan, build your own, or edit one you made. Your logged workouts stay.'],
     ['Is this medical advice?', 'No. FormPilot is a training guide, not medical advice. Stop if you feel sharp pain, numbness or tingling, and tap Something hurts. Ask a doctor or physio if pain keeps coming back.'],

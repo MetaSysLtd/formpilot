@@ -25,7 +25,21 @@
   const pad = (n) => String(n).padStart(2, '0');
   const keyOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const fromKey = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
-  const todayKey = () => keyOf(new Date());
+  // A workout that runs past midnight stays on the day it started: until 4 am, and for 90 minutes after the
+  // last thing logged (a set, or pain reported), "today" is still yesterday, unless the new day has sets of its own.
+  const LATE_MS = 90 * 60000;
+  function lastActive(s) {
+    let t = 0;
+    Object.values((s && s.sets) || {}).forEach((a) => (Array.isArray(a) ? a : []).forEach((x) => { if (x && x.t > t) t = x.t; }));
+    ((s && Array.isArray(s.pain) && s.pain) || []).forEach((x) => { if (x && x.t > t) t = x.t; });
+    return t;
+  }
+  function todayKey() {
+    const d = new Date(), k = keyOf(d);
+    if (d.getHours() >= 4 || !S || !S.sessions || lastActive(S.sessions[k])) return k;
+    const y = addDays(k, -1), gap = d.getTime() - lastActive(S.sessions[y]);
+    return gap >= 0 && gap < LATE_MS ? y : k;
+  }
   const addDays = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return keyOf(d); };
   const daysBetween = (a, b) => Math.round((fromKey(b) - fromKey(a)) / 86400000);
   const mondayOf = (k) => { const d = fromKey(k); const off = (d.getDay() + 6) % 7; d.setDate(d.getDate() - off); return keyOf(d); };
@@ -76,8 +90,13 @@
       SIG[k] = { sig, u: s.u };
     });
   }
+  // "Erase everything": all workout data on this phone, including the spare copy from the last import, the sync
+  // bookkeeping (a stale copy made the emptied phone look freshly edited, and win over the cloud) and the AI chat.
+  const ERASE = [KEY, KEY + '.bak', 'formpilot.sync', 'formpilot.edits', 'formpilot.ai', 'formpilot.aichat', 'formpilot.planDraft', 'formpilot.supportDraft'];
+  let erased = false; // set just before the reload: nothing may write the old data back
   /** Save state. opts.fromSync: account.js writing merged data (no stamps, no new sync). */
   function save(opts) {
+    if (erased) return;
     const fromSync = !!(opts && opts.fromSync), now = Date.now();
     stampSessions(fromSync, now);
     if (!fromSync) S.updatedAt = now;
@@ -138,7 +157,8 @@
   }
   function cardioMinutes(ex, item) {
     if (item && item.dayMinutes) return item.dayMinutes; // already adjusted for today's energy
-    let m = (item && item.minutes) || ex.minutes || 10;
+    if (item && item.minutes) return item.minutes; // the person's own plan says how long: no weekly ramp, no ceiling
+    let m = ex.minutes || 10;
     if (ex.minutesWeeklyAdd) m = Math.min(ex.minutesMax || 99, m + ex.minutesWeeklyAdd * (week() - 1));
     return m;
   }
@@ -166,46 +186,55 @@
   function cautionsFor(ex) {
     const cap = capFor(ex);
     return ex.cautions.map((c) => {
-      if (!/^Capped at /.test(c.t)) return Object.assign({}, c, { t: kgText(c.t) });
+      if (!/^(Capped at |Bodyweight only until )/.test(c.t)) return Object.assign({}, c, { t: kgText(c.t) });
       if (cap === null || cap === undefined) return null;
-      return Object.assign({}, c, { t: `Capped at ${capText(cap)} until you raise it in Settings.` });
+      return Object.assign({}, c, { t: `${cap ? `Capped at ${capText(cap)}` : 'Bodyweight only'} until you raise it in Settings.` });
     }).filter(Boolean);
   }
   function roundTo(w, step) { return Math.round(w / step) * step; }
-  function defaultWeight(exId, item) {
+  function defaultWeight(exId) {
     const ex = X[exId];
     if (!usesWeight(ex)) return 0;
-    if (item && item.lighter) {
-      const mon = history(exId, todayKey()).filter((h) => fromKey(h.date).getDay() === 1).pop();
-      if (mon) { const top = Math.max(...mon.sets.map((s) => s.w || 0)); if (top) return roundTo(top * item.lighter, ex.inc || 2.5); }
-    }
     let w = ex.start;
     if (ex.week2Start && week() >= 2) w = ex.week2Start;
     return w;
   }
+  // The plan's lighter day (Friday chest press at about 90%) takes its weight from the last normal day, and never
+  // sets the weight for the next normal day (or the weights would creep down week after week).
+  function normalDays(exId, list) {
+    const light = [0, 1, 2, 3, 4, 5, 6].filter((d) => dayItems(d).some((it) => it.ex === exId && it.lighter));
+    if (!light.length) return list;
+    const dowOf = (k) => { const s = S.sessions[k]; return s && typeof s.dow === 'number' ? s.dow : fromKey(k).getDay(); };
+    return list.filter((h) => !light.includes(dowOf(h.date)));
+  }
   function prefill(exId, idx, item) {
     const ex = X[exId];
-    const prev = history(exId, todayKey()).pop();
+    const all = history(exId, todayKey()), normal = normalDays(exId, all);
+    const prev = normal.length ? normal[normal.length - 1] : all[all.length - 1];
     const lastSet = prev && (prev.sets[idx] || prev.sets[prev.sets.length - 1]);
-    let w = lastSet ? lastSet.w : defaultWeight(exId, item);
-    if (item && item.lighter && !lastSet) w = defaultWeight(exId, item);
+    let w = lastSet ? lastSet.w : defaultWeight(exId);
+    // bodyweight in week 1 as told, then the plan's first real weight (hip thrust)
+    if (lastSet && !lastSet.w && ex.week2Start && week() >= 2 && prev.date < addDays(S.startDate, 7)) w = ex.week2Start;
     let r = lastSet ? lastSet.r : (ex.amrap ? 10 : repsOf(ex, item)[0] || 10);
     // weekly review: a chosen weight for the next workout of this exercise, or an easier week (10% lighter
     // than the last weight from before it, rounded down to the exercise's step; FPAI.reviewWeight). The
     // safety cap below still wins.
     const adj = usesWeight(ex) ? aiAdj(exId) : null;
     if (adj) w = tryMod('FPAI', (A) => A.reviewWeight(w, ex.inc || 2.5, prev ? prev.date : null, adj), w);
+    if (item && item.lighter && normal.length && w > 0) { const inc = ex.inc || 2.5; w = Math.max(0, Math.min(roundTo(w * item.lighter, inc), w - inc)); }
     const cap = capFor(ex); if (cap !== null && cap !== undefined && w > cap) w = cap;
     return { w, r };
   }
   function progression(exId, item) {
     const ex = X[exId]; if (!usesWeight(ex) || ex.amrap || isCardio(ex)) return null;
-    const h = history(exId, todayKey()).slice(-2);
+    if (item && item.lighter) return null;
+    const h = normalDays(exId, history(exId, todayKey())).slice(-2);
     if (h.length < 2) return null;
     const top = repsOf(ex, item)[1];
     const hit = h.every((s) => s.sets.length >= planSetsFor(s.date, ex, item) && s.sets.every((x) => x.r >= top && x.e !== 0));
     if (!hit) return null;
     const lastW = Math.max(...h[1].sets.map((s) => s.w || 0));
+    if (!lastW && !ex.start) return null; // a bodyweight move (calf raise): adding weight is the person's own choice
     const next = Math.round((lastW + (ex.inc || 1)) * 100) / 100;
     const cap = capFor(ex);
     if (cap !== null && cap !== undefined && next > cap) return { capped: true, cap, lastW };
@@ -295,7 +324,7 @@
     opts = opts || {};
     stopTimer(true);
     audio(); preloadVoice();
-    timer = { end: Date.now() + secs * 1000, total: secs, title, sides: opts.sides ? 2 : 1, side: 1, next: opts.next || '', onDone: opts.onDone };
+    timer = { end: Date.now() + secs * 1000, total: secs, title, sides: opts.sides ? 2 : 1, side: 1, next: opts.next || '', onDone: opts.onDone, t0: Date.now(), held: 0, paused: 0 };
     const sh = $('#sheet'); sh.hidden = false; document.body.classList.add('sheet-open');
     renderTimer(); timer.iv = setInterval(tickTimer, 250);
   }
@@ -328,12 +357,28 @@
     $$('#sheet [data-t]').forEach((b) => (b.onclick = () => {
       const v = b.dataset.t;
       if (v === 'hurt') return painFlow();
-      if (v === 'skip') return stopTimer();
+      if (v === 'skip') return doneEarly();
       timer.end += Number(v) * 1000; timer.total = Math.max(timer.total + Number(v), 5); timer.drawn = null; renderTimer();
     }));
   }
+  // "Done" before the time is up: onDone gets the seconds really done. Under 5 seconds counts as a wrong tap.
+  function doneEarly() {
+    const t = timer; if (!t) return;
+    const secs = Math.round((Date.now() - t.t0 - t.held) / 1000);
+    stopTimer();
+    if (t.onDone && secs >= 5) t.onDone(secs);
+  }
+  // cardio minutes from a timer: the plan's when it ran to the end, else the minutes really done (0: too short to log)
+  function timedMins(plan, secs) {
+    if (secs === undefined) return plan;
+    if (secs < 60) { toast('Under a minute, so nothing was logged'); return 0; }
+    return Math.round(secs / 60);
+  }
+  // the pain form freezes the clock, so no timer can end, cover the form or log anything while it is open
+  function pauseTimer() { if (timer && !timer.paused) timer.paused = Date.now(); }
+  function resumeTimer() { if (!timer || !timer.paused) return; const d = Date.now() - timer.paused; timer.end += d; timer.held += d; timer.paused = 0; tickTimer(); }
   function tickTimer() {
-    if (!timer) return;
+    if (!timer || timer.paused) return;
     const left = (timer.end - Date.now()) / 1000;
     if (timer.total >= 30 && left <= 10.2 && left > 9 && !timer.t10) { timer.t10 = 1; speak('ten', 'Ten seconds'); }
     if (left <= 3.2 && left > 0 && !timer['b' + Math.ceil(left)]) { timer['b' + Math.ceil(left)] = 1; beep(660, 0.08, 0.15); }
@@ -473,7 +518,7 @@
     if (m && !m.hidden) return;
     const y = window.scrollY; route(); requestAnimationFrame(() => window.scrollTo(0, y));
   });
-  const curDow = () => { const s = peekSession(); return s ? s.dow : new Date().getDay(); };
+  const curDow = () => { const s = peekSession(); return s ? s.dow : fromKey(todayKey()).getDay(); };
 
   // ---------------- TODAY ----------------
   // Round 2 look (V2_Today, V2_DuringSet): line icons, the Flight F mark and the thin motion-path graphic.
@@ -607,7 +652,7 @@
   }
   // "MONDAY · WEEK 1" with the small mark on the right
   function todayHead(dow) {
-    const t = new Date().getDay();
+    const t = fromKey(todayKey()).getDay();
     return `<div class="fp-head"><div class="fp-label">${DAYF[t]}${dow !== t ? ` · ${DAYN[dow]} plan` : ''} · Week ${week()}</div>${markSvg(26)}</div>`;
   }
   // the one big card: label, big number, small line, round button
@@ -687,6 +732,7 @@
     }
     h += quietRow(m);
     const fin = finishLink(m);
+    if (!started && !s.done && dow !== fromKey(m.k).getDay()) h += '<div class="fp-after"><button type="button" class="fp-textbtn" data-act="undoday">Go back to today’s own plan</button></div>';
     return h + (fin ? `<div class="fp-after">${fin}</div>` : '') + '</div>';
   }
   // a quiet way to finish once something is done today (a set, the cardio, a stretch); the guided flow ends there too
@@ -705,7 +751,7 @@
   }
   // rest day: the same layout, calmer
   function viewRestToday(m) {
-    const nx = nextTraining(new Date().getDay());
+    const nx = nextTraining(fromKey(todayKey()).getDay());
     let h = `<h1 class="fp-h1">Rest day</h1>`;
     if (m.cool) {
       const doneN = m.cool.items.filter((_, i) => m.s.checks['k' + i]).length, all = doneN === m.cool.items.length;
@@ -739,7 +785,7 @@
       // check-in: soreness, then energy (FPPersonal), with its notes in one quiet line
       h += `<div class="section-h"><h2>Check-in</h2></div>`;
       if (s.soreness === null) h += `<div class="fp-q">How sore are you today?</div>${sorePills()}`;
-      else h += `<div class="fp-kv"><span>Soreness</span><b>${esc(SORE[s.soreness - 1] || '')}</b></div>`;
+      else h += `<div class="fp-kv"><span>Soreness</span><span><b>${esc(SORE[s.soreness - 1] || '')}</b> <button type="button" class="fp-textbtn" data-act="resore">Change</button></span></div>`;
       if (s.soreness === 4) h += `<div class="yellowcard small"><b>Very sore today:</b> go about 20% lighter, skip the finisher, and stop any exercise that makes it worse.</div>`;
       h += tryMod('FPPersonal', (P) => P.checkinCard(s, { notes: false }), '') || '';
       const notes = m.adj ? tryMod('FPPersonal', (P) => P.notesFor(m.adj, m), null) || m.adj.notes || [] : [];
@@ -1111,7 +1157,7 @@
     if (isCardio(ex)) {
       const mins = cardioMinutes(ex, item), l = logged[0];
       return `<div class="fp-exlog"><div class="fp-exhead"><div><div class="fp-exbig">${mins}${ex.minutesMax && !ex.minutesWeeklyAdd ? '–' + ex.minutesMax : ''} <small>min</small></div>
-        <div class="fp-dots"><span>${l ? `Logged: ${esc(l.r)} min` : ex.minutesWeeklyAdd ? `+${ex.minutesWeeklyAdd} min a week, max ${ex.minutesMax}` : 'Easy and steady'}</span></div></div>
+        <div class="fp-dots"><span>${l ? `Logged: ${esc(l.r)} min` : ex.minutesWeeklyAdd && !(item && item.minutes) ? `+${ex.minutesWeeklyAdd} min a week, max ${ex.minutesMax}` : 'Easy and steady'}</span></div></div>
         ${miniStep('r', l ? l.r : mins, 'min', 'minutes', 'decimal')}</div>
         <button type="button" class="fp-link" data-act="logset">${l ? 'Change the minutes' : 'Log without the timer'}</button><!--guide--></div>`;
     }
@@ -1272,7 +1318,7 @@
       else {
         exChart = `<div class="small mute">${usesWeight(ex) ? `Top weight (${units()}), solid · ` : ''}Best reps, dashed</div>` +
           lineChart(hist.map((hh) => ({ x: hh.date.slice(5), y: usesWeight(ex) ? fromKg(Math.max(...hh.sets.map((x) => x.w || 0))) || 0 : Math.max(...hh.sets.map((x) => x.r || 0)), y2: Math.max(...hh.sets.map((x) => x.r || 0)) })), { y2: usesWeight(ex) });
-        exChart += `<table style="margin-top:8px"><tr><th>Date</th><th>Sets</th><th>Volume (${units()})</th></tr>${hist.slice(-6).reverse().map((hh) => `<tr><td>${niceDate(hh.date)}</td><td>${hh.sets.map((x) => esc((x.w ? fmtW(x.w, { unit: false }) + '×' : '') + x.r) + (x.e === 0 ? '⚠' : '')).join(', ')}</td><td>${Math.round(wv(hh.sets.reduce((a, x) => a + (x.w || 0) * (x.r || 0), 0)))}</td></tr>`).join('')}</table>`;
+        exChart += `<table style="margin-top:8px"><tr><th>Date</th><th>Sets</th><th>Volume (${units()})</th></tr>${hist.slice(-6).reverse().map((hh) => `<tr><td>${niceDate(hh.date)}</td><td>${hh.sets.map((x) => esc((x.w ? fmtW(x.w, { unit: false }) + '×' : '') + x.r) + (x.e === 0 ? '⚠' : '')).join(', ')}</td><td>${Math.round(wv(hh.sets.reduce((a, x) => a + (x.w || 0) * (x.r || 0) * (ex.each ? 2 : 1), 0)))}</td></tr>`).join('')}</table>`;
       }
     }
     const older = !pro && keys.some((k) => k < from && attended(S.sessions[k]));
@@ -1375,15 +1421,17 @@
     // the exercise on screen: the exercise page, or the set screen of the guided workout
     let exId = location.hash.startsWith('#/ex/') ? decodeURIComponent(location.hash.split('/')[2]) : location.hash.startsWith('#/go') ? goEx : null;
     if (exId && !X[exId]) exId = null;
+    pauseTimer();
     modal(`<h2>Something hurts</h2><div class="small mute" style="margin-bottom:10px">${exId ? 'During: <b>' + esc(X[exId].name) + '</b>' : 'Tell me where and what it feels like.'}</div>
       <h3>Where?</h3><div class="grid2" id="pwhere">${[['back', 'Lower back'], ['joint', 'A joint (knee, shoulder, elbow, wrist, hip)'], ['neck', 'Neck'], ['muscle', 'In the muscle I’m training']].map(([v, l]) => `<button class="opt" data-w="${v}"><b>${l}</b></button>`).join('')}</div>
       <h3 style="margin-top:12px">What does it feel like?</h3><div class="grid2" id="pwhat">${[['sharp', 'Sharp / stabbing'], ['numb', 'Numbness or tingling'], ['dull', 'Dull ache or tight'], ['burn', 'Muscle burn']].map(([v, l]) => `<button class="opt" data-k="${v}"><b>${l}</b></button>`).join('')}</div>
       <div class="row" style="margin-top:14px"><button class="btn ghost grow" data-x="cancel">Cancel</button><button class="btn pri grow" data-x="go" disabled>Get advice</button></div>`, (m) => {
+      m.dataset.sticky = '1';
       let where = null, what = null;
       const upd = () => { $$('[data-w]', m).forEach((b) => b.classList.toggle('badopt', b.dataset.w === where)); $$('[data-k]', m).forEach((b) => b.classList.toggle('badopt', b.dataset.k === what)); $('[data-x=go]', m).disabled = !(where && what); };
       $$('[data-w]', m).forEach((b) => (b.onclick = () => { where = b.dataset.w; upd(); }));
       $$('[data-k]', m).forEach((b) => (b.onclick = () => { what = b.dataset.k; upd(); }));
-      $('[data-x=cancel]', m).onclick = closeModal;
+      $('[data-x=cancel]', m).onclick = () => { closeModal(); resumeTimer(); };
       $('[data-x=go]', m).onclick = () => painResult(where, what, exId);
     });
   }
@@ -1393,10 +1441,12 @@
     const doctor = `<p><b>Recommendation: see a doctor or physiotherapist</b> if it's sharp, doesn't settle within a few days, or you have numbness, tingling or weakness. Get urgent help for numbness around the groin or any loss of bladder/bowel control.</p>`;
     let html;
     if (where === 'back' && what !== 'burn') {
+      stopTimer(true);
       s.mode = 'stopped'; s.stopAt = Date.now(); logEvent('stop_session', { where, what, ex: exId });
       html = `<h2>Stop the whole session</h2><p>Lower-back pain means we end today's workout now. Don't push through it. That's how a small strain becomes a long one.</p><ul><li>Walk gently if it feels OK; avoid bending and lifting today.</li><li>Lie on your back with knees bent if that eases it.</li></ul>${doctor}`;
       buzz([200, 100, 200]); speak('pain');
     } else if (what === 'sharp' || what === 'numb' || (where === 'joint' && what !== 'burn') || where === 'neck' && what !== 'burn') {
+      stopTimer(true);
       if (exId) { s.stopExAt = Object.assign({}, s.stopExAt, { [exId]: Date.now() }); } if (exId) s.stopped[exId] = `Stopped: ${what === 'numb' ? 'numbness/tingling' : what + ' pain'} in ${where === 'joint' ? 'a joint' : where}. Skip it for today.`;
       logEvent('stop_exercise', { where, what, ex: exId });
       buzz([200, 100, 200]); speak('pain');
@@ -1405,7 +1455,7 @@
       html = `<h2>That sounds like normal training</h2><p>A muscle burn or mild ache in the muscle you're working is expected. Keep going carefully:</p><ul><li>Drop the weight about 10–20%.</li><li>Keep 2–3 reps in reserve.</li><li>If it turns sharp, spreads, or you feel numbness, press this button again.</li></ul>`;
     }
     save();
-    modal(html + `<button class="btn pri block" style="margin-top:10px" id="pok">OK</button>`, (m) => { m.dataset.sticky = '1'; $('#pok', m).onclick = () => { closeModal(); route(); }; });
+    modal(html + `<button class="btn pri block" style="margin-top:10px" id="pok">OK</button>`, (m) => { m.dataset.sticky = '1'; $('#pok', m).onclick = () => { closeModal(); resumeTimer(); route(); }; });
   }
 
   // ---------------- mount: wire events ----------------
@@ -1482,7 +1532,7 @@
     return list.length;
   }
   function failureModal(after) {
-    modal(`<h2>Failure flagged</h2><p>Your plan says <b>never train to failure</b>. Stop every set with about 2 reps left. Going to failure is what leaves you too sore to train for days.</p><ul><li>Next set: drop the weight about 10%, or stop 2 reps earlier.</li><li>If anything hurts sharply, use the “Something hurts” button.</li></ul><button class="btn pri block" id="fok">Got it</button>`, (m) => { $('#fok', m).onclick = () => { closeModal(); if (after) after(); }; });
+    modal(`<h2>Failure flagged</h2><p>Your plan says <b>never train to failure</b>. Stop every set with about 2 reps left. Going to failure is what leaves you too sore to train for days.</p><ul><li>Next set: drop the weight about 10%, or stop 2 reps earlier.</li><li>If anything hurts sharply, use the “Something hurts” button.</li></ul><button class="btn pri block" id="fok">Got it</button>`, (m) => { m.dataset.sticky = '1'; $('#fok', m).onclick = () => { closeModal(); if (after) after(); }; });
   }
   function mountLog(exId, item) {
     const ex = X[exId], root = $('.fp-exlog'); if (!ex || !root) return;
@@ -1545,7 +1595,7 @@
       const list = k[0] === 'w' ? m.warm : m.cool; const it = list && list.items[Number(k.slice(1))]; if (!it) return;
       startTimer(it.secs, it.name, { sides: sidesFrom(it.dose), onDone: () => { const s = session(); s.checks[k] = true; save(); route(); restoreScroll(); } });
     }));
-    $$('[data-cardio]', app).forEach((btn) => (btn.onclick = () => { const mins = Number(btn.dataset.cardio); keepAwake(); startTimer(mins * 60, 'Cardio', { onDone: () => { const s = session(); if (p === 'ex') { s.sets[a] = [{ w: 0, r: mins, e: 2, t: Date.now() }]; s.checks['c_' + a] = true; } else s.checks.cardio = true; save(); route(); } }); }));
+    $$('[data-cardio]', app).forEach((btn) => (btn.onclick = () => { const mins = Number(btn.dataset.cardio); keepAwake(); startTimer(mins * 60, 'Cardio', { onDone: (secs) => { const got = timedMins(mins, secs); if (!got) return; const s = session(); if (p === 'ex') { s.sets[a] = [{ w: 0, r: got, e: 2, t: Date.now() }]; s.checks['c_' + a] = true; } else s.checks.cardio = true; save(); route(); } }); }));
     $$('[data-daily]', app).forEach((btn) => (btn.onclick = () => { const k = todayKey(); S.daily[k] = S.daily[k] || {}; S.daily[k][btn.dataset.daily] = !S.daily[k][btn.dataset.daily]; save(); route(); restoreScroll(); }));
     $$('[data-sore]', app).forEach((btn) => (btn.onclick = () => {
       const s = session(), v = Number(btn.dataset.sore); s.soreness = v; if (v === 5) { s.mode = 'light'; logEvent('light_day', { soreness: v }); }
@@ -1626,7 +1676,7 @@
     exhold() {
       if (!exCtx || !X[exCtx.exId]) return;
       const ex = X[exCtx.exId], inp = $('[data-mi=r]'), secs = Math.max(5, Number(inp && inp.value) || repsOf(ex, exCtx.item)[1] || 30);
-      startTimer(secs, `${ex.name} · hold`, { onDone: () => { const i2 = $('[data-mi=r]'); if (i2) i2.value = secs; toast('Time! Now tap Log set.'); } });
+      startTimer(secs, `${ex.name} · hold`, { onDone: (got) => { const i2 = $('[data-mi=r]'); if (i2) i2.value = got || secs; toast('Time! Now tap Log set.'); } });
     },
     godone() { goDone(); },
     gonext() { const m = todayModel(), i = G ? G.i : exCtx && Number(exCtx.idx) || 0, j = nextIdx(m, i); G = null; go(j < 0 ? '#/go/done' : '#/go/' + j); },
@@ -1645,11 +1695,11 @@
       if (isCardio(ex)) {
         const mins = Math.max(1, Number(G.r) || 1);
         keepAwake();
-        startTimer(mins * 60, 'Cardio', { onDone: () => { logCardio(session(), exId, mins); goAfterExercise(todayModel(), i, ex, false); } });
+        startTimer(mins * 60, 'Cardio', { onDone: (secs) => { const got = timedMins(mins, secs); if (!got) return; logCardio(session(), exId, got); goAfterExercise(todayModel(), i, ex, false); } });
         return;
       }
       const secs = Math.max(5, Number(G.r) || 30);
-      startTimer(secs, `${ex.name} · hold`, { onDone: () => { if (G && G.exId === exId) { G.r = secs; toast('Time! How hard was it?'); goDone(); } } });
+      startTimer(secs, `${ex.name} · hold`, { onDone: (got) => { if (G && G.exId === exId) { G.r = got || secs; toast('Time! How hard was it?'); goDone(); } } });
     },
     gojump() {
       const m = todayModel(), s = m.s;
@@ -1660,6 +1710,8 @@
       });
     },
     unstop() { const s = session(); s.mode = 'normal'; s.resumeAt = Date.now(); save(); route(); },
+    resore() { const s = session(); s.soreness = null; save(); route(); restoreScroll(); },
+    undoday() { const s = session(); s.dow = fromKey(todayKey()).getDay(); save(); route(); },
     unlight() { const s = session(); s.mode = 'normal'; s.soreness = 4; save(); route(); },
     unstopEx() { const s = session(); delete s.stopped[exCtx.exId]; s.resumeExAt = Object.assign({}, s.resumeExAt, { [exCtx.exId]: Date.now() }); save(); route(); },
     pickday() {
@@ -1700,7 +1752,7 @@
     reset() {
       const synced = !!tryMod('FPAccount', (A) => A.syncStatus().enabled, false);
       modal(`<h2>Erase everything on this phone?</h2><p>This deletes all workouts, sets and measurements on this phone. It cannot be undone. Export a backup first if you might want it.</p>${synced ? '<p class="small mute">Your cloud backup is not touched and will sync back to this phone. To remove it too, delete your account in Account.</p>' : ''}<div class="grid2"><button class="btn" id="rn">Cancel</button><button class="btn bad" id="ry">Erase</button></div>`, (m) => {
-        $('#rn', m).onclick = closeModal; $('#ry', m).onclick = () => { try { localStorage.removeItem(KEY); localStorage.removeItem('formpilot.sync'); } catch (e) { /* ignore */ } location.hash = '#/'; location.reload(); };
+        $('#rn', m).onclick = closeModal; $('#ry', m).onclick = () => { erased = true; tryMod('FPAccount', (A) => A.forgetPhone(), null); tryMod('FPAI', (A) => A.forget(), null); try { ERASE.forEach((k) => localStorage.removeItem(k)); } catch (e) { /* ignore */ } location.hash = '#/'; location.reload(); };
       });
     },
   };
@@ -1735,7 +1787,7 @@
         S.settings = Object.assign(defaults().settings, S.settings || {});
         S.settings.caps = Object.assign(defaults().settings.caps, S.settings.caps || {});
         tryMod('FPProfile', (P) => P.ensureProfileForExisting(), null);
-        save(); toast('Backup restored ✓'); route();
+        save(); applyTheme(); toast('Backup restored ✓'); route();
       };
       r.onerror = () => toast('Could not read that file');
       r.readAsText(f);
