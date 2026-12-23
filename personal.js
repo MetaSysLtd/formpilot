@@ -344,7 +344,7 @@
     const p = profile();
     const t = slotTime(p);
     if (p.trainTime !== 'late' && !(t && t >= '19:00')) return '';
-    return `<div class="infocard small fpe-late"><b>🌙 Training late:</b> ${esc(LATE_TIP.replace(/^Training late: /, ''))}</div>`;
+    return `<div class="infocard small fpe-late"><b>Training late:</b> ${esc(LATE_TIP.replace(/^Training late: /, ''))}</div>`;
   }
 
   // check-in card
@@ -362,9 +362,9 @@
     if (!s.energy) {
       return `<div class="card fpe-check fade-in"><h3>How is your energy today?</h3><div class="small mute">Low energy makes today a little lighter. High energy can add an extra set.</div>
         <div class="fpe-energy" role="group" aria-label="Energy today">
-          <button type="button" data-fpe-energy="low"><span aria-hidden="true">🪫</span>Low</button>
-          <button type="button" data-fpe-energy="normal"><span aria-hidden="true">🙂</span>Normal</button>
-          <button type="button" data-fpe-energy="high"><span aria-hidden="true">⚡</span>High</button></div>
+          <button type="button" data-fpe-energy="low">Low</button>
+          <button type="button" data-fpe-energy="normal">Normal</button>
+          <button type="button" data-fpe-energy="high">High</button></div>
         <div class="fpe-sleep"><span class="small mute">Sleep last night (optional, hours)</span><div class="fpe-chips" role="group" aria-label="Hours of sleep">${SLEEP.map(([v, l]) => `<button type="button" class="fpe-chip${s.sleep === v ? ' on' : ''}" aria-pressed="${s.sleep === v}" data-fpe-sleep="${v}">${esc(l)}</button>`).join('')}</div></div></div>`;
     }
     const adj = sessionAdj(s);
@@ -373,7 +373,7 @@
     let h = `<div class="card tight fpe-check fpe-done"><div class="row between"><div class="grow"><b>${esc(bits.join(' · '))}</b></div><button type="button" class="btn sm ghost" data-fpe-change>Change</button></div>`;
     if (opts.notes !== false && adj.notes.length) h += adj.notes.map((n) => `<div class="small fpe-note">${esc(n)}</div>`).join('');
     if (adj.offerExtra) {
-      if (s.extra === true) h += `<div class="row between fpe-extra"><span class="small"><b>✓ Extra set added</b> to your first two exercises.</span><button type="button" class="btn sm ghost" data-fpe-extra="off">Undo</button></div>`;
+      if (s.extra === true) h += `<div class="row between fpe-extra"><span class="small"><b>Extra set added</b> to your first two exercises.</span><button type="button" class="btn sm ghost" data-fpe-extra="off">Undo</button></div>`;
       else if (!declined[todayKey()]) h += `<div class="row fpe-extra" style="gap:8px"><button type="button" class="btn sm pri" data-fpe-extra="on">Add one extra set</button><button type="button" class="fpe-link" data-fpe-noextra>No thanks</button></div>`;
     }
     return h + '</div>';
@@ -475,7 +475,7 @@
   function targetsCard(placement) {
     const onProfile = placement === 'profile';
     if (!isPro()) {
-      return onProfile ? `<button type="button" class="card fpe-locked" data-fpe-pw="targets"><span class="grow"><b>Daily food and water targets</b> · Pro</span><span class="chip acc">Pro</span></button>` : '';
+      return onProfile ? `<button type="button" class="card fpe-locked" data-fpe-pw="targets"><span class="grow"><b>Daily food and water targets</b> · Pro</span><span class="chev" aria-hidden="true"></span></button>` : '';
     }
     const p = profile();
     const S = appState() || { profile: p, body: [] };

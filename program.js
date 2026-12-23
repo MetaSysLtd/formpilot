@@ -892,7 +892,7 @@
 
   function viewBuild() {
     const p = profileNow();
-    const top = `<div class="top"><a class="back" href="#/plans">‹ Plans</a></div>`;
+    const top = `<div class="top"><a class="back" href="#/plans">Plans</a></div>`;
     // a preview built from an older profile is dropped, so it can never be saved by mistake
     if (ui.result && ui.sig !== profileSig(p)) resetUi();
     if (ui.stage === 'preview' && ui.result) return `<div class="fpg" id="fpg">${top}${previewHtml(ui.result)}</div>`;

@@ -835,7 +835,7 @@
     const p = get();
     const rec = recommend(p), recT = templateInfo(rec), cur = activePlan();
     const recIsActive = cur.id === 'tpl:' + rec;
-    return `<div class="top"><a class="back" href="#/settings">‹ Settings</a></div>
+    return `<div class="top"><a class="back" href="#/settings">Settings</a></div>
       <h1>Profile</h1><div class="mute">Changes save as you go.</div>
       <div class="card fpf"><h3>About you</h3>
         <label class="f" for="pf-name">Name (optional)</label>
@@ -888,7 +888,7 @@
       <div class="card fpf"><h3>Focus areas</h3><div class="small mute">Pick up to 3. Your program adds extra work for them.</div>
         <div class="fpf-chips" role="group" aria-label="Focus areas">${FOCUS.map(([k, label]) => {
           const on = p.focus.indexOf(k) >= 0;
-          return `<button type="button" class="fpf-chip${on ? ' on' : ''}" aria-pressed="${on}" data-pf-focus="${k}">${on ? '✓ ' : ''}${esc(label)}</button>`;
+          return `<button type="button" class="fpf-chip${on ? ' on' : ''}" aria-pressed="${on}" data-pf-focus="${k}">${esc(label)}</button>`;
         }).join('')}</div></div>
       <div class="card fpf"><h3>When you train</h3><div class="small mute">Early sessions get a longer warm-up.</div>
         <div class="fpf-grid3" role="radiogroup" aria-label="Training time">${TIMES.map(([k, label, def]) => {

@@ -310,7 +310,7 @@
 
   // ---------------- toast / modal / sheet ----------------
   let toastT;
-  function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (el.hidden = true), 2600); }
+  function toast(t) { const el = $('#toast'), ok = / ✓$/.test(t); el.textContent = ok ? t.slice(0, -2) : t; if (el.classList) el.classList.toggle('ok', ok); el.hidden = true; void el.offsetWidth; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (el.hidden = true), 2600); }
   function modal(html, onMount) {
     const m = $('#modal'); m.innerHTML = `<div class="box fade-in">${html}</div>`; m.hidden = false;
     m.onclick = (e) => { if (e.target === m && !m.dataset.sticky) closeModal(); };
@@ -439,7 +439,7 @@
     const pref = S.settings.theme || 'system';
     const light = pref === 'light' || (pref === 'system' && mqLight && mqLight.matches);
     document.documentElement.dataset.theme = light ? 'light' : 'dark';
-    const tc = $('#themecolor'); if (tc) tc.content = light ? '#ecf0f3' : '#11171a';
+    const tc = $('#themecolor'); if (tc) tc.content = light ? '#DCEBEE' : '#1C2E36';
     const b = $('#themebtn'); if (b) b.innerHTML = light ? MOON : SUN;
   }
   if (mqLight && mqLight.addEventListener) mqLight.addEventListener('change', applyTheme);
@@ -450,7 +450,7 @@
   const unavailable = (what) => `<h1>${esc(what)}</h1><div class="card">This part of FormPilot did not load. Check your connection and reload the app.</div>`;
   // a module view; a missing or failing module shows a friendly card instead of a blank screen
   const modView = (n, what, fn) => tryMod(n, fn, null) || unavailable(what);
-  const backTo = (href, label) => `<div class="top"><a class="back" href="${href}">‹ ${esc(label)}</a></div>`;
+  const backTo = (href, label) => `<div class="top"><a class="back" href="${href}">${esc(label)}</a></div>`;
   function parseHash() {
     const h = location.hash.replace(/^#\/?/, '').split('?')[0];
     const [p, a, b] = h.split('/');
@@ -490,16 +490,16 @@
     const restToday = !!dayOf(curDow()).rest;
     const goSet = p === 'go' && !todayShown && !!goEx;
     $('#hurt').hidden = !(((todayShown || p === 'extras') && !restToday) || p === 'ex' || p === 'coach' || goSet);
-    // room under the page so the floating pain button never covers the last buttons
+    // the tab bar and the pinned footers make room beside themselves for the pain button
     document.body.classList.toggle('hurt-on', !$('#hurt').hidden);
     // Today has its own header (day, week, mark); the set screens are full screen (workout.css)
     document.body.classList.toggle('fp-home', todayShown);
     document.body.classList.toggle('fp-gomode', p === 'go' && !todayShown);
     // the exercise screen has its own back bar (no app bar); from Today it is full screen with Log set pinned at the bottom
     document.body.classList.toggle('fp-exhead', p === 'ex');
+    // sub-pages carry their own floating back button, so the app bar steps aside
+    document.body.classList.toggle('fp-subpage', html.includes('<a class="back"'));
     document.body.classList.toggle('fp-exmode', p === 'ex' && html.includes('fp-exfoot'));
-    // on the scrolling screens the pain pill sits in its own strip above the tabs, never on top of a row
-    document.body.classList.toggle('hurt-dock', !$('#hurt').hidden && !document.body.classList.contains('fp-gomode') && !document.body.classList.contains('fp-exmode'));
     app.innerHTML = html;
     window.scrollTo(0, 0);
     mount(p, a, b);
@@ -610,15 +610,15 @@
   function checklist(list, prefix, s, title) {
     if (!list) return '';
     const doneN = list.items.filter((_, i) => s.checks[prefix + i]).length;
-    return `<div class="section-h"><h2>${esc(title)} <span class="mute small">· ${esc(list.name)}${list.mins ? ` · ${list.mins} min` : ''}</span></h2><span class="chip ${doneN === list.items.length ? 'good' : ''}">${doneN}/${list.items.length}</span></div>
+    return `<div class="section-h"><h2>${esc(title)} <span class="mute small">${esc(list.name)}${list.mins ? ` · ${list.mins} min` : ''}</span></h2><span class="chip ${doneN === list.items.length ? 'good' : ''}">${doneN}/${list.items.length}</span></div>
     ${checkRows(list, prefix, s)}`;
   }
   function checkRows(list, prefix, s) {
     return `<div class="card tight">${list.items.map((w, i) => `<div class="check ${s.checks[prefix + i] ? 'done' : ''}">
-      <button class="tick ${s.checks[prefix + i] ? 'on' : ''}" data-check="${prefix + i}" aria-label="Tick">✓</button>
-      <div class="grow"><div class="nm"><b>${esc(w.name)}</b> <span class="mute">· ${esc(w.dose)}</span></div>${w.tip ? `<div class="tip">${esc(w.tip)}</div>` : ''}</div>
-      ${w.secs ? `<button class="btn sm tbtn" data-stretch="${prefix + i}" aria-label="Start the ${esc(w.name)} timer">${I.play}${w.secs >= 60 ? Math.round(w.secs / 60) + ' min' : w.secs + ' s'}</button>` : ''}
-    </div>`).join('')}</div>`;
+      <button class="tick ${s.checks[prefix + i] ? 'on' : ''}" data-check="${prefix + i}" aria-label="Tick ${esc(w.name)}" aria-pressed="${!!s.checks[prefix + i]}"></button>
+      <div class="grow"><div class="nm"><b>${esc(w.name)}</b> <span class="mute">${esc(w.dose)}</span></div></div>
+      ${w.secs ? `<button class="btn sm tbtn" data-stretch="${prefix + i}" aria-label="Start the ${esc(w.name)} timer">${I.play}${w.secs >= 60 ? Math.round(w.secs / 60) + ' min' : w.secs + ' s'}</button>` : '<span></span>'}
+      ${w.tip ? `<div class="tip">${esc(w.tip)}</div>` : ''}</div>`).join('')}</div>`;
   }
   // ---------- today's exercise list: state of one item ----------
   function itemDone(s, it) {
@@ -662,7 +662,7 @@
     return `<${tag} class="fp-start${o.cls ? ' ' + o.cls : ''}" ${attrs} aria-label="${esc(o.aria)}">
       <span class="fp-start-art">${motionSvg(230, 220)}</span>
       <span class="fp-start-info"><span class="fp-label">${esc(o.label)}</span><span class="fp-big">${esc(o.big)}</span>${o.sub ? `<span class="fp-sub">${esc(o.sub)}</span>` : ''}</span>
-      <span class="fp-play${o.done ? ' fp-play-done' : ''}">${o.done ? I.check : I.play}</span></${tag}>`;
+      <span class="fp-play${o.done ? ' fp-play-done' : ''}">${o.done ? I.check : I.play}${esc(o.cta || (o.done ? 'Done' : 'Start'))}</span></${tag}>`;
   }
   const fpRow = (num, name, meta, href, cls) => `<a class="fp-row${cls ? ' ' + cls : ''}" href="${href}"><span class="fp-num">${esc(num)}</span><span class="fp-nm">${esc(name)}</span><span class="fp-meta">${meta}</span></a>`;
   // ONE quiet row for everything around the lifts: check-in, warm-up, cardio, cool-down, tips, coach, review
@@ -693,7 +693,7 @@
     if (m.light) {
       const c = m.cardio, cx = c && X[c.ex];
       h += `<h1 class="fp-h1">Recovery day</h1><p class="fp-note">Easy bike and gentle stretching only.</p>`;
-      if (cx) h += startCard({ attrs: `data-cardio="${c.minutes}"`, aria: `Start the ${c.minutes} minute ${cx.name} timer`, label: cx.name, big: `${c.minutes} min`, sub: s.checks.cardio ? 'Done' : 'Recovery only', done: !!s.checks.cardio });
+      if (cx) h += startCard({ attrs: `data-cardio="${c.minutes}"`, aria: `Start the ${c.minutes} minute ${cx.name} timer`, cta: s.checks.cardio ? 'Done' : 'Start timer', label: cx.name, big: `${c.minutes} min`, sub: s.checks.cardio ? 'Done' : 'Recovery only', done: !!s.checks.cardio });
       if (m.cool) {
         const n = m.cool.items.length;
         h += `<div class="fp-sec"><div class="fp-label">Stretches</div><a class="fp-link" href="#/extras">${n > 3 ? `See all ${n}` : 'Open'}</a></div><div class="fp-rows">`;
@@ -711,9 +711,9 @@
     else if (m.adj && m.adj.dropLastSet) note = 'Low energy: one set less today.';
     if (note) h += `<p class="fp-note">${esc(note)}</p>`;
     const nEx = m.items.length, left = m.items.filter((it) => !itemDone(s, it)).length, mins = todayMins(m);
-    if (s.done) h += startCard({ href: '#/go/done', aria: 'Workout done. See the summary', label: D.name, big: `${setsLogged(s)} sets`, sub: `${fmtVol(s)} moved`, done: true });
-    else if (nEx) h += startCard({ href: '#/go', aria: `${started ? 'Continue' : 'Start'} the workout: ${D.name}`, label: D.name, big: mins ? `${mins} min` : `${nEx} exercises`, sub: started && left ? `${left} of ${nEx} left` : mins ? `${nEx} exercise${nEx === 1 ? '' : 's'}` : D.focus || '' });
-    else h += startCard({ href: '#/extras', aria: `Open today: ${D.name}`, label: D.name, big: mins ? `${mins} min` : D.focus || 'Today', sub: m.cardio ? 'Cardio and stretching' : '' });
+    if (s.done) h += startCard({ href: '#/go/done', aria: 'Workout done. See the summary', label: D.name, big: `${setsLogged(s)} sets`, sub: `${fmtVol(s)} moved`, done: true, cta: 'See summary' });
+    else if (nEx) h += startCard({ href: '#/go', aria: `${started ? 'Continue' : 'Start'} the workout: ${D.name}`, cta: started ? 'Continue workout' : 'Start workout', label: D.name, big: mins ? `${mins} min` : `${nEx} exercises`, sub: started && left ? `${left} of ${nEx} left` : mins ? `${nEx} exercise${nEx === 1 ? '' : 's'}` : D.focus || '' });
+    else h += startCard({ href: '#/extras', aria: `Open today: ${D.name}`, cta: 'Open today', label: D.name, big: mins ? `${mins} min` : D.focus || 'Today', sub: m.cardio ? 'Cardio and stretching' : '' });
     if (nEx) {
       const order = m.items.map((it, i) => ({ it, i, done: itemDone(s, it) }));
       let shown = order;
@@ -755,7 +755,7 @@
     let h = `<h1 class="fp-h1">Rest day</h1>`;
     if (m.cool) {
       const doneN = m.cool.items.filter((_, i) => m.s.checks['k' + i]).length, all = doneN === m.cool.items.length;
-      h += startCard({ href: '#/extras', aria: 'Open the optional stretch', label: 'Optional stretch', big: `${m.cool.mins || 5} min`, sub: all ? 'Done' : `${m.cool.items.length} stretches`, done: all });
+      h += startCard({ href: '#/extras', aria: 'Open the optional stretch', cta: all ? 'Done' : 'Open the stretch', label: 'Optional stretch', big: `${m.cool.mins || 5} min`, sub: all ? 'Done' : `${m.cool.items.length} stretches`, done: all });
     }
     if (nx) {
       const items = dayItems(nx.d);
@@ -772,7 +772,7 @@
   const sorePills = () => `<div class="fp-pills" role="group" aria-label="Soreness today">${SORE.map((l, i) => `<button type="button" class="fp-pill" data-sore="${i + 1}">${l}</button>`).join('')}</div>`;
   function viewExtras() {
     const m = todayModel(), { s, D, dow } = m;
-    let h = `<div class="top"><a class="back" href="#/">‹ Today</a></div><h1>${D.rest ? 'Rest and stretch' : 'Before and after'}</h1>`;
+    let h = `<div class="top"><a class="back" href="#/">Today</a></div><h1>${D.rest ? 'Rest and stretch' : 'Before and after'}</h1>`;
     const planned = D.rest ? '' : tryMod('FPPersonal', (P) => P.plannedLabel(), '') || '';
     if (planned) h += `<div class="mute small">${esc(planned)}</div>`;
     if (D.rest) {
@@ -800,9 +800,9 @@
     if (m.cardio) {
       const ex = X[m.cardio.ex];
       h += `<div class="section-h"><h2>${m.light ? 'Easy cardio' : 'Cardio finish'}</h2></div><div class="card tight"><div class="check ${s.checks.cardio ? 'done' : ''}">
-        <button class="tick ${s.checks.cardio ? 'on' : ''}" data-check="cardio" aria-label="Tick">✓</button>
-        <div class="grow"><div class="nm"><b>${esc(ex.name)}</b> <span class="mute">· ${m.cardio.minutes}${m.cardio.minutesMax ? '–' + m.cardio.minutesMax : ''} min${m.cardio.optional ? ' · optional' : ''}</span></div><div class="tip">${esc(m.cardio.note || '')}</div></div>
-        <button class="btn sm tbtn" data-cardio="${m.cardio.minutes}" aria-label="Start the cardio timer">${I.play}${m.cardio.minutes} min</button></div></div>`;
+        <button class="tick ${s.checks.cardio ? 'on' : ''}" data-check="cardio" aria-label="Tick ${esc(ex.name)}" aria-pressed="${!!s.checks.cardio}"></button>
+        <div class="grow"><div class="nm"><b>${esc(ex.name)}</b> <span class="mute">${m.cardio.minutes}${m.cardio.minutesMax ? '–' + m.cardio.minutesMax : ''} min${m.cardio.optional ? ', optional' : ''}</span></div></div>
+        <button class="btn sm tbtn" data-cardio="${m.cardio.minutes}" aria-label="Start the cardio timer">${I.play}${m.cardio.minutes} min</button>${m.cardio.note ? `<div class="tip">${esc(m.cardio.note)}</div>` : ''}</div></div>`;
     }
     if (!m.light && legacy() && FP.finisherDays.includes(dow) && s.soreness !== 4 && !(m.adj && m.adj.skipFinisher) && X[FP.finisher]) {
       const fw = X[FP.finisher], logged = (s.sets[FP.finisher] || []).length;
@@ -1011,7 +1011,7 @@
   const aiReview = (placement) => tryMod('FPAI', (A) => A.reviewCard(placement), '') || '';
   function dailyHabits() {
     const d = S.daily[todayKey()] || {};
-    return `<div class="section-h"><h2>Daily basics</h2></div><div class="row wrap" style="gap:8px">${FP.daily.map((x) => `<button class="btn sm ${d[x.id] ? 'pri' : ''}" data-daily="${x.id}">${d[x.id] ? '✓ ' : ''}${esc(x.name)}</button>`).join('')}</div>`;
+    return `<div class="section-h"><h2>Daily basics</h2></div><div class="row wrap" style="gap:8px">${FP.daily.map((x) => `<button class="fpe-chip fp-daily${d[x.id] ? ' on' : ''}" aria-pressed="${!!d[x.id]}" data-daily="${x.id}">${d[x.id] ? I.check : ''}${esc(x.name)}</button>`).join('')}</div>`;
   }
 
   // rotation
@@ -1060,9 +1060,9 @@
   function suggestionBlock(dow) {
     const list = suggestionsFor(dow); if (!list.length) return '';
     const pro = isPro();
-    return `<details class="sugcard"><summary class="row between"><div><b>Suggested for today</b> <span class="small mute">· ${list.length} optional idea${list.length > 1 ? 's' : ''}</span>${pro ? '' : ' <span class="chip acc">Pro</span>'}</div><span class="chev">▾</span></summary>
+    return `<details class="sugcard"><summary class="row between"><div><b>Suggested for today</b> <span class="small mute">· ${list.length} optional idea${list.length > 1 ? 's' : ''}</span>${pro ? '' : ' <span class="chip acc">Pro</span>'}</div><span class="chev" aria-hidden="true"></span></summary>
       <div class="small mute" style="margin:8px 0">${esc(FP.suggestNote)}</div>
-      ${list.map((sg) => `<a class="ex" href="#/sug/${dow}/${sg.idx}"${pro ? '' : ' data-pw="swaps"'}><div class="thumb" data-thumb="${sg.ex}"></div><div class="grow"><div class="nm">${esc(X[sg.ex].name)}</div><div class="meta">${sg.mode === 'swap' ? 'Swap for ' + esc(X[sg.replaces].name) : 'Add after ' + esc(X[sg.after] ? X[sg.after].name : 'main lifts')}</div><div class="row wrap" style="gap:4px;margin-top:4px">${X[sg.ex].ifAvailable ? '<span class="chip warn">if available</span>' : ''}${X[sg.ex].lumbar ? lumbarChip() : ''}</div></div><span class="chev">›</span></a>`).join('')}
+      ${list.map((sg) => `<a class="ex" href="#/sug/${dow}/${sg.idx}"${pro ? '' : ' data-pw="swaps"'}><div class="thumb" data-thumb="${sg.ex}"></div><div class="grow"><div class="nm">${esc(X[sg.ex].name)}</div><div class="meta">${sg.mode === 'swap' ? 'Swap for ' + esc(X[sg.replaces].name) : 'Add after ' + esc(X[sg.after] ? X[sg.after].name : 'main lifts')}</div><div class="row wrap" style="gap:4px;margin-top:4px">${X[sg.ex].ifAvailable ? '<span class="chip warn">if available</span>' : ''}${X[sg.ex].lumbar ? lumbarChip() : ''}</div></div><span class="chev" aria-hidden="true"></span></a>`).join('')}
     </details>`;
   }
 
@@ -1208,9 +1208,9 @@
     if (!sg) return `<p>Suggestion not found. <a href="#/">Back</a></p>`;
     const ex = X[sg.ex];
     const unit = ex.type === 'time' ? 's' : ex.type === 'perSide' ? '/side' : '';
-    return `<div class="top"><a class="back" href="#/">‹ Today</a></div>
-      <div class="kicker" style="color:var(--acc);font-weight:700;font-size:12px;letter-spacing:.1em">OPTIONAL SUGGESTION · ${DAYF[dow].toUpperCase()}</div>
-      <h1 style="font-size:24px">${esc(ex.name)}</h1><div class="mute small">${esc(ex.muscle)} · ${esc(ex.equip)}</div>
+    return `<div class="top"><a class="back" href="#/">Today</a></div>
+      <div class="kicker">Optional idea for ${DAYF[dow]}</div>
+      <h1>${esc(ex.name)}</h1><div class="mute small">${esc(ex.muscle)} · ${esc(ex.equip)}</div>
       <div class="infocard"><b>Why it's suggested:</b> ${esc(sg.why)}
         <div class="small" style="margin-top:6px"><b>${sg.mode === 'swap' ? 'Swap' : 'Add'}:</b> ${sg.mode === 'swap' ? `replaces ${esc(X[sg.replaces].name)}` : `added after ${esc(X[sg.after].name)}, before the cardio finish`} · <b>${sg.sets || ex.sets} × ${repsText(ex)}${unit}</b>${usesWeight(ex) && ex.start ? ` · start ${esc(ex.startNote ? kgText(ex.startNote) : fmtW(ex.start))}` : ''}</div></div>
       ${stageHtml(ex)}${legendHtml()}${detailHtml(ex)}
@@ -1244,18 +1244,18 @@
   function viewDayPreview(d) {
     const D = planDays()[d]; if (!D) return `${backTo('#/plan', 'Plan')}<p>That day was not found.</p>`;
     const items = dayItems(d), s = peekSession();
-    let h = `<div class="top"><a class="back" href="#/plan">‹ Plan</a></div><div class="kicker" style="color:var(--acc);font-weight:700;font-size:12px;letter-spacing:.1em">${DAYF[d].toUpperCase()}</div><h1>${esc(D.name)}</h1><div class="mute">${esc(subline(D.focus, D.mins))}</div>`;
+    let h = `<div class="top"><a class="back" href="#/plan">Plan</a></div><div class="kicker">${DAYF[d]}</div><h1>${esc(D.name)}</h1><div class="mute">${esc(subline(D.focus, D.mins))}</div>`;
     if (D.note) h += `<div class="infocard small">${esc(D.note)}</div>`;
     if (D.warm && FP.warmups[D.warm]) h += `<h2>${esc(FP.warmups[D.warm].name)}</h2><div class="card tight small">${FP.warmups[D.warm].items.map((w) => `<div class="check"><div class="grow"><b>${esc(w.name)}</b> · ${esc(w.dose)}</div></div>`).join('')}</div>`;
-    if (items.length) h += `<h2>Exercises</h2>` + items.map((it) => `<a class="ex" href="#/ex/${it.ex}/v"><div class="thumb" data-thumb="${it.ex}"></div><div class="grow"><div class="nm">${esc(X[it.ex].name)}</div><div class="meta">${esc(X[it.ex].muscle)}</div>${X[it.ex].lumbar ? lumbarChip() : ''}</div><span class="chev">›</span></a>`).join('');
+    if (items.length) h += `<h2>Exercises</h2><div class="fp-list">` + items.map((it) => `<a class="ex" href="#/ex/${it.ex}/v"><div class="thumb" data-thumb="${it.ex}"></div><div class="grow"><div class="nm">${esc(X[it.ex].name)}</div><div class="meta">${esc(X[it.ex].muscle)}</div>${X[it.ex].lumbar ? lumbarChip() : ''}</div><span class="chev" aria-hidden="true"></span></a>`).join('') + '</div>';
     if (D.cardio && X[D.cardio.ex]) h += `<h2>Cardio finish</h2><div class="card small">${esc(X[D.cardio.ex].name)} · ${D.cardio.minutes}${D.cardio.minutesMax ? '–' + D.cardio.minutesMax : ''} min. ${esc(D.cardio.note || '')}</div>`;
     if (D.cool && FP.cooldowns[D.cool]) h += `<h2>${esc(FP.cooldowns[D.cool].name)}</h2><div class="card tight small">${FP.cooldowns[D.cool].items.map((w) => `<div class="check"><div class="grow"><b>${esc(w.name)}</b> · ${esc(w.dose)}</div></div>`).join('')}</div>`;
     if (!D.rest && (!s || s.dow !== d)) h += `<button class="btn pri block" style="margin-top:14px" data-doday="${d}">Do this workout today instead</button>`;
     return h;
   }
   function viewLibrary() {
-    return `<div class="top"><a class="back" href="#/plan">‹ Plan</a></div><h1>Exercise library</h1><div class="mute">Tap any exercise for the animated demo and full form guide.</div>` +
-      Object.entries(X).map(([id, ex]) => `<a class="ex" href="#/ex/${id}/v"><div class="thumb" data-thumb="${id}"></div><div class="grow"><div class="nm">${esc(ex.name)}</div><div class="meta">${esc(ex.muscle)}</div>${ex.lumbar ? lumbarChip() : ''}</div><span class="chev">›</span></a>`).join('') + adSlot('library');
+    return `<div class="top"><a class="back" href="#/plan">Plan</a></div><h1>Exercise library</h1><div class="mute">Tap any exercise for the animated demo and full form guide.</div>` +
+      '<div class="fp-list">' + Object.entries(X).map(([id, ex]) => `<a class="ex" href="#/ex/${id}/v"><div class="thumb" data-thumb="${id}"></div><div class="grow"><div class="nm">${esc(ex.name)}</div><div class="meta">${esc(ex.muscle)}</div>${ex.lumbar ? lumbarChip() : ''}</div><span class="chev" aria-hidden="true"></span></a>`).join('') + '</div>' + adSlot('library');
   }
 
   // ---------------- PROGRESS ----------------
@@ -1385,13 +1385,20 @@
       </div>
       ${aiTile()}
       ${sLabel('Program', 'program')}
-      <label class="f" for="sdate">Week 1 started on (Monday)</label><input type="date" id="sdate" value="${esc(S.startDate)}">
+      <div class="fp-group">
+      <div class="fp-set"><label for="sdate">Week 1 started on<small>A Monday</small></label><input type="date" id="sdate" value="${esc(S.startDate)}"></div>
       <div class="fp-set"><span>Rest between sets</span>${seg('data-rest', [60, 75, 90].map((v) => [v, v + 's']), st.rest)}</div>
       ${legacy() ? `<div class="fp-set"><span>Swap ideas every</span>${seg('data-rotw', [4, 5, 6].map((v) => [v, v + ' wk']), st.rotWeeks)}</div>` : ''}
+      </div>
+      ${sLabel('App')}
+      <div class="fp-group">
       <div class="fp-set"><span>Appearance</span>${seg('data-theme-pref', [['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], st.theme || 'system')}</div>
       <div class="fp-set"><span>Voice cues</span>${seg('data-voice', [['1', 'On'], ['0', 'Off']], st.voice ? '1' : '0')}</div>
+      </div>
       ${sLabel('Leg weight caps', 'caps')}
-      ${Object.entries(FP.caps).map(([k, c]) => `<label class="f" for="cap-${k}">${esc(c.label)}: max ${u}</label><input type="number" inputmode="decimal" step="${u === 'lb' ? 5 : 2.5}" id="cap-${k}" data-cap="${k}" value="${esc(fromKg(st.caps[k]) || 0)}">`).join('')}
+      <div class="fp-group">
+      ${Object.entries(FP.caps).map(([k, c]) => { const [nm, more] = String(c.label).split(' ('); return `<div class="fp-set"><label for="cap-${k}">${esc(nm)}${more ? `<small>${esc(more.replace(')', '').replace('=', 'means'))}</small>` : ''}</label><span class="fp-capin"><input type="number" inputmode="decimal" step="${u === 'lb' ? 5 : 2.5}" id="cap-${k}" data-cap="${k}" value="${esc(fromKg(st.caps[k]) || 0)}">${u} max</span></div>`; }).join('')}
+      </div>
       ${sLabel('Your data', 'data')}
       <div class="grid2"><button type="button" class="btn" data-act="export">Export</button><label class="btn" style="cursor:pointer">Import<input type="file" accept="application/json,.json" id="imp" hidden></label></div>
       ${tryMod('FPAccount', (A) => A.hasPreviousData(), false) ? '<button class="btn sm block" style="margin-top:8px" data-act="restorePrev">Go back to the data from before the last import</button>' : ''}
@@ -1399,7 +1406,7 @@
       <div class="row" style="gap:6px"><input type="text" id="movecode" class="grow" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="128" placeholder="Move code"><button class="btn sm" data-act="movecode">Bring over</button></div>`}
       <button type="button" class="fp-textbtn fp-danger" data-act="reset">Erase all data on this phone</button>
       <details class="fp-more"><summary>Install on iPhone</summary><ol class="small" style="padding-left:18px;margin:0 0 8px"><li>Open this page in <b>Safari</b>.</li><li>Tap <b>Share</b>.</li><li>Choose <b>Add to Home Screen</b>.</li></ol></details>
-      <p class="small mute fp-foot-links">Not medical advice. FormPilot by MetaSys · <a href="#/support">Help</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p>`;
+      <p class="small mute fp-foot-links">Not medical advice. FormPilot by MetaSys Solutions LLC<br><a href="#/support">Help</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p>`;
   }
   // The Admin tile shows only when the server confirms this account is an admin (checked once per account
   // per app start; the admin page and every admin request check again on the server).
@@ -1580,7 +1587,7 @@
   }
   function effortSheet(cb) {
     modal(`<h2>How hard was that set?</h2><div class="small mute" style="margin-bottom:10px">Aim for “Just right”: about 2 reps left in the tank.</div>
-      <div class="grid2">${FP.effort.map((e) => `<button class="opt ${e.v === 0 ? 'badopt' : ''}" data-e="${e.v}"><b>${e.label}</b><span>${e.sub}</span></button>`).join('')}</div>`, (m) => {
+      <div class="grid2">${FP.effort.map((e) => `<button class="opt ${e.v === 0 ? 'badopt' : e.v === 2 ? 'fp-aim' : ''}" data-e="${e.v}"><b>${e.label}</b><span>${e.sub}</span></button>`).join('')}</div>`, (m) => {
       $$('[data-e]', m).forEach((b) => (b.onclick = () => { closeModal(); cb(Number(b.dataset.e)); }));
     });
   }
@@ -1822,12 +1829,12 @@
   // fallback when the profile module is missing
   function legacyWelcome() {
     const standalone = window.navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-    modal(`<div class="celebrate">🏋️</div><h2 style="text-align:center;margin-bottom:4px">Welcome to FormPilot</h2><p class="mute" style="text-align:center;margin-top:0">Your pocket personal trainer.</p>
+    modal(`<div class="celebrate">${markSvg(56)}</div><h2 style="text-align:center;margin-bottom:4px">Welcome to FormPilot</h2><p class="mute" style="text-align:center;margin-top:0">Your pocket personal trainer.</p>
       <ul class="small" style="padding-left:18px"><li>Opens on <b>today's workout</b>: warm-up, exercises, cardio, cool-down.</li><li>Every exercise has a <b>demo</b> with joint angles and tempo.</li>
       <li>Built around <b>protecting your lower back and neck</b>, with a gentle ramp-up: 2 sets in weeks 1 and 2.</li><li>Log sets, get rest timers, and watch your progress. <b>Works offline.</b></li></ul>
       <div class="warncard small"><b>Not medical advice.</b> This app is a training guide only. Stop and see a doctor if you have sharp or worrying pain, numbness or tingling.</div>
       <label class="f" for="ob-start">When did (or will) week 1 start?</label><select id="ob-start"><option value="${mondayOf(todayKey())}">This week (${niceDate(mondayOf(todayKey()))})</option><option value="${addDays(mondayOf(todayKey()), 7)}">Next Monday (${niceDate(addDays(mondayOf(todayKey()), 7))})</option><option value="${addDays(mondayOf(todayKey()), -7)}">Last week</option></select>
-      ${standalone ? '' : `<div class="infocard small"><b>📲 Install it:</b> in Safari tap <b>Share</b> → <b>Add to Home Screen</b>. It then opens full-screen like a real app and works at the gym without signal.</div>`}
+      ${standalone ? '' : `<div class="infocard small"><b>Install it:</b> in Safari tap <b>Share</b> → <b>Add to Home Screen</b>. It then opens full-screen like a real app and works at the gym without signal.</div>`}
       <button class="btn pri block" id="ob-go" style="margin-top:6px">I understand, let's train</button>`, (m) => {
       m.dataset.sticky = '1';
       $('#ob-go', m).onclick = () => { S.startDate = $('#ob-start', m).value; S.onboarded = true; save(); closeModal(); audio(); route(); };

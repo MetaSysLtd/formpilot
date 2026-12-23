@@ -10,6 +10,9 @@
   const DEFAULT_ID = 'tpl:back_friendly_6';
   const FREE_DAYS = 4;     // free: up to 4 training days in a custom plan
   const FREE_CUSTOM = 1;   // free: 1 custom plan
+  // small line icons, same stroke as the rest of the app
+  const svgIc = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+  const IC = { x: svgIc('M7 7l10 10M17 7 7 17'), check: svgIc('M5 12.5 9.5 17 19 7.5'), plus: svgIc('M12 5.500v13M5.500 12h13'), up: svgIc('m6 15 6-6 6 6'), down: svgIc('m6 9 6 6 6-6') };
   const MAX_ITEMS = 12;    // per training day
   const DRAFT_KEY = 'formpilot.planDraft';
   const REST_NOTE = 'No lifting today. An easy 20 to 30 minute walk and a few minutes of stretching help you recover faster.';
@@ -455,7 +458,7 @@
     let rec = null;
     try { const pf = profile(); if (pf && window.FPProfile.recommend) rec = 'tpl:' + window.FPProfile.recommend(pf); } catch (e) { rec = null; }
 
-    let h = `<div class="fpp" id="fpp-plans"><div class="top"><a class="back" href="#/plan">‹ Plan</a></div>
+    let h = `<div class="fpp" id="fpp-plans"><div class="top"><a class="back" href="#/plan">Plan</a></div>
       <h1>Plans</h1><div class="mute">Switching keeps your logged workouts.</div>`;
 
     const d = draft || readStoredDraft();
@@ -480,7 +483,7 @@
     });
 
     h += `<h2>My plans</h2>`;
-    h += `<a class="card fpp-plan fpg-entry" href="#/program"><div class="row between" style="align-items:center"><div class="grow"><h3 style="margin:0">Build my program</h3><div class="small mute">Made from your profile: goals, days, equipment and limits.</div></div><span class="chev" aria-hidden="true">›</span></div></a>`;
+    h += `<a class="card fpp-plan fpg-entry" href="#/program"><div class="row between" style="align-items:center"><div class="grow"><h3 style="margin:0">Build my program</h3><div class="small mute">Made from your profile: goals, days, equipment and limits.</div></div><span class="chev" aria-hidden="true"></span></div></a>`;
     const mine = customList();
     if (!mine.length) h += `<div class="card small mute fpp-emptycard">You have not built a plan yet. Start from scratch, or tap "Copy and edit" on a ready-made plan to tweak it.</div>`;
     mine.forEach((r) => {
@@ -541,7 +544,7 @@
     const key = id === 'new' || id === undefined || id === null || id === '' ? 'new' : String(id);
     const P = ensure();
     if (!P) return `<div class="fpp"><h1>Plan builder</h1><div class="card">Plans are not available right now. Please reload the app.</div></div>`;
-    const top = `<div class="top"><a class="back" href="#/plans">‹ Plans</a></div>`;
+    const top = `<div class="top"><a class="back" href="#/plans">Plans</a></div>`;
     if (key === 'new' && !canCreateCustom() && !(draft && draft.key === 'new' && draft.fresh)) {
       lastView = null;
       const mine = customList()[0];
@@ -558,7 +561,7 @@
     const d = draft, pro = isPro(), fp = FPD();
     const tdays = WEEK.filter((k) => d.days[k]);
     const existing = d.key !== 'new';
-    let h = `<div class="top"><a class="back" href="#/plans">‹ Plans</a></div><h1>${existing ? 'Edit plan' : 'New plan'}</h1>`;
+    let h = `<div class="top"><a class="back" href="#/plans">Plans</a></div><h1>${existing ? 'Edit plan' : 'New plan'}</h1>`;
     if (d.restored) h += `<div class="infocard small"><div>You have unsaved changes from earlier. Carry on, or start over from the last saved version.</div><button type="button" class="btn sm" style="margin-top:8px" data-a="discard">Start over</button></div>`;
     h += `<label class="f" for="fpp-name">Plan name</label><input type="text" id="fpp-name" data-f="name" maxlength="40" placeholder="My plan" value="${esc(d.name)}" autocomplete="off" enterkeyhint="done">`;
     h += `<div class="section-h"><h2>Training days</h2><span class="chip${!pro && tdays.length >= FREE_DAYS ? ' warn' : ''}">${tdays.length} a week${!pro ? ` · free up to ${FREE_DAYS}` : ''}</span></div>`;
@@ -606,9 +609,9 @@
         : stepper('reps', i, r[0] === r[1] ? String(r[0]) : `${r[0]}–${r[1]}`, ex.type === 'time' ? 'seconds' : ex.type === 'perSide' ? 'reps per side' : 'reps', ex.type === 'time' ? 'seconds' : 'reps');
     }
     return `<div class="fpp-item">
-      <div class="fpp-item-h"><div class="fpp-move"><button type="button" class="fpp-ib" data-a="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move ${name} up">▲</button><button type="button" class="fpp-ib" data-a="down" data-i="${i}" ${i === n - 1 ? 'disabled' : ''} aria-label="Move ${name} down">▼</button></div>
-        <div class="grow"><div class="nm"><span class="fpp-n">${i + 1}.</span> ${name}</div><div class="small mute">${exText(ex.muscle)}</div>${ex.lumbar ? '<span class="chip back">⚠ lower back</span>' : ''}</div>
-        <button type="button" class="fpp-ib fpp-rm" data-a="rm" data-i="${i}" aria-label="Remove ${name}">✕</button></div>
+      <div class="fpp-item-h"><div class="fpp-move"><button type="button" class="fpp-ib" data-a="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move ${name} up">${IC.up}</button><button type="button" class="fpp-ib" data-a="down" data-i="${i}" ${i === n - 1 ? 'disabled' : ''} aria-label="Move ${name} down">${IC.down}</button></div>
+        <div class="grow"><div class="nm"><span class="fpp-n">${i + 1}.</span> ${name}</div><div class="small mute">${exText(ex.muscle)}</div>${ex.lumbar ? '<span class="chip back">lower back</span>' : ''}</div>
+        <button type="button" class="fpp-ib fpp-rm" data-a="rm" data-i="${i}" aria-label="Remove ${name}">${IC.x}</button></div>
       <div class="fpp-item-c">${ctl}</div></div>`;
   }
   function dayEditor(k, fp) {
@@ -713,8 +716,8 @@
     const ex = EX()[id];
     return `<button type="button" class="fpp-pick${inDay ? ' on' : ''}" data-add="${esc(id)}" aria-pressed="${inDay ? 'true' : 'false'}">
       <div class="thumb" data-thumb="${esc(id)}"><span class="fpp-ini">${initials(ex.name)}</span></div>
-      <div class="grow"><div class="nm">${exText(ex.name)}</div><div class="small mute">${exText(ex.muscle)}</div><div class="small mute fpp-eq">${exText(ex.equip)}</div>${ex.lumbar ? '<span class="chip back">⚠ lower back</span>' : ''}</div>
-      <span class="fpp-pk-st" aria-hidden="true">${inDay ? '✓' : '+'}</span></button>`;
+      <div class="grow"><div class="nm">${exText(ex.name)}</div><div class="small mute">${exText(ex.muscle)}</div><div class="small mute fpp-eq">${exText(ex.equip)}</div>${ex.lumbar ? '<span class="chip back">lower back</span>' : ''}</div>
+      <span class="fpp-pk-st" aria-hidden="true">${inDay ? IC.check : IC.plus}</span></button>`;
   }
   function fillThumbs(root) {
     const a = APP();
@@ -766,7 +769,7 @@
           autoWarm(day);
           const on = at < 0;
           t.classList.toggle('on', on); t.setAttribute('aria-pressed', on ? 'true' : 'false');
-          const s = t.querySelector('.fpp-pk-st'); if (s) s.textContent = on ? '✓' : '+';
+          const s = t.querySelector('.fpp-pk-st'); if (s) s.innerHTML = on ? IC.check : IC.plus;
           count.textContent = count.textContent.replace(/· \d+ on/, `· ${day.items.length} on`);
           changed(true);
         }

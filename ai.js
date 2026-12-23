@@ -690,7 +690,7 @@
   }
   function viewCoach() {
     const st = status();
-    const top = `<div class="top"><a class="back" href="#/">‹ Today</a><span class="grow"></span>${canUse(st) ? '<button type="button" class="btn sm ghost" data-ai="menu" aria-label="Coach settings">More</button>' : ''}</div>`;
+    const top = `<div class="top"><a class="back" href="#/">Today</a><span class="grow"></span>${canUse(st) ? '<button type="button" class="btn sm ghost" data-ai="menu" aria-label="Coach settings">More</button>' : ''}</div>`;
     let h = `<div class="fpai fpai-coach" id="fpai-coach">${top}<h1>Ask your coach</h1><div class="small mute fpai-sub">AI replies can be wrong. Not medical advice.</div>`;
     if (staticEdition()) return h + '<div class="card">The AI coach is coming soon. Your workouts and plan work as normal.</div></div>';
     if (!st.configured) {
@@ -829,7 +829,7 @@
   function coachTile() {
     if (!enabled()) return '';
     const st = status();
-    return `<a class="daytile fpai-tile" href="#/coach"><div class="d" aria-hidden="true">💬</div><div class="grow"><b>Ask your coach</b><div class="small mute">Questions about your plan and lifts${canUse(st) ? '' : ' · Pro'}</div></div><span class="chev">›</span></a>`;
+    return `<a class="daytile fpai-tile" href="#/coach"><div class="d" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4c4.700 0 8.500 3.100 8.500 7s-3.800 7-8.500 7c-.9 0-1.800-.1-2.600-.3L5 20l.9-3.700C4.400 15 3.500 13.100 3.500 11c0-3.900 3.800-7 8.500-7z"/><path d="M8.500 11h.01M12 11h.01M15.500 11h.01"/></svg></div><div class="grow"><b>Ask your coach</b><div class="small mute">Questions about your plan and lifts${canUse(st) ? '' : ' · Pro'}</div></div><span class="chev"></span></a>`;
   }
 
   // ---------------- weekly review ----------------
@@ -1020,7 +1020,7 @@
     const st = status();
     if (!canUse(st)) {
       if (placement !== 'progress') return '';
-      return `<button type="button" class="card fpai-locked" data-fpai-review="${placement}" data-ai="pw"><span class="grow"><b>Weekly review from your coach</b> · Pro</span><span class="chip acc">Pro</span></button>`;
+      return `<button type="button" class="card fpai-locked" data-fpai-review="${placement}" data-ai="pw"><span class="grow"><b>Weekly review from your coach</b> · Pro</span><span class="chev" aria-hidden="true"></span></button>`;
     }
     // never during the pain flow (today's session was stopped)
     const s = S(), today = s && s.sessions ? s.sessions[todayKey()] : null;
@@ -1193,7 +1193,7 @@
   /** The plain-words card for #/program; '' when AI is off; a locked row without server Pro. */
   function wordsCard() {
     if (!enabled()) return '';
-    if (!canUse()) return '<button type="button" class="card fpai-locked" data-fpai-words-pw><span class="grow"><b>Describe your program in your own words</b> · Pro</span><span class="chip acc">Pro</span></button>';
+    if (!canUse()) return '<button type="button" class="card fpai-locked" data-fpai-words-pw><span class="grow"><b>Describe your program in your own words</b> · Pro</span><span class="chev" aria-hidden="true"></span></button>';
     return `<div class="card fpai fpai-words" data-fpai-words><h3>Describe your program</h3>
       <div class="small mute">Say it in your own words. The coach picks out your settings, then we build the plan as usual.</div>
       <textarea class="fpai-text" data-aiw-text rows="3" maxlength="${WORDS_MAX}" aria-label="Describe your program" placeholder="For example: 35 minutes on Tuesdays and Fridays, bigger arms, bad knee">${esc(words.text)}</textarea>
