@@ -267,3 +267,93 @@ describe('erase, sign-out and switching accounts', () => {
     assert.match(said.join(' '), /nothing was deleted/);
   });
 });
+
+describe('review fixes: urgent signs, import, odd numbers, rest timer', () => {
+  const tap = (b, sel) => b.el('#modal').querySelector(sel).onclick();
+  const LIFT = 'chest_press_machine';
+  test('chest pain, dizziness or breathlessness: its own choice, stops the whole session, says to get help', () => {
+    const b = boot({ state: brother({ [MON]: day(1, { [LIFT]: [set(20, 10)] }) }), now: at(MON, '10:00') });
+    b.render('#/go/0');
+    b.app.guided.done(2);
+    assert.ok(b.timerOn());
+    b.app.painFlow();
+    assert.match(b.modal(), /data-x="urgent"><b>Chest pain, dizzy or short of breath/);
+    tap(b, '[data-x=urgent]');
+    const words = b.window.FPAI && b.modal().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    assert.match(words, /call your local emergency number now\. Even if it settles, see a doctor before you train again\./);
+    assert.ok(read('ai.js').includes(words.match(/Please stop[\s\S]*train again\./)[0]), 'the same words as the AI coach');
+    assert.equal(b.timerOn(), false);
+    const s = b.saved().sessions[MON];
+    assert.equal(s.mode, 'stopped'); assert.equal(s.pain[0].where, 'chest'); assert.equal(s.sets[LIFT].length, 2, 'the logged sets stay');
+    for (const h of ['#/', '#/extras', '#/go/0']) {
+      const html = b.render(h);
+      assert.match(html, /emergency number/); assert.ok(!/href="#\/go"|data-stretch|data-cardio|data-act="godone"/.test(html), `${h}: nothing to train with`);
+    }
+  });
+  test('"normal training" still names the urgent signs', () => {
+    const b = boot({ state: brother({ [MON]: day(1, {}) }), now: at(MON, '10:00') });
+    b.tapHurt('muscle', 'dull');
+    assert.match(b.modal(), /normal training/); assert.match(b.modal(), /data-x="urgent"/);
+  });
+  test('after a back stop: no warm-up that day, and the next training day asks first', () => {
+    const b = boot({ state: brother({ [MON]: day(1, {}) }), now: at(MON, '10:00') });
+    b.render('#/'); b.tapHurt('back', 'dull');
+    assert.ok(!/#\/extras|data-check|data-stretch/.test(b.render('#/') + b.render('#/extras')));
+    const next = boot({ store: b.store, now: at('2026-12-16', '10:00') });
+    assert.match(next.render('#/'), /Your back hurt last time[\s\S]*data-act="resttoday"/);
+    // a training day in between clears it
+    const later = boot({ state: brother({ [MON]: day(1, {}, { mode: 'stopped', stopAt: 5, pain: [{ t: 5, where: 'back', what: 'dull' }] }), '2026-12-15': day(2, { [LIFT]: [set(20, 10)] }) }), now: at('2026-12-16', '10:00') });
+    assert.ok(!/hurt last time/.test(later.render('#/')));
+  });
+  test('import compares and asks first; Cancel changes nothing; Replace keeps a copy that Undo puts back', () => {
+    const b = boot({ state: brother({ [MON]: day(1, { [LIFT]: [set(20, 10)] }) }), now: at(MON, '10:00') });
+    const file = JSON.stringify(brother({}));
+    b.app.importBackup(file);
+    assert.match(b.modal(), /This phone<\/small><b>1 workout<[\s\S]*The file<\/small><b>0 workouts<[\s\S]*no workouts, and this phone has 1/);
+    assert.equal(Object.keys(b.saved().sessions).length, 1, 'nothing replaced yet');
+    tap(b, '[data-x=no]');
+    assert.equal(b.modal(), ''); assert.ok(b.saved().sessions[MON].sets[LIFT]);
+    b.app.importBackup(file); tap(b, '[data-x=yes]');
+    assert.ok(!(b.saved().sessions[MON] || { sets: {} }).sets[LIFT]);
+    assert.match(b.modal(), /Backup restored[\s\S]*data-x="undo"/);
+    tap(b, '[data-x=undo]');
+    assert.ok(b.saved().sessions[MON].sets[LIFT], 'back again'); assert.equal(b.reloads.length, 1);
+  });
+  test('import: no room for the spare copy means asking again, and a bad file changes nothing', () => {
+    const b = boot({ state: brother({ [MON]: day(1, { [LIFT]: [set(20, 10)] }) }), now: at(MON, '10:00') });
+    const put = b.window.localStorage.setItem;
+    b.window.localStorage.setItem = (k, v) => { if (k === 'formpilot.v1.bak') throw new Error('full'); put(k, v); };
+    b.app.importBackup(JSON.stringify(brother({}))); tap(b, '[data-x=yes]');
+    assert.match(b.modal(), /cannot be undone/); assert.ok(b.saved().sessions[MON].sets[LIFT]);
+    tap(b, '[data-x=no]'); b.app.importBackup('{"hello":1}');
+    assert.equal(b.modal(), ''); assert.ok(b.saved().sessions[MON].sets[LIFT]);
+  });
+  test('9999 kg or 999 reps is asked about before the effort sheet; normal numbers are not', () => {
+    const b = boot({ state: brother({ '2026-12-07': day(1, { [LIFT]: [set(20, 10)] }), [MON]: day(1, {}) }), now: at(MON, '10:00') });
+    const i = b.window.FP.days[1].items.findIndex((x) => x.ex === LIFT);
+    b.render('#/go/' + i);
+    for (const [f, v] of [['w', 9999], ['w', 200], ['r', 999]]) {
+      b.app.guided.set('w', 20); b.app.guided.set('r', 10); b.app.guided.set(f, v); b.app.guided.done();
+      assert.match(b.modal(), /Log [\d,.]+ kg × [\d,.]+\?/, `${f} ${v}`); tap(b, '[data-x=no]');
+      assert.equal((b.saved().sessions[MON].sets[LIFT] || []).length, 0);
+    }
+    b.app.guided.set('r', 10); b.app.guided.set('w', 25); b.app.guided.done();
+    assert.match(b.modal(), /How hard was that set/);
+  });
+  test('the set screen shows the target, last time, the sets logged today, and only logged sets as filled', () => {
+    const b = boot({ state: brother({ '2026-12-07': day(1, { [LIFT]: [set(20, 10), set(20, 9)] }), [MON]: day(1, { [LIFT]: [set(22.5, 11)] }) }), now: at(MON, '10:00') });
+    const i = b.window.FP.days[1].items.findIndex((x) => x.ex === LIFT), h = b.render('#/go/' + i);
+    assert.match(h, /Target 10–12<[\s\S]*Last time 20 kg × 10, 9</);
+    assert.match(h, /data-goedit="0"[\s\S]*22\.5 kg × 11/);
+    assert.equal((h.match(/<i class="on">/g) || []).length, 1); assert.equal((h.match(/<i class="now">/g) || []).length, 1);
+  });
+  test('a rest timer carries on after the app is reopened, and is dropped once it is over', () => {
+    const b = boot({ state: brother({ [MON]: day(1, {}) }), now: at(MON, '10:00') });
+    b.render('#/go/0'); b.app.guided.done(2);
+    assert.ok(b.timerOn());
+    const again = boot({ store: b.store, now: b.clock.now + 20000 });
+    assert.ok(again.timerOn()); assert.match(String(again.el('#sheet').innerHTML), /Next: Set 2/);
+    const late = boot({ store: again.store, now: b.clock.now + 3600000 });
+    assert.equal(late.timerOn(), false); assert.equal(late.store.has('formpilot.rest'), false);
+  });
+});
