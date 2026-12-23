@@ -10,6 +10,7 @@
 //   npm run site:url -- --check  only say whether they match (tests/site.test.mjs does this too)
 //
 // delete-account.html keeps its canonical on appUrl: that exact address is the one given to Google Play.
+// Its og:url follows the switch like every other page, because link previews open it.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -47,6 +48,7 @@ export function rewrite(file, text, s) {
   if (file.endsWith('.html') && file !== 'delete-account.html' && file !== '404.html') {
     t = t.replace(/(<link rel="canonical" href=|<meta property="og:url" content=)"[^"]*"/g, `$1"${pageUrl(own, s)}"`);
   }
+  if (file === 'delete-account.html') t = t.replace(/(<meta property="og:url" content=)"[^"]*"/, `$1"${pageUrl(own, s)}"`);
   // the welcome page is a page of its own only on the new home
   if (file === 'llms.txt') t = t.replace(WELCOME_LINE, '').replace(/(## Pages\n\n)/, s.live ? `$1- [Features, prices and questions](${pageUrl('welcome', s)})\n` : '$1');
   return t;

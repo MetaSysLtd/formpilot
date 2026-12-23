@@ -284,6 +284,27 @@ describe('public pages (welcome, privacy, terms, delete-account)', () => {
     }
   });
 
+  test('app pictures and the browser bar follow the theme picked in the app', () => {
+    const DARK = '(prefers-color-scheme: dark)', LIGHT = '(prefers-color-scheme: light)';
+    const run = (theme) => {
+      const media = [DARK, LIGHT], ready = [];
+      const window = {
+        localStorage: { getItem: () => JSON.stringify({ settings: { theme } }) }, sessionStorage: { getItem: () => null, setItem() {} }, URLSearchParams,
+        location: { hostname: 'formpilot.metasysltd.com', pathname: '/welcome', search: '', replace() {} },
+        document: { readyState: 'loading', referrer: '', documentElement: { dataset: {} }, addEventListener: (k, f) => ready.push(f),
+          querySelectorAll: (sel) => (sel === '[media*="prefers-color-scheme"]' ? media.map((m, i) => ({ m, i })).filter((x) => x.m.includes('prefers-color-scheme')).map((x) => ({ getAttribute: () => media[x.i], setAttribute: (k, v) => { media[x.i] = v; } })) : []) },
+      };
+      window.window = window; vm.createContext(window);
+      for (const f of ['config.js', 'twa-web-only.js']) vm.runInContext(read(f), window);
+      const bar = media.slice(); media.push(DARK); // the pictures come after the script
+      ready.forEach((f) => f());
+      return [...bar, media[2]];
+    };
+    assert.deepEqual(run('light'), ['not all', 'all', 'not all']);
+    assert.deepEqual(run('dark'), ['all', 'not all', 'all']);
+    assert.deepEqual(run('system'), [DARK, LIGHT, DARK]);
+  });
+
   test('static edition: welcome links go to the app, welcome.html opens the app, no Android flag', () => {
     const p = page();
     assert.deepEqual(p.hrefs, ['./', './', 'delete-account.html', 'terms.html']);

@@ -26,6 +26,15 @@ describe('public address', () => {
     assert.deepEqual(Object.keys(outdated()), [], 'run: npm run site:url');
   });
 
+  test('delete-account.html: the canonical is the Google Play address, link previews open the address that works today', () => {
+    const now = site(), html = read('delete-account.html'), canonical = (t) => t.match(/rel="canonical" href="([^"]*)"/)[1];
+    for (const [live, og] of [[false, PAGES_HOME + 'delete-account.html'], [true, 'https://formpilot.metasysltd.com/delete-account']]) {
+      const t = rewrite('delete-account.html', html, { ...now, live });
+      assert.equal(meta(t, 'og:url'), og);
+      assert.equal(canonical(t), 'https://formpilot.metasysltd.com/delete-account');
+    }
+  });
+
   test('switching to the new home and back changes every address and loses nothing', () => {
     const now = site(), live = { ...now, live: true }, old = { ...now, live: false };
     for (const f of FILES) {
@@ -136,6 +145,17 @@ describe('privacy statements match the server code', () => {
       assert.match(html, /up to 2 days under a (one-way )?scrambled code made from your email/);
     }
     assert.ok(!/without your email, for as long|everything we hold for your account|export or delete everything/.test(del + privacy));
+  });
+
+  test('conditions are stated: pain check, phone-only edition, ads, cloud copy, adults only, cancelling', () => {
+    const terms = read('terms.html');
+    assert.ok(terms.includes('usually get a fixed safety answer') && terms.includes('it can miss some') && !terms.includes('about pain get a fixed'));
+    for (const html of [terms, privacy]) assert.match(html, /Where the app says accounts and Pro are coming soon/);
+    assert.ok(privacy.includes('may see one small Google ad') && privacy.includes('With Pro, also a copy of your workout data'));
+    assert.match(privacy, /only accepts an age of 18 or over/);
+    assert.match(read('profile.js'), /id="pf-age"[^>]*min="18"/);
+    const account = read('account.js');
+    assert.ok(!/two taps/i.test(account)); assert.equal(account.match(/Cancel any time in Settings\./g).length, 3);
   });
 
   test('the lower-back promise says when the note before a set appears', () => {

@@ -11,7 +11,16 @@
   'use strict';
   try {
     var theme = ((JSON.parse(window.localStorage.getItem('formpilot.v1')) || {}).settings || {}).theme;
-    if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+    if (theme === 'light' || theme === 'dark') {
+      document.documentElement.dataset.theme = theme;
+      // the browser bar colour (above this script) and the app pictures (read later) follow the picked theme too
+      var match = function () {
+        var els = document.querySelectorAll('[media*="prefers-color-scheme"]');
+        for (var i = 0; i < els.length; i++) els[i].setAttribute('media', els[i].getAttribute('media').indexOf(theme) > 0 ? 'all' : 'not all');
+      };
+      match();
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', match);
+    }
   } catch (e) { /* nothing saved yet */ }
   var inApp = false;
   try { inApp = window.sessionStorage.getItem('formpilot.twa') === '1'; } catch (e) { /* private mode */ }
