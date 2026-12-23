@@ -2,15 +2,15 @@
    Same-origin GETs only. Never touches /api/ (accounts, sync, payments, AI), /.well-known/ (Android app links),
    the admin page, or other hosts (Stripe, Google Play, AdSense).
    Offline, the app address (including the Android app's start URL /?source=twa) answers with the cached app shell, and the
-   legal pages answer with their own cached copy. Any other page that is not cached is sent to the app address: the shell's
+   welcome and legal pages answer with their own cached copy. Any other page that is not cached is sent to the app address: the shell's
    relative links would break at a deeper address such as /nonsense/a. */
-const CACHE = 'formpilot-v28';
+const CACHE = 'formpilot-v29';
 // Vercel serves the app at ./ (cleanUrls turns /index.html into a redirect to /). A cached redirect
 // cannot answer a navigation, so only ./ is cached and used as the offline page.
 const VOICE = ['push', 'pull', 'up', 'squeeze', 'hold', 'lower', 'down', 'drive', 'back', 'reach', 'brace', 'rest', 'ten', 'go', 'switch', 'time', 'lastset', 'complete', 'coachon', 'pain'];
 const ASSETS = ['./', './style.css', './onboard.css', './workout.css', './config.js', './data.js', './moves-strength.js', './moves-upper.js', './moves-lower.js', './moves-cardio.js', './templates.js', './videos.js', './anim.js',
   './profile.js', './plans.js', './program.js', './personal.js', './support.js', './play.js', './ai.js', './account.js', './ads.js', './app.js', './manifest.webmanifest',
-  './privacy.html', './terms.html', './delete-account.html', './landing.css', './twa-web-only.js',
+  './welcome.html', './privacy.html', './terms.html', './delete-account.html', './landing.css', './landing.js', './twa-web-only.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon.svg', './icons/favicon-32.png', './icons/formpilot-mark.svg', './demos/goblet_squat.jpg', './demos/goblet_squat.mp4',
   './fonts/manrope-latin-600-normal.woff2', './fonts/manrope-latin-700-normal.woff2', './fonts/manrope-latin-800-normal.woff2',
   './fonts/inter-latin-400-normal.woff2', './fonts/inter-latin-500-normal.woff2', './fonts/inter-latin-600-normal.woff2',
@@ -22,8 +22,10 @@ const POSTERS = ['bike', 'bird_dog', 'cable_hip_abduction', 'cable_lateral_raise
   'floor_cable_row', 'glute_bridge', 'hammer_curl', 'leg_curl', 'leg_extension', 'leg_press', 'neutral_pulldown',
   'overhead_triceps_ext', 'pallof_press', 'plank', 'push_up', 'rowing_machine', 'seated_leg_curl', 'side_plank',
   'single_arm_row', 'split_squat', 'triceps_pushdown', 'walking_lunge'].map((k) => `./demos/${k}.jpg`);
+// The app screens on the welcome page ("See how it works"), saved the same way.
+const SCREENS = ['today', 'set', 'plan', 'hurts', 'progress'].flatMap((k) => [`./img/app-${k}-light.webp`, `./img/app-${k}-dark.webp`]);
 
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS).then(() => Promise.all(POSTERS.map(async (u) => { try { await c.add(u); } catch (e) { /* the drawing is shown instead */ } })))).then(() => self.skipWaiting())); });
+self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS).then(() => Promise.all([...POSTERS, ...SCREENS].map(async (u) => { try { await c.add(u); } catch (e) { /* a drawing or the picture's text is shown instead */ } })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 
 // Vercel answers /privacy.html with a redirect to /privacy, and a browser refuses a redirected answer for a page: copy it.

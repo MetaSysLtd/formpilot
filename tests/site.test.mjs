@@ -57,6 +57,22 @@ describe('public address', () => {
   });
 });
 
+describe('llms.txt and Pro', () => {
+  const now = site(), llms = read('llms.txt'), line = (t) => t.match(/^- Pro.*$/gm);
+  const old = rewrite('llms.txt', llms, { ...now, live: false }), live = rewrite('llms.txt', llms, { ...now, live: true });
+  test('before the new home is live, Pro is named as not on sale and its prices as planned', () => {
+    assert.equal(line(old).length, 1);
+    assert.match(line(old)[0], /^- Pro, coming soon, not on sale yet: every ready-made plan.*Planned prices: US\$2\.99 a month, US\$19\.99 a year, or US\$39 once for the first 200 buyers\. Pro will need an account\. Nothing can be bought today/);
+  });
+  test('once it is live, Pro is on sale with the same features and prices, and the switch works both ways', () => {
+    assert.equal(line(live).length, 1);
+    assert.match(line(live)[0], /^- Pro: every ready-made plan.*no ads\. US\$2\.99 a month, US\$19\.99 a year, or US\$39 once for the first 200 buyers\. Pro needs an account\./);
+    assert.doesNotMatch(line(live)[0], /not on sale|Planned|Nothing can be bought/);
+    assert.equal(rewrite('llms.txt', live, { ...now, live: false }), old); assert.equal(rewrite('llms.txt', old, { ...now, live: true }), live);
+    assert.equal(rewrite('llms.txt', old, { ...now, live: false }), old, 'running it twice changes nothing');
+  });
+});
+
 describe('search and sharing', () => {
   test('each page has one title, one description, a canonical, a language and share data', () => {
     const titles = new Set(), descriptions = new Set();
@@ -250,11 +266,11 @@ describe('links and files', () => {
 
 describe('offline pages (sw.js)', () => {
   /** Run the real service worker with a fake cache and no network. dir: '/' (Vercel) or '/formpilot/' (GitHub Pages). */
-  async function offline(dir, cleanUrls) {
+  async function offline(dir, cleanUrls, lost = () => false) {
     const store = new Map(), on = {}, origin = 'https://example.test';
     const abs = (x) => new URL(typeof x === 'string' ? x : x.url, origin + dir + 'sw.js');
     const fresh = (u) => { const r = new Response('body of ' + u.pathname); if (cleanUrls && /\.html$/.test(u.pathname)) Object.defineProperty(r, 'redirected', { value: true }); return r; };
-    const cache = { addAll: async (list) => { for (const f of list) { const u = abs(f); store.set(u.pathname, u); } }, put: async () => {} };
+    const cache = { addAll: async (list) => { for (const f of list) { const u = abs(f); store.set(u.pathname, u); } }, add: async (f) => { if (lost(f)) throw new Error('no signal'); const u = abs(f); store.set(u.pathname, u); }, put: async () => {} };
     const caches = { open: async () => cache, keys: async () => [], match: async (x) => { const u = store.get(abs(x).pathname); return u && fresh(u); } };
     const self = { addEventListener: (t, fn) => { on[t] = fn; }, skipWaiting() {}, clients: { claim() {} } };
     const Redirect = class extends Response { static redirect(url, status) { return { redirect: url, status }; } };
@@ -267,17 +283,26 @@ describe('offline pages (sw.js)', () => {
     };
   }
   for (const [dir, clean] of [['/', true], ['/formpilot/', false]]) {
-    test(`under ${dir}: the app and the legal pages open, a wrong address goes to the app`, async () => {
+    test(`under ${dir}: the app, the welcome page and the legal pages open, a wrong address goes to the app`, async () => {
       const get = await offline(dir, clean);
       assert.equal(await get(dir), dir);
       assert.equal(await get(dir + '?source=twa'), dir, 'the Android start address');
-      for (const p of ['privacy', 'terms', 'delete-account']) {
+      for (const p of ['welcome', 'privacy', 'terms', 'delete-account']) {
         assert.equal(await get(`${dir}${p}.html`), `${dir}${p}.html`);
         assert.equal(await get(dir + p), `${dir}${p}.html`, 'with and without .html');
       }
-      for (const p of ['nonsense', 'nonsense/a', 'welcome', 'index.html']) assert.equal(await get(dir + p), '-> ' + dir, p);
+      for (const p of ['nonsense', 'nonsense/a', 'index.html']) assert.equal(await get(dir + p), '-> ' + dir, p);
       assert.equal(await get(dir + 'nonsense/style.css', 'no-cors'), 'error', 'only pages are sent to the app');
       assert.equal(await get(dir + 'landing.css', 'no-cors'), dir + 'landing.css');
+    });
+    test(`under ${dir}: everything the welcome page loads is saved, and a picture that fails does not stop it from opening`, async () => {
+      const html = read('welcome.html'), get = await offline(dir, clean);
+      const refs = [...html.matchAll(/<(?:link|script|img|source)\b[^>]*?\s(?:href|src|srcset)="([^"]+)"/g)].map((m) => m[1]).filter((r) => !/^https?:/.test(r));
+      assert.ok(refs.filter((r) => r.endsWith('.webp')).length >= 10 && refs.includes('landing.js'));
+      for (const r of refs) assert.equal(await get(dir + r, 'no-cors'), dir + r);
+      const weak = await offline(dir, clean, (f) => /webp|jpg/.test(f));
+      assert.equal(await weak(dir + 'welcome.html'), dir + 'welcome.html');
+      assert.equal(await weak(dir + 'img/app-set-dark.webp', 'no-cors'), 'error');
     });
   }
 });

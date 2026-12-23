@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Writes the public web address into every place that search engines and link previews read:
 // canonical links, Open Graph, JSON-LD, sitemap.xml, robots.txt, llms.txt and 404.html.
+// In llms.txt it also says whether Pro is on sale (it is not on the GitHub Pages address).
 //
 // There is one switch: newHomeLive in config.js.
 //   false  the site people use is GitHub Pages            https://metasysltd.github.io/formpilot/privacy.html
@@ -35,6 +36,11 @@ export function pageUrl(key, s) {
 }
 
 const WELCOME_LINE = /^- \[Features(?:, prices)? and questions\]\(.*\)\n/m;
+// Pro is on sale only at the new address. The features and prices are read from the line itself, so they are written once.
+const PRO_LINE = /^- (?:Pro|Pro, coming soon, not on sale yet): (.*?)\. (?:Planned prices: )?(US\$.*?)\. Pro (?:needs|will need) an account\..*$/m;
+const proLine = (live) => (m, features, prices) => (live
+  ? `- Pro: ${features}. ${prices}. Pro needs an account. Where the app says Pro is coming soon, it cannot be bought yet.`
+  : `- Pro, coming soon, not on sale yet: ${features}. Planned prices: ${prices}. Pro will need an account. Nothing can be bought today, only the free version can be used.`);
 export function rewrite(file, text, s) {
   const base = s.live ? s.appUrl : PAGES_HOME;
   const own = file.replace(/(^index)?\.html$/, '');
@@ -48,6 +54,7 @@ export function rewrite(file, text, s) {
     t = t.replace(/(<link rel="canonical" href=|<meta property="og:url" content=)"[^"]*"/g, `$1"${pageUrl(own, s)}"`);
   }
   if (file === 'delete-account.html') t = t.replace(/(<meta property="og:url" content=)"[^"]*"/, `$1"${pageUrl(own, s)}"`);
+  if (file === 'llms.txt') t = t.replace(PRO_LINE, proLine(s.live));
   // the static edition hides the prices (twa-web-only.js), so its line does not promise them
   if (file === 'llms.txt') t = t.replace(WELCOME_LINE, '').replace(/(## Pages\n\n)/, `$1- [${s.live ? 'Features, prices and questions' : 'Features and questions'}](${pageUrl('welcome', s)})\n`);
   return t;
