@@ -119,7 +119,7 @@
 .fpo-tick { width: 24px; height: 24px; flex: none; border-radius: 99px; border: 2px solid var(--fpo-dot); display: flex; align-items: center; justify-content: center; }
 .fpo-tick.sq { border-radius: 7px; }
 .fpo-tick.on { border: 0; background: var(--acc); color: var(--accInk); }
-.fpo-note { margin: 18px 4px 0; font-size: 14px; line-height: 1.45; color: var(--mute); }
+.fpo-note { text-wrap: pretty; margin: 18px 4px 0; font-size: 14px; line-height: 1.45; color: var(--mute); }
 .fpo-list { display: flex; flex-direction: column; gap: 12px; }
 .fpo-card.row { min-height: 80px; padding-top: 10px; padding-bottom: 10px; }
 .fpo-card.row.slim { height: auto; min-height: 68px; padding-top: 12px; padding-bottom: 12px; }

@@ -5,6 +5,7 @@ body.fpad-page { padding-bottom: calc(24px + var(--safe-b, 0px)); }
 .fpad-bar .brand img { border-radius: 8px; }
 .fpad-bar .brand span { display: flex; flex-direction: column; line-height: 1.1; }
 .fpad-bar .brand small { color: var(--mute); font-size: 11px; }
+.fpad-barright .btn { white-space: nowrap; flex: none; }
 .fpad-barright { gap: 8px; min-width: 0; }
 #fpad-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46vw; }
 .fpad-main { max-width: 920px; margin: 0 auto; padding: 14px 14px 24px; }

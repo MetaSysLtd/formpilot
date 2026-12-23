@@ -960,8 +960,7 @@
     const P = plansMod();
     resetUi();
     location.hash = '#/plans';
-    toast('Plan saved');
-    if (wasActive) return;
+    if (wasActive) { toast('Plan saved'); return; } // else the dialog says it
     confirmBox({
       title: 'Plan saved',
       body: `Start using <b>${esc(name)}</b> now? Your logged workouts stay either way.`,

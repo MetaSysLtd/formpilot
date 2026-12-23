@@ -344,10 +344,11 @@
     // the dialog takes the focus (this also closes the phone keyboard); a screen that wants it on a field moves it itself
     if (box && box.focus) { try { box.focus({ preventScroll: true }); } catch (e) { /* old browsers */ } }
     if (onMount) onMount(m);
+    placeToast(); // a message still showing moves above the dialog's buttons
     holdBack();
   }
   function closeModal() {
-    const m = $('#modal'); m.hidden = true; m.innerHTML = ''; delete m.dataset.sticky; m.fpBack = null;
+    const m = $('#modal'); m.hidden = true; m.innerHTML = ''; delete m.dataset.sticky; m.fpBack = null; placeToast();
     const o = opener; opener = null;
     // back to the button that opened it (never to a text field: that would open the phone keyboard again)
     if (o && o.isConnected === true && o !== document.body && !/^(INPUT|TEXTAREA|SELECT)$/.test(o.tagName)) { try { o.focus({ preventScroll: true }); } catch (e) { /* old browsers */ } }
@@ -1072,7 +1073,7 @@
     let h = `<div class="fp-go fp-go-end">${goTop(m.light ? 'Recovery day' : m.D.name)}<div class="fp-end-mark">${I.check}</div>
       <h1 class="fp-h1">${s.done ? (lifts ? 'Workout done' : 'Day done') : lifts && all ? 'Nice work' : 'Finish for today?'}</h1>
       ${lifts ? `<p class="fp-note">${doneN} of ${m.items.length} exercises done</p>` : ''}
-      <div class="tiles fp-end-tiles">${lifts ? `<div class="tile"><b>${setsLogged(s)}</b><span>sets logged</span></div><div class="tile"><b>${Math.round(wv(volumeOf(s))).toLocaleString()}</b><span>${units()} moved</span></div>` : ''}
+      <div class="tiles fp-end-tiles">${lifts ? `<div class="tile"><b>${setsLogged(s)}</b><span>sets logged</span></div>${volumeOf(s) ? `<div class="tile"><b>${Math.round(wv(volumeOf(s))).toLocaleString()}</b><span>${units()} moved</span></div>` : ''}` : ''}
       <div class="tile"><b>${streak()}</b><span>day streak</span></div>${lifts ? (mins ? `<div class="tile"><b>${mins} min</b><span>first to last set</span></div>` : '') : `<div class="tile"><b>${Math.round(progressOf(m) * 100)}%</b><span>of today's plan</span></div>`}</div>`;
     const coolLeft = m.cool && m.cool.items.some((_, i) => !s.checks['k' + i]);
     if ((m.cardio && !s.checks.cardio) || coolLeft) h += `<a class="fp-quiet" href="#/extras"><span class="grow"><b>${m.cardio && !s.checks.cardio ? 'Cardio and cool-down' : 'Cool-down'}</b><span>${m.cardio && !s.checks.cardio ? `${esc(X[m.cardio.ex].name)} · ${m.cardio.minutes} min` : `${esc(m.cool.name)}${m.cool.mins ? ` · ${m.cool.mins} min` : ''}`}</span></span>${I.chev}</a>`;
