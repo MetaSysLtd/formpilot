@@ -29,7 +29,7 @@
 .fp-after { display: flex; flex-direction: column; align-items: flex-start; margin: 8px 0 0 -12px; }
 .fp-gap { margin-top: 20px; }
 .ico { width: 20px; height: 20px; flex: none; display: block; }
-.fp-link:focus-visible, .fp-textbtn:focus-visible, .fp-row:focus-visible, .fp-quiet:focus-visible, .fp-start:focus-visible, .fp-ic:focus-visible, .fp-rb:focus-visible, .fp-pill:focus-visible, .fp-go-exn:focus-visible, .fp-panel-btn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.fp-link:focus-visible, .fp-textbtn:focus-visible, .fp-row:focus-visible, .fp-quiet:focus-visible, .fp-start:focus-visible, .fp-ic:focus-visible, .fp-rb:focus-visible, .fp-pill:focus-visible, .fp-go-exn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 details.fp-more { margin-top: 12px; }
 details.fp-more > summary { color: var(--acc); font-size: var(--fs-small); font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 details.fp-more > summary:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
@@ -57,6 +57,8 @@ body.fp-home #appbar { display: none; }
 .fp-num { width: 28px; flex: none; font-family: var(--font-head); font-weight: 700; font-size: var(--fs-small); color: var(--mute); }
 .fp-nm { flex: 1; min-width: 0; font-family: var(--font-head); font-weight: 700; font-size: 16px; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fp-meta { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: var(--fs-small); color: var(--mute); }
+/* a long dose ("2 sets, stop 2 reps early") goes on two lines instead of pushing the name away */
+a.fp-row > .fp-meta { max-width: 44%; white-space: normal; text-align: right; line-height: 1.3; }
 .fp-meta .ico { width: 16px; height: 16px; color: var(--acc); }
 .fp-row.done .fp-nm { color: var(--mute); }
 /* the one quiet row: check-in, warm-up, cardio, cool-down and the rest */
@@ -66,6 +68,23 @@ body.fp-home #appbar { display: none; }
 .fp-quiet .ico { width: 18px; height: 18px; color: var(--mute); }
 .fp-quiet em.fp-due { font-style: normal; font-weight: 600; color: var(--acc); }
 .fp-rows + .fp-quiet, .fp-gap + .fp-quiet { margin-top: 24px; }
+/* "Train something else today": the same quiet row as a button, right under the first one */
+.fp-mixrow { appearance: none; width: 100%; background: none; border-left: 0; border-right: 0; font: inherit; text-align: left; cursor: pointer; }
+.fp-quiet + .fp-mixrow { margin-top: 0; border-top: 0; }
+.fp-goal { margin-top: 14px; }
+.fp-goal + .fp-textbtn { margin-left: -12px; }
+#modal .box .fpf-chips + h3, #modal .box .small + h3 { margin-top: 18px; }
+/* the sheet: title with an X, the answers, and the workout with its Start button pinned at the bottom */
+.fp-mixtop { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.fp-mixtop .fp-ic { margin: -10px -12px 0 0; }
+.fp-mixkit { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-top: 8px; font-size: 15px; }
+[data-mx-chips] { padding-bottom: 4px; }
+[data-mx-notes] .fp-note { margin-top: 12px; }
+.fp-mixfoot { position: sticky; bottom: -24px; z-index: 2; margin: 18px -24px -24px; padding: 14px 24px 20px; background: var(--bg2); border-top: 1px solid var(--line); }
+.fp-mixfoot .fp-note { margin: 4px 0 0; }
+.fp-mixfoot .fp-mixline { color: var(--text); }
+.fp-mixfoot .btn { margin-top: 10px; }
+.fp-mixfoot .fp-link[hidden], [data-mx-kit][hidden], [data-mx-chips][hidden] { display: none; }
 .fp-quiet + .fp-textbtn { margin-top: 6px; margin-left: -12px; }
 /* the warm-up step of the guided workout */
 .fp-go-warm .fp-h1 { margin-bottom: 8px; }
@@ -104,8 +123,6 @@ body.fp-gomode #hurt, body.fp-exmode #hurt { bottom: calc(88px + var(--safe-b));
 .fp-go-stage > svg.fp-mo { width: 180px; height: 172px; }
 .fp-go-stage video.demo { width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%; display: block; }
 .fp-clock { position: absolute; left: 14px; bottom: 14px; padding: 6px 10px; border-radius: var(--radius-pill); background: rgba(0, 0, 0, 0.45); color: #F5F8F9; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.fp-panel-btn { position: absolute; right: 12px; bottom: 10px; min-height: 44px; padding: 0 16px 0 12px; border: 0; border-radius: var(--radius-pill); background: linear-gradient(135deg, #17B4CC, #2DD4BF); color: #06222B; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-.fp-panel-btn .ico { width: 16px; height: 16px; }
 .fp-go-meta { margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .fp-go-set-t { font-family: var(--font-head); font-weight: 800; font-size: 28px; letter-spacing: -0.04em; line-height: 1.1; }
 .fp-go-exn { appearance: none; background: none; border: 0; padding: 0; min-height: 44px; font: inherit; font-size: var(--fs-small); color: var(--mute); cursor: pointer; white-space: nowrap; }
@@ -164,6 +181,10 @@ body.fp-gomode #hurt, body.fp-exmode #hurt { bottom: calc(88px + var(--safe-b));
 .fp-timer .ringt text { font-size: 20px; letter-spacing: -0.04em; }
 .fp-timer h3 { margin: 4px 0 0; }
 .fp-tnext { font-size: var(--fs-small); color: var(--mute); }
+/* intervals: the ring and the phase name change colour with the work and easy phases */
+.fp-tphase { font-size: 24px; letter-spacing: -0.03em; }
+.fp-ph-work .ringt .fgc { stroke: var(--energy); }
+.fp-tleft { font-variant-numeric: tabular-nums; }
 .fp-tbtns { display: flex; gap: 8px; width: 100%; margin-top: 14px; }
 .fp-tbtns .btn { flex: 1; min-height: 48px; padding: 0 10px; }
 .fp-tbtns .btn.pri { flex: 1.4; }
@@ -273,7 +294,6 @@ body:not(.hurt-on) .fp-exfoot { padding-top: 24px; }
 .fp-dayrow.today .fp-num { color: var(--acc); }
 .fp-dayrow .grow { display: flex; flex-direction: column; min-width: 0; }
 .fp-dayrow .fp-nm { flex: none; }
-.fp-focus { font-family: var(--font-body); font-weight: 500; font-size: var(--fs-note); color: var(--mute); letter-spacing: 0; }
 .fp-dsub { margin-top: 2px; font-size: var(--fs-note); color: var(--mute); }
 .fp-dayrow .ico.chev { width: 18px; height: 18px; color: var(--mute); }
 .fp-days + .fp-srows { margin-top: 24px; }
@@ -285,6 +305,7 @@ body.fp-exmode #app { display: flex; flex-direction: column; min-height: calc(10
 body.fp-exmode .fp-exfoot { margin-top: auto; }
 body.fp-exmode .fp-exlog + .fp-exfoot, body.fp-exmode .fp-more + .fp-exfoot { margin-top: auto; }
 .fp-foot-links a { display: inline-block; padding: 14px 4px; }
+.fp-already { align-self: center; margin-top: 6px; }
 /* the warm-up step: names and doses only (the how-to tips stay on the extras page) */
 .fp-go-warm .check .tip { display: none; }
 .fp-go-warm .check { padding: 10px 0; min-height: 60px; }

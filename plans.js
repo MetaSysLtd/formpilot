@@ -9,14 +9,16 @@
   const WEEK = [1, 2, 3, 4, 5, 6, 0]; // Monday first
   const DEFAULT_ID = 'tpl:back_friendly_6';
   const FREE_DAYS = 4;     // free: up to 4 training days in a custom plan
-  const FREE_CUSTOM = 1;   // free: 1 custom plan
+  const FREE_CUSTOM = 1;   // free: 1 custom plan (the plan made in setup comes on top)
+  const SETUP_KEY = 'setup'; // the plan made in setup: free at any number of days
   const MAX_ITEMS = 12;    // per training day
   const DRAFT_KEY = 'formpilot.planDraft';
   const REST_NOTE = 'No lifting today. An easy 20 to 30 minute walk and a few minutes of stretching help you recover faster.';
 
   // exercise groups for the picker filter (explicit for the current library, regex fallback for new ones)
-  const MUSCLES = [['all', 'All'], ['chest', 'Chest'], ['back', 'Back'], ['shoulders', 'Shoulders'], ['arms', 'Arms'], ['legs', 'Legs'], ['glutes', 'Glutes'], ['core', 'Core'], ['cardio', 'Cardio']];
-  const EQUIPS = [['all', 'Any equipment'], ['home', 'Home friendly'], ['dumbbells', 'Dumbbells'], ['bodyweight', 'Bodyweight'], ['machine', 'Machines'], ['cable', 'Cables']];
+  const MUSCLES = [['all', 'All'], ['chest', 'Chest'], ['back', 'Back'], ['shoulders', 'Shoulders'], ['arms', 'Arms'], ['legs', 'Legs'], ['glutes', 'Glutes'], ['core', 'Core'], ['cardio', 'Cardio'], ['mobility', 'Mobility']];
+  const EQUIPS = [['all', 'Any equipment'], ['home', 'Home friendly'], ['dumbbells', 'Dumbbells'], ['bodyweight', 'Bodyweight'], ['bands', 'Bands'], ['pullup_bar', 'Pull-up bar'], ['dip_bars', 'Dip bars'], ['machine', 'Machines'], ['cable', 'Cables']];
+  const PLACES = ['gym', 'home', 'outdoors'];
   const MUSCLE_OF = {
     chest_press_machine: 'chest', db_bench_press: 'chest', incline_db_press: 'chest', cable_crossover: 'chest', push_up: 'chest',
     db_shoulder_press: 'shoulders', db_lateral_raise: 'shoulders', cable_lateral_raise: 'shoulders', rear_delt_fly: 'shoulders', face_pull: 'shoulders',
@@ -94,10 +96,12 @@
   function profile() { try { return window.FPProfile && typeof window.FPProfile.get === 'function' ? window.FPProfile.get() || null : null; } catch (e) { return null; } }
   function backLimit() { try { return !!(window.FPProfile && window.FPProfile.limits && window.FPProfile.limits().back); } catch (e) { return false; } }
 
-  // ---------------- exercise classification ----------------
+  // ---------------- exercise classification (newer moves carry g, s, needs and style themselves) ----------------
   function muscleOf(id) {
+    const ex = EX()[id];
+    if (ex && typeof ex.g === 'string' && ex.g) return ex.g;
     if (has(MUSCLE_OF, id)) return MUSCLE_OF[id];
-    const ex = EX()[id]; if (!ex) return 'core';
+    if (!ex) return 'core';
     if (ex.type === 'cardio') return 'cardio';
     const m = fold(ex.muscle);
     if (/chest/.test(m)) return 'chest';
@@ -108,19 +112,45 @@
     if (/bicep|tricep|arm|forearm/.test(m)) return 'arms';
     return 'core';
   }
+  const KIT_CLASS = { gym: 'machine', bike: 'machine', treadmill: 'machine', rower: 'machine', dumbbells: 'dumbbells', bench: 'dumbbells', bands: 'bands', pullup_bar: 'pullup_bar', dip_bars: 'dip_bars', rope: 'rope', outdoors: 'bodyweight' };
   function equipOf(id) {
+    const ex = EX()[id];
+    if (ex && Array.isArray(ex.needs)) {
+      const alt = ex.needs[0];
+      return Array.isArray(alt) && alt.length ? KIT_CLASS[alt[0]] || 'bodyweight' : 'bodyweight';
+    }
     if (has(EQUIP_OF, id)) return EQUIP_OF[id];
-    const ex = EX()[id]; if (!ex) return 'bodyweight';
+    if (!ex) return 'bodyweight';
     const e = fold(ex.equip);
     if (/cable|pulley/.test(e)) return 'cable';
     if (/machine|bike|treadmill|elliptical|rower|rowing/.test(e)) return 'machine';
     if (/dumbbell|kettlebell/.test(e)) return 'dumbbells';
     return 'bodyweight';
   }
-  function homeFriendly(id) {
-    const q = equipOf(id), ex = EX()[id];
-    return q === 'bodyweight' || (q === 'dumbbells' && !!ex && !NEEDS_BENCH.test(ex.equip || ''));
+  // what this person has away from the gym; a pair of dumbbells when the profile does not say
+  function homeKit() {
+    const p = profile();
+    const away = p && Array.isArray(p.places) && p.places.some((x) => x !== 'gym');
+    return { kit: away && Array.isArray(p.kit) ? p.kit : ['dumbbells'], out: !!away && p.places.indexOf('outdoors') >= 0 };
   }
+  /** Can be done without a gym, with the kit in the profile. */
+  function homeFriendly(id, h) {
+    const q = equipOf(id), ex = EX()[id];
+    h = h || homeKit();
+    if (ex && Array.isArray(ex.needs)) return !ex.needs.length || ex.needs.some((alt) => Array.isArray(alt) && alt.every((k) => h.kit.indexOf(k) >= 0 || (k === 'outdoors' && h.out)));
+    if (q === 'bodyweight') return true;
+    if (id === 'bike' || id === 'easy_cardio') return h.kit.indexOf('bike') >= 0;
+    if (id === 'rowing_machine') return h.kit.indexOf('rower') >= 0;
+    return q === 'dumbbells' && !!ex && h.kit.indexOf('dumbbells') >= 0 && (!NEEDS_BENCH.test(ex.equip || '') || h.kit.indexOf('bench') >= 0);
+  }
+  /** Home without a gym: the exercise picker opens on moves that work there. */
+  function trainsAtHome(p) {
+    if (!p) return false;
+    if (Array.isArray(p.places) && p.places.length) return p.places.indexOf('gym') < 0;
+    return p.equipment === 'home' || p.equipment === 'dumbbells';
+  }
+  const isPush = (id) => { const ex = EX()[id]; return !!PUSH[id] || (!!ex && (ex.g === 'chest' || (ex.g === 'shoulders' && ex.s === 'press') || (ex.g === 'arms' && ex.s === 'triceps'))); };
+  const isPull = (id) => { const ex = EX()[id]; return !!PULL[id] || (!!ex && (ex.g === 'back' || (ex.g === 'shoulders' && ex.s === 'rear') || (ex.g === 'arms' && ex.s === 'biceps'))); };
   const repsOf = (it, ex) => (Array.isArray(it.reps) && it.reps.length === 2 ? it.reps : Array.isArray(ex.reps) ? ex.reps : [10, 12]);
 
 
@@ -128,18 +158,27 @@
   function restDay(d, note) {
     return { name: 'Rest', focus: d === 0 ? 'Recovery day' : 'Recovery between sessions', rest: true, items: [], cool: d === 0 ? 'sunday' : 'light', note: note || REST_NOTE };
   }
-  function guessWarm(items) {
-    const c = { legs: 0, glutes: 0, back: 0, push: 0, cardio: 0, core: 0 };
+  // away from the gym the home warm-ups are used, when the library has them (same rules in program.js)
+  function guessWarm(items, place) {
+    const W = FPD().warmups;
+    const c = { legs: 0, glutes: 0, back: 0, push: 0, cardio: 0, core: 0, mobility: 0 };
     items.forEach((it) => {
       const g = muscleOf(it.ex);
       if (g === 'chest' || g === 'shoulders' || g === 'arms') c.push++; else if (has(c, g)) c[g]++;
     });
-    if (c.legs + c.glutes > 0 && c.legs + c.glutes >= c.back + c.push) return c.glutes > c.legs ? 'glute' : 'lower';
-    if (c.back > c.push) return 'pull';
-    if (c.back + c.push === 0) return 'cardio';
-    return 'upper';
+    const upper = c.back + c.push, lower = c.legs + c.glutes, away = place === 'home' || place === 'outdoors';
+    // the first big move decides when a day trains both halves: nobody squats after warming up the arms only
+    const first = items.map((it) => muscleOf(it.ex)).find((g) => ['core', 'cardio', 'mobility'].indexOf(g) < 0);
+    const legsFirst = first === 'legs' || first === 'glutes';
+    let kind = 'upper';
+    if (lower > 0 && (lower >= upper || legsFirst)) kind = c.glutes > c.legs ? 'glute' : 'lower';
+    else if (c.back > c.push) kind = 'pull';
+    else if (upper === 0) kind = c.mobility > c.core && !c.cardio && has(W, 'mobility') ? 'mobility' : 'cardio';
+    if (!away || kind === 'mobility') return kind;
+    const home = lower > 0 && upper > 0 && (legsFirst || Math.min(lower, upper) * 2 >= Math.max(lower, upper)) ? 'home_full' : { glute: 'home_lower', lower: 'home_lower', pull: 'home_pull', cardio: 'home_cardio' }[kind] || 'home_upper';
+    return has(W, home) ? home : kind;
   }
-  const coolFor = (warm) => ({ lower: 'lower', glute: 'lower', pull: 'pull', cardio: 'cardio' }[warm] || 'upper');
+  const coolFor = (warm) => ({ lower: 'lower', glute: 'lower', pull: 'pull', cardio: 'cardio', home_lower: 'lower', home_full: 'lower', home_pull: 'pull', home_cardio: 'cardio', short_lower: 'lower', mobility: 'mobility' }[warm] || 'upper');
   function cleanItem(it) {
     const X = EX();
     if (!it || typeof it !== 'object' || typeof it.ex !== 'string' || !has(X, it.ex)) return null;
@@ -170,7 +209,7 @@
       const sets = it.sets || ex.sets || 3;
       const top = repsOf(it, ex)[1] || 10;
       let work = ex.type === 'time' ? top : ex.amrap ? 40 : top * 4;
-      if (ex.type === 'perSide' || (ex.type === 'time' && /side plank/i.test(ex.name || ''))) work *= 2;
+      if (ex.type === 'perSide' || (ex.type === 'time' && (ex.sides === true || /side plank/i.test(ex.name || '')))) work *= 2;
       m += (sets * (work + (ex.rest || 75))) / 60 + 1;
     });
     if (day.cardio) m += day.cardio.minutes || 0;
@@ -183,8 +222,10 @@
     const items = [], seen = {};
     (Array.isArray(D.items) ? D.items : []).forEach((it) => { const c = cleanItem(it); if (c && !seen[c.ex]) { seen[c.ex] = 1; items.push(c); } });
     if (!items.length) return restDay(d);
-    const warm = has(fp.warmups, D.warm) ? D.warm : guessWarm(items);
+    const place = PLACES.indexOf(D.place) >= 0 ? D.place : '';
+    const warm = has(fp.warmups, D.warm) ? D.warm : guessWarm(items, place);
     const day = { name: cleanText(D.name, 30) || 'Workout', focus: cleanText(D.focus, 40), mins: 0, warm, cool: has(fp.cooldowns, D.cool) ? D.cool : coolFor(warm), finisher: false, items };
+    if (place) day.place = place;
     const c = D.cardio;
     if (c && typeof c === 'object' && has(X, c.ex) && X[c.ex].type === 'cardio') {
       day.cardio = { ex: c.ex, minutes: clamp(toInt(c.minutes) || 10, 1, 90), note: cleanText(c.note, 120) };
@@ -234,14 +275,23 @@
     return Object.keys(P.custom).map((k) => resolve('custom:' + k)).filter(Boolean)
       .sort((a, b) => (a.plan.createdAt || 0) - (b.plan.createdAt || 0) || (a.key < b.key ? -1 : 1));
   }
-  function oldestCustomKey() { const l = customList(); return l.length ? l[0].key : null; }
-  function canCreateCustom() { return isPro() || customList().length < FREE_CUSTOM; }
+  const isSetup = (r) => !!r && r.kind === 'custom' && r.plan.setup === true;
+  // plans built by hand (or with Build my program); the one from setup does not use up the free place
+  const ownList = () => customList().filter((r) => !isSetup(r));
+  function oldestCustomKey() { const l = ownList(); return l.length ? l[0].key : null; }
+  function canCreateCustom() { return isPro() || ownList().length < FREE_CUSTOM; }
+  // free training days for a plan that is being saved: a setup plan keeps the days it was made with
+  function freeDaysFor(key) {
+    const P = ensure(), r = P && has(P.custom, key) ? resolve('custom:' + key) : null;
+    return isSetup(r) ? Math.max(FREE_DAYS, trainingDays(r.plan.days).length) : FREE_DAYS;
+  }
   function firstTemplateChoice(P) { return P && typeof P.firstChoice === 'string' && P.firstChoice.indexOf('tpl:') === 0 && resolve(P.firstChoice) ? P.firstChoice : null; }
   // returns null when a free user may activate r, else the paywall feature key
   function gate(r) {
     if (!r || isPro()) return null;
     const P = ensure();
     if (r.kind === 'template') { const fc = firstTemplateChoice(P); return fc && fc !== r.id ? 'plans' : null; }
+    if (isSetup(r)) return null;
     const tdays = trainingDays(r.plan.days).length;
     return tdays > FREE_DAYS || r.key !== oldestCustomKey() ? 'builder' : null;
   }
@@ -287,7 +337,17 @@
     if (r.kind === 'custom') { dys = {}; for (let d = 0; d < 7; d++) dys[d] = cleanDay(r.plan.days[d], d); }
     return { id: r.id, name: r.name, kind: r.kind, days: dys };
   }
-  function fallbackActive(P) { return firstTemplateChoice(P) || DEFAULT_ID; }
+  /** The ready-made plan to go back to: the one picked first, else the one that fits the answers. */
+  function fallbackActive(P) {
+    const first = firstTemplateChoice(P); if (first) return first;
+    try {
+      const S = APP().S(), p = S.profile;
+      const answered = p && (p._u || (S.onboarded && S.grandfathered === false));
+      const id = answered && window.FPProfile && typeof window.FPProfile.recommend === 'function' ? 'tpl:' + window.FPProfile.recommend(p) : '';
+      if (id && resolve(id)) return id;
+    } catch (e) { /* no answers to go by */ }
+    return DEFAULT_ID;
+  }
   function remove(id) {
     const P = ensure(), r = resolve(id);
     if (!P || !r || r.kind !== 'custom') return false;
@@ -302,6 +362,8 @@
   /**
    * Store a plan made by FPProgram.generate() as a custom plan, with the same free limits as the builder.
    * opts.replaceKey replaces that custom plan in place (same key, keeps createdAt). Never activates.
+   * opts.setup: made from the person's own answers when there is no setup plan yet. It becomes that plan, so it is
+   * free at any number of days and does not take the free place for a plan built by hand.
    * Returns { ok: true, id: 'custom:<key>', key } or { ok: false, reason: 'free_days' | 'free_limit' | 'invalid' }.
    */
   function saveGenerated(result, opts) {
@@ -313,11 +375,13 @@
     const tcount = trainingDays(dys).length;
     if (!tcount) return { ok: false, reason: 'invalid' };
     const pro = isPro();
-    if (!pro && tcount > FREE_DAYS) return { ok: false, reason: 'free_days' };
-    const rk = typeof opts.replaceKey === 'string' && has(P.custom, opts.replaceKey) ? opts.replaceKey : null;
-    if (!rk && !pro && customList().length >= FREE_CUSTOM) return { ok: false, reason: 'free_limit' };
-    const key = rk || newId();
+    const asSetup = opts.setup === true && !customList().some(isSetup);
+    const rk = !asSetup && typeof opts.replaceKey === 'string' && has(P.custom, opts.replaceKey) ? opts.replaceKey : null;
     const prev = rk ? P.custom[rk] : null;
+    const fromSetup = asSetup || (!!prev && prev.setup === true); // rebuilt from new answers: free at any number of days
+    if (!pro && !fromSetup && tcount > FREE_DAYS) return { ok: false, reason: 'free_days' };
+    if (!rk && !fromSetup && !pro && ownList().length >= FREE_CUSTOM) return { ok: false, reason: 'free_limit' };
+    const key = asSetup ? SETUP_KEY : rk || newId();
     const now = Date.now();
     const meta = result.meta && typeof result.meta === 'object' ? result.meta : {};
     P.custom[key] = {
@@ -325,9 +389,36 @@
       createdAt: (prev && prev.createdAt) || now, _u: now,
       gen: { v: 1, at: now, variant: Math.max(0, toInt(meta.variant)) },
     };
+    if (fromSetup) P.custom[key].setup = true;
     if (draft && draft.id === key) clearDraft();
     persist();
     return { ok: true, id: 'custom:' + key, key };
+  }
+  /**
+   * Store the plan made in setup (a FPProgram.generate() result) as custom:setup and make it the active plan.
+   * Free at any number of days. Like the other first answers it carries no edit time (_u 0), so an account that
+   * already has a plan from another phone keeps that one; making it again later stamps a real time.
+   * Returns { ok: true, id: 'custom:setup', key: 'setup' } or { ok: false, reason: 'invalid' }.
+   */
+  function saveSetup(result) {
+    const P = ensure();
+    if (!P || !result || typeof result !== 'object' || !result.days || typeof result.days !== 'object') return { ok: false, reason: 'invalid' };
+    const dys = {};
+    for (let d = 0; d < 7; d++) dys[d] = cleanDay(result.days[d], d);
+    if (!trainingDays(dys).length) return { ok: false, reason: 'invalid' };
+    const now = Date.now(), prev = has(P.custom, SETUP_KEY) ? P.custom[SETUP_KEY] : null;
+    const meta = result.meta && typeof result.meta === 'object' ? result.meta : {};
+    P.custom[SETUP_KEY] = {
+      id: SETUP_KEY, name: cleanText(result.name, 40) || 'My program', days: dys, setup: true,
+      createdAt: (prev && prev.createdAt) || now, _u: prev ? now : 0,
+      gen: { v: 1, at: now, variant: Math.max(0, toInt(meta.variant)) },
+    };
+    P.active = 'custom:' + SETUP_KEY;
+    if (draft && draft.id === SETUP_KEY) clearDraft();
+    const a = APP();
+    if (prev) persist();
+    else { if (!Number.isFinite(P._u)) P._u = 0; if (a && typeof a.save === 'function') a.save(); }
+    return { ok: true, id: 'custom:' + SETUP_KEY, key: SETUP_KEY };
   }
 
   // ---------------- builder draft ----------------
@@ -339,12 +430,14 @@
     if (c.rest) return null;
     const o = { name: c.name, focus: c.focus, warm: c.warm, cool: c.cool, items: c.items, note: c.note || '', _wt: !!touched };
     if (c.cardio) o.cardio = c.cardio;
+    if (c.place) o.place = c.place;
     return o;
   }
   function stripDay(D) {
     const o = { name: D.name, focus: D.focus, warm: D.warm, cool: D.cool, items: D.items.map((it) => Object.assign({}, it)) };
     if (D.cardio) o.cardio = Object.assign({}, D.cardio);
     if (D.note) o.note = D.note;
+    if (D.place) o.place = D.place;
     return o;
   }
   function sig(d) { return JSON.stringify({ n: cleanText(d.name, 40), d: WEEK.map((k) => (d.days[k] ? stripDay(d.days[k]) : null)) }); }
@@ -412,7 +505,7 @@
   function copyTemplate(tplId) {
     const t = TPL().find((x) => x.id === tplId); if (!t) return;
     const pro = isPro();
-    if (!pro && customList().length >= FREE_CUSTOM) { paywall('builder'); return; }
+    if (!pro && ownList().length >= FREE_CUSTOM) { paywall('builder'); return; }
     const train = trainingDays(t.days);
     if (!pro && train.length > FREE_DAYS) { paywall('builder'); return; }
     draft = blankDraft('new', newId());
@@ -443,6 +536,13 @@
   }
   const LEVEL = { new: 'Beginner', returning: 'Coming back', some: 'Some experience' };
   const EQUIP_LABEL = { gym: 'Gym', dumbbells: 'Dumbbells at home', home: 'Home' };
+  /** "Home, dumbbells" or "Gym": where a ready-made plan can be done. */
+  function whereOf(t) {
+    if (!Array.isArray(t.places) || !t.places.length) return EQUIP_LABEL[t.equipment] || t.equipment;
+    const PL = { gym: 'gym', home: 'home', outdoors: 'outdoors' }, KL = { dumbbells: 'dumbbells', bench: 'bench', bands: 'bands', pullup_bar: 'pull-up bar', dip_bars: 'dip bars' };
+    const s = t.places.map((x) => PL[x]).filter(Boolean).join(' or ') + (Array.isArray(t.kit) && t.kit.length ? ', ' + t.kit.map((k) => KL[k] || k).join(' and ') : '');
+    return s ? s[0].toUpperCase() + s.slice(1) : '';
+  }
 
   // ---------------- PLANS SCREEN ----------------
   function viewPlans() {
@@ -465,7 +565,7 @@
     }
 
     h += `<div class="card fpp-active"><div class="fpp-kicker">Your plan</div><h2>${esc(act.name)}</h2>
-      ${weekStrip(actDays)}<div class="small mute">${trainingDays(actDays).length} training days a week · about ${avgMins(actDays)} min a session${act.kind === 'custom' ? ' · built by you' : ''}</div>
+      ${weekStrip(actDays)}<div class="small mute">${trainingDays(actDays).length} training days a week · about ${avgMins(actDays)} min a session${act.kind === 'custom' ? (isSetup(actR) ? ' · made from your answers' : ' · built by you') : ''}</div>
       <div class="row" style="margin-top:4px"><a class="fp-link" href="#/plan">See this week</a>${act.kind === 'custom' && actR ? `<a class="fp-link" href="#/plans/edit/${encodeURIComponent(actR.key)}">Edit</a>` : ''}</div></div>`;
 
     h += `<h2>Ready-made plans</h2>`;
@@ -474,13 +574,13 @@
       const locked = !pro && !isAct && fc && fc !== id;
       h += `<div class="card fpp-plan${isAct ? ' is-active' : ''}">
         <div class="row between" style="align-items:flex-start"><h3>${esc(t.name)}</h3>${isAct ? '<span class="chip good">Active</span>' : locked ? '<span class="chip acc">Pro</span>' : ''}</div>
-        <div class="small mute fpp-meta">${rec === id ? '<b class="fpp-rec">Recommended</b> · ' : ''}${t.daysPerWeek} days · ${esc(EQUIP_LABEL[t.equipment] || t.equipment)} · ${esc(LEVEL[t.level] || 'Beginner')}${t.backFriendly ? ' · Back-friendly' : ''}</div>
+        <div class="small mute fpp-meta">${rec === id ? '<b class="fpp-rec">Recommended</b> · ' : ''}${t.daysPerWeek} days · ${esc(whereOf(t))} · ${esc(LEVEL[t.level] || 'Beginner')}${t.backFriendly ? ' · Back-friendly' : ''}</div>
         <details class="fpp-prev"><summary>See the days</summary><p class="small fpp-blurb">${esc(t.blurb)}</p>${daysPreview(t.days)}</details>
         <div class="fpp-actions">${isAct ? '<button type="button" class="btn sm" disabled>Using this plan</button>' : `<button type="button" class="btn sm pri" data-a="use" data-id="${esc(id)}">Use this plan</button>`}<button type="button" class="btn sm ghost" data-a="copy" data-id="${esc(t.id)}">Copy and edit</button></div></div>`;
     });
 
     h += `<h2>My plans</h2>`;
-    h += `<a class="card fpp-plan fpg-entry" href="#/program"><div class="row between" style="align-items:center"><div class="grow"><h3 style="margin:0">Build my program</h3><div class="small mute">Made from your profile: goals, days, equipment and limits.</div></div><span class="chev" aria-hidden="true">›</span></div></a>`;
+    h += `<a class="card fpp-plan fpg-entry" href="#/program"><div class="row between" style="align-items:center"><div class="grow"><h3 style="margin:0">Build my program</h3><div class="small mute">Made from your answers: goals, places, days, kit and limits.</div></div><span class="chev" aria-hidden="true">›</span></div></a>`;
     const mine = customList();
     if (!mine.length) h += `<div class="card small mute fpp-emptycard">You have not built a plan yet. Start from scratch, or tap "Copy and edit" on a ready-made plan to tweak it.</div>`;
     mine.forEach((r) => {
@@ -491,7 +591,7 @@
         <div class="fpp-actions">${isAct ? '<button type="button" class="btn sm" disabled>Using this plan</button>' : `<button type="button" class="btn sm pri" data-a="use" data-id="${esc(r.id)}">Use this plan</button>`}<a class="btn sm" href="#/plans/edit/${encodeURIComponent(r.key)}">Edit</a><button type="button" class="btn sm ghost" data-a="del" data-id="${esc(r.id)}">Delete</button></div></div>`;
     });
     h += `<button type="button" class="btn block fpp-build" data-a="new">+ Build your own plan</button>`;
-    if (!pro) h += `<div class="small mute fpp-freenote">Free: one ready-made plan, plus one plan of your own with up to ${FREE_DAYS} training days. ${staticEdition() ? 'Switching plans any time and building more plans are coming soon with Pro.' : '<a href="#/pro">Pro</a> lets you switch any time and build as many plans as you like.'}</div>`;
+    if (!pro) h += `<div class="small mute fpp-freenote">Free: the plan made from your answers on any number of days, one ready-made plan, and one plan you build yourself with up to ${FREE_DAYS} training days. ${staticEdition() ? 'Switching plans any time and building more plans are coming soon with Pro.' : '<a href="#/pro">Pro</a> lets you switch any time and build as many plans as you like.'}</div>`;
     h += `</div>`;
     return h;
   }
@@ -512,7 +612,7 @@
     const P = ensure(), wasActive = P && P.active === r.id;
     confirmBox({
       title: `Delete ${r.name}?`,
-      body: 'This removes the plan only. Your logged workouts stay.' + (wasActive ? ' You are using this plan now, so you will go back to a ready-made plan.' : ''),
+      body: 'This removes the plan only. Your logged workouts stay.' + (wasActive ? ` You are using this plan now, so you will go back to the ready-made plan <b>${esc((resolve(fallbackActive(P)) || active()).name)}</b>.` : ''),
       ok: 'Delete plan', danger: true,
       onOk: () => {
         if (!remove(r.id)) return;
@@ -544,7 +644,7 @@
     const top = `<div class="top"><a class="back" href="#/plans">‹ Plans</a></div>`;
     if (key === 'new' && !canCreateCustom() && !(draft && draft.key === 'new' && draft.fresh)) {
       lastView = null;
-      const mine = customList()[0];
+      const mine = ownList()[0];
       const soon = staticEdition();
       return `<div class="fpp" id="fpp-b">${top}<h1>Build your own</h1><div class="card"><p>${soon ? 'Free accounts can have one plan of their own. You can edit it any time. More plans are coming soon with Pro.' : 'Free accounts can have one plan of their own. You can edit it any time, or go Pro to build as many as you like.'}</p>
         <div class="fpp-actions">${mine ? `<a class="btn sm" href="#/plans/edit/${encodeURIComponent(mine.key)}">Edit my plan</a>` : ''}${soon ? '' : '<button type="button" class="btn sm pri" data-a="paywall">See Pro</button>'}</div></div></div>`;
@@ -561,7 +661,7 @@
     let h = `<div class="top"><a class="back" href="#/plans">‹ Plans</a></div><h1>${existing ? 'Edit plan' : 'New plan'}</h1>`;
     if (d.restored) h += `<div class="infocard small"><div>You have unsaved changes from earlier. Carry on, or start over from the last saved version.</div><button type="button" class="btn sm" style="margin-top:8px" data-a="discard">Start over</button></div>`;
     h += `<label class="f" for="fpp-name">Plan name</label><input type="text" id="fpp-name" data-f="name" maxlength="40" placeholder="My plan" value="${esc(d.name)}" autocomplete="off" enterkeyhint="done">`;
-    h += `<div class="section-h"><h2>Training days</h2><span class="chip${!pro && tdays.length >= FREE_DAYS ? ' warn' : ''}">${tdays.length} a week${!pro ? ` · free up to ${FREE_DAYS}` : ''}</span></div>`;
+    h += `<div class="section-h"><h2>Training days</h2><span class="chip${!pro && tdays.length >= freeDaysFor(d.id) ? ' warn' : ''}">${tdays.length} a week${!pro ? ` · free up to ${freeDaysFor(d.id)}` : ''}</span></div>`;
     h += `<div class="fpp-week" role="group" aria-label="Training days">${WEEK.map((k) => `<button type="button" class="fpp-wd${d.days[k] ? ' on' : ''}" data-a="toggle" data-d="${k}" aria-pressed="${d.days[k] ? 'true' : 'false'}" aria-label="${DAYF[k]}: ${d.days[k] ? 'training' : 'rest'}"><b>${DAYN[k]}</b><span>${d.days[k] ? 'Train' : 'Rest'}</span></button>`).join('')}</div>`;
     h += `<div class="small mute fpp-hint">Tap a day to switch it between training and rest. Beginners do well with 3 or 4 days and a rest day between hard sessions.</div>`;
     h += weekTips(tdays);
@@ -582,7 +682,7 @@
     tdays.forEach((k) => draft.days[k].items.forEach((it) => {
       const ex = X[it.ex]; if (!ex) return;
       const s = it.sets || ex.sets || 3;
-      if (PUSH[it.ex]) push += s; if (PULL[it.ex]) pull += s;
+      if (isPush(it.ex)) push += s; if (isPull(it.ex)) pull += s;
       const g = muscleOf(it.ex); if (g === 'legs' || g === 'glutes') legs += s;
     }));
     const tips = [];
@@ -602,8 +702,8 @@
     else {
       const sets = it.sets || ex.sets || 3, r = repsOf(it, ex);
       ctl = stepper('sets', i, String(sets), sets === 1 ? 'set' : 'sets', 'sets');
-      ctl += ex.amrap ? `<div class="fpp-fixed small mute">Reps: stop 2 short of max</div>`
-        : stepper('reps', i, r[0] === r[1] ? String(r[0]) : `${r[0]}–${r[1]}`, ex.type === 'time' ? 'seconds' : ex.type === 'perSide' ? 'reps per side' : 'reps', ex.type === 'time' ? 'seconds' : 'reps');
+      ctl += ex.amrap ? `<div class="fpp-fixed small mute">Reps: as many as you can, stop 2 early</div>`
+        : stepper('reps', i, r[0] === r[1] ? String(r[0]) : `${r[0]}–${r[1]}`, ex.type === 'time' ? (ex.sides === true ? 'sec each side' : 'seconds') : ex.type === 'perSide' ? 'reps per side' : 'reps', ex.type === 'time' ? 'seconds' : 'reps');
     }
     return `<div class="fpp-item">
       <div class="fpp-item-h"><div class="fpp-move"><button type="button" class="fpp-ib" data-a="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move ${name} up">▲</button><button type="button" class="fpp-ib" data-a="down" data-i="${i}" ${i === n - 1 ? 'disabled' : ''} aria-label="Move ${name} down">▼</button></div>
@@ -628,7 +728,7 @@
     if (lumbar > 2) h += `<div class="yellowcard small">${lumbar} exercises on this day load the lower back. Two or fewer per session is safer${backLimit() ? ', especially with your back limitation' : ' for beginners'}.</div>`;
     if (mins > 90) h += `<div class="yellowcard small">This session is about ${mins} minutes. Beginners usually get more from 45 to 75 focused minutes.</div>`;
     const cardioIds = Object.keys(X).filter((id) => X[id].type === 'cardio');
-    h += `<label class="fpp-switch"><input type="checkbox" data-f="cardio"${D.cardio ? ' checked' : ''}><span><b>Cardio finish</b><small class="mute">Easy cardio after the weights</small></span></label>`;
+    h += `<label class="fpp-switch"><input type="checkbox" data-f="cardio"${D.cardio ? ' checked' : ''}><span><b>Cardio finish</b><small class="mute">Easy cardio after your exercises</small></span></label>`;
     if (D.cardio) {
       h += `<div class="grid2 fpp-cardio"><div><label class="f" for="fpp-cx">Type</label><select id="fpp-cx" data-f="cex">${cardioIds.map((id) => `<option value="${esc(id)}"${id === D.cardio.ex ? ' selected' : ''}>${exText(X[id].name)}</option>`).join('')}</select></div>
         <div><span class="f" aria-hidden="true">Length</span>${stepper('cmin', 0, String(D.cardio.minutes), 'minutes', 'cardio minutes')}</div></div>`;
@@ -637,7 +737,12 @@
     return h;
   }
 
-  function autoWarm(D) { if (!D._wt && D.items.length) { D.warm = guessWarm(D.items); D.cool = coolFor(D.warm); } }
+  function autoWarm(D) { if (!D._wt && D.items.length) { D.warm = guessWarm(D.items, D.place || (trainsAtHome(profile()) ? 'home' : '')); D.cool = coolFor(D.warm); } }
+  // the first cardio finish offered: a bike at the gym, else something the person can really do
+  function finishCardio() {
+    const ids = trainsAtHome(profile()) ? ['brisk_walk', 'bike', 'indoor_march'] : ['bike'], kit = homeKit();
+    return ids.find((id) => has(EX(), id) && (id === 'bike' && !trainsAtHome(profile()) ? true : homeFriendly(id, kit))) || (has(EX(), 'bike') ? 'bike' : '');
+  }
   function changed(rerender) { if (!draft) return; draft.err = ''; draft.restored = false; storeDraft(); if (rerender) renderBuilder(); }
   function renderBuilder(focusSel) {
     const root = document.getElementById('fpp-b'); if (!root || !draft) return;
@@ -669,11 +774,12 @@
     const empty = tdays.find((k) => !d.days[k].items.length);
     if (empty !== undefined) { d.sel = empty; d.err = `Add at least one exercise to ${DAYF[empty]}, or make it a rest day.`; renderBuilder(); return; }
     const pro = isPro(), isNew = !has(P.custom, d.id);
-    if (!pro && tdays.length > FREE_DAYS) { paywall('builder'); return; }
-    if (!pro && isNew && customList().length >= FREE_CUSTOM) { paywall('builder'); return; }
+    if (!pro && tdays.length > freeDaysFor(d.id)) { paywall('builder'); return; }
+    if (!pro && isNew && ownList().length >= FREE_CUSTOM) { paywall('builder'); return; }
     const prev = isNew ? null : P.custom[d.id];
     const plan = { id: d.id, name: d.name || 'My plan', days: {}, createdAt: (prev && prev.createdAt) || Date.now(), _u: Date.now() };
     for (let k = 0; k < 7; k++) plan.days[k] = d.days[k] ? cleanDay(stripDay(d.days[k]), k) : restDay(k);
+    if (prev && prev.setup === true) plan.setup = true;
     P.custom[d.id] = plan;
     persist();
     const ref = 'custom:' + d.id, isAct = P.active === ref;
@@ -698,11 +804,11 @@
   // ---------------- exercise picker ----------------
   const pick = { q: '', muscle: 'all', equip: 'all', init: false };
   function pickerMatches() {
-    const X = EX(), toks = fold(pick.q).split(/\s+/).filter(Boolean);
+    const X = EX(), toks = fold(pick.q).split(/\s+/).filter(Boolean), kit = homeKit();
     return Object.keys(X).filter((id) => {
       const ex = X[id];
       if (pick.muscle !== 'all' && muscleOf(id) !== pick.muscle) return false;
-      if (pick.equip === 'home' ? !homeFriendly(id) : pick.equip !== 'all' && equipOf(id) !== pick.equip) return false;
+      if (pick.equip === 'home' ? !homeFriendly(id, kit) : pick.equip !== 'all' && equipOf(id) !== pick.equip) return false;
       if (!toks.length) return true;
       const hay = fold(`${ex.name} ${ex.muscle} ${ex.equip} ${id.replace(/_/g, ' ')}`);
       return toks.every((t) => hay.indexOf(t) >= 0);
@@ -727,7 +833,7 @@
     if (!pick.init) {
       pick.init = true;
       const pf = profile();
-      if (pf && (pf.equipment === 'home' || pf.equipment === 'dumbbells')) pick.equip = 'home';
+      if (trainsAtHome(pf)) pick.equip = 'home';
     }
     const k = draft.sel;
     const chips = (list, cur, attr, label) => `<div class="fpp-fchips" role="group" aria-label="${label}">${list.map(([v, l]) => `<button type="button" class="fpp-fc${v === cur ? ' on' : ''}" data-${attr}="${v}" aria-pressed="${v === cur ? 'true' : 'false'}">${esc(l)}</button>`).join('')}</div>`;
@@ -795,7 +901,7 @@
         const k = toInt(b.dataset.d);
         if (draft.days[k]) { draft.stash[k] = draft.days[k]; draft.days[k] = null; }
         else {
-          if (!isPro() && WEEK.filter((x) => draft.days[x]).length >= FREE_DAYS) { paywall('builder'); return; }
+          if (!isPro() && WEEK.filter((x) => draft.days[x]).length >= freeDaysFor(draft.id)) { paywall('builder'); return; }
           draft.days[k] = draft.stash[k] || newDay(); delete draft.stash[k]; draft.sel = k;
         }
         changed(false); renderBuilder(`[data-a=toggle][data-d="${k}"]`);
@@ -837,7 +943,7 @@
       if (f === 'warm' && has(fp.warmups, v)) { D.warm = v; D._wt = true; }
       else if (f === 'cool' && has(fp.cooldowns, v)) { D.cool = v; D._wt = true; }
       else if (f === 'cardio') {
-        if (e.target.checked) D.cardio = D._cardio || { ex: has(EX(), 'bike') ? 'bike' : Object.keys(EX()).find((id) => EX()[id].type === 'cardio'), minutes: 10, note: '' };
+        if (e.target.checked) D.cardio = D._cardio || { ex: finishCardio() || Object.keys(EX()).find((id) => EX()[id].type === 'cardio'), minutes: 10, note: '' };
         else { D._cardio = D.cardio; delete D.cardio; }
         if (D.cardio && !D.cardio.ex) delete D.cardio;
       } else if (f === 'cex' && D.cardio && has(EX(), v)) D.cardio.ex = v;
@@ -853,10 +959,10 @@
     // helpers
     get,
     templates: () => TPL().slice(),
-    custom: () => customList().map((r) => ({ id: r.id, key: r.key, name: r.name })),
+    custom: () => customList().map((r) => (isSetup(r) ? { id: r.id, key: r.key, name: r.name, setup: true } : { id: r.id, key: r.key, name: r.name })),
     remove, canCreateCustom, estimateMinutes, trainingDays, muscleOf, equipOf,
     cleanDay, cleanItem, hasAccFlags, isTraining, restDay, guessWarm, coolFor,
-    saveGenerated,
+    saveGenerated, saveSetup, homeFriendly,
     // views
     viewPlans, mountPlans, viewBuilder, mountBuilder,
     startNew, copyTemplate,

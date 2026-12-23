@@ -222,6 +222,22 @@
   }
 
   /**
+   * A phone still on the version before the many-choice answers drops them when it saves the profile. When such a
+   * profile wins, the answers it could not know stay, as long as the older answer they belong to was not changed there.
+   */
+  function keepNewAnswers(win, lose) {
+    if (!isObj(win) || !isObj(lose) || win.goals || win.places || !(Array.isArray(lose.goals) || Array.isArray(lose.places))) return win;
+    const oldDays = Math.min(6, Math.max(3, num(lose.daysPerWeek)));
+    const oldMins = [30, 45, 60].reduce((b, m) => (Math.abs(m - num(lose.minutes)) < Math.abs(b - num(lose.minutes)) ? m : b), 30);
+    const take = (same, keys) => { if (same) keys.forEach((k) => { if (lose[k] !== undefined) win[k] = clone(lose[k]); }); };
+    take(win.goal === lose.goal, ['goals', 'skills', 'goalNote', 'goalDate']);
+    take(win.equipment === lose.equipment, ['places', 'kit', 'styles']);
+    take(win.daysPerWeek === oldDays, ['trainDays', 'gymDays', 'daysPerWeek']);
+    take(win.minutes === oldMins, ['minutes']);
+    return win;
+  }
+
+  /**
    * mergeState(local, remote, opts?) -> a new merged state. Inputs are never mutated.
    * opts.base: { [dateKey]: { [exId]: [t, ...] } } set ids this device last agreed with the server.
    * opts.baseTime: when that agreement happened (device clock). Both optional; without them merge is a union.
@@ -276,6 +292,7 @@
         return;
       }
       out[k] = clone(useRemote ? remote[k] : local[k]);
+      if (k === 'profile') out[k] = keepNewAnswers(out[k], useRemote ? local[k] : remote[k]);
     });
     if (Object.keys(clk).length) out._clk = clk;
     return out;

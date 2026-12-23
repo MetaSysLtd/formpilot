@@ -1,7 +1,7 @@
 # FormPilot
 
-A phone-installable personal trainer: guided workouts, video and animated form demos, set logging, rest timers,
-progress and safety limits. It works offline and keeps workouts on the phone. Optional accounts add Pro
+A phone-installable personal trainer for home, gym or outdoors: weights, calisthenics, cardio and mobility, alone
+or mixed. Guided workouts, video and animated form demos, set logging, rest timers, progress and safety limits. It works offline and keeps workouts on the phone. Optional accounts add Pro
 (Stripe on the website, Google Play Billing in the Android app), cloud sync and an AI coach for Pro users.
 
 Live: https://formpilot.metasysltd.com. Not medical advice.
@@ -31,10 +31,12 @@ Fake AI test words (type them in a coach message or the plain-words box): `__fak
 
 Front end (vanilla JS, no build step, each file sets one `window.*` global, loaded in this order by `index.html`):
 
-- `data.js` exercises, days, warm-ups and cool-downs. `anim.js`, `videos.js` demos.
+- `data.js` exercises, days, warm-ups and cool-downs, then `moves-strength.js`, `moves-upper.js`, `moves-lower.js` and
+  `moves-cardio.js`, which add the exercises for home, calisthenics, cardio and mobility (117 in all). `anim.js`,
+  `videos.js` demos. `docs/ANYWHERE-SPEC.md` explains goals, ways to train, places, equipment and exercise fields.
 - `profile.js`, `plans.js`, `program.js`, `personal.js`, `support.js` profile, plans, program builder, energy check-in, help.
 - `play.js` (`FPPlay`) the Android app: detects the Trusted Web Activity, Google Play prices, buy, restore, manage.
-- `ai.js` (`FPAI`) the AI coach screen `#/coach`, consent, reports, weekly review card, plain-words program box.
+- `ai.js` (`FPAI`, same field lists and caps as `lib/server/ai/validate.js`) the AI coach screen `#/coach`, consent, reports, weekly review card, plain-words program box.
 - `account.js` (`FPAccount`) sign-in, Pro screens, cloud sync. Inside the Android app it shows Google Play only.
 - `ads.js`, `app.js` (router, screens, logging, safety rules), `sw.js` (offline), `style.css`.
 

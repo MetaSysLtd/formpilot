@@ -20,7 +20,7 @@ function load() {
   window.window = window;
   const ctx = { window, console, setTimeout, clearTimeout };
   vm.createContext(ctx);
-  for (const f of ['data.js', 'templates.js', 'plans.js', 'program.js']) vm.runInContext(read(f), ctx, { filename: f });
+  for (const f of ['data.js', 'moves-strength.js', 'moves-upper.js', 'moves-lower.js', 'moves-cardio.js', 'templates.js', 'plans.js', 'program.js']) vm.runInContext(read(f), ctx, { filename: f });
   return window;
 }
 const W = load();
@@ -40,10 +40,13 @@ const NECK_BLOCK = ['db_shoulder_press', 'farmers_walk'];
 const CAUTION = { back: /lumbar alert/i, knees: /knee pain/i, shoulders: /shoulder pain/i, neck: /neck pain/i };
 const EM = /—/;
 
-const groupOf = (id) => G.TAGS[id].g;
+const groupOf = (id) => G.tagOf(id).g;
 const training = (days) => [1, 2, 3, 4, 5, 6, 0].filter((k) => !days[k].rest);
 function equipFine(id, equipment) {
   if (equipment === 'gym') return true;
+  // newer moves say what they need: at home with old answers that is dumbbells (and a bench) or nothing
+  const have = equipment === 'dumbbells' ? ['dumbbells', 'bench'] : ['dumbbells'];
+  if (Array.isArray(X[id].needs)) return !X[id].needs.length || X[id].needs.some((alt) => alt.every((k) => have.includes(k)));
   const q = PL.equipOf(id);
   if (equipment === 'dumbbells') return q === 'dumbbells' || q === 'bodyweight';
   return q === 'bodyweight' || (q === 'dumbbells' && !/bench/i.test(X[id].equip || ''));
@@ -111,12 +114,12 @@ test('safety: every limit, equipment, ifAvailable, cautions and at most 2 lower-
         for (const lim of Object.keys(CAUTION)) {
           if (p.limits[lim]) assert.ok(!(ex.cautions || []).some((c) => CAUTION[lim].test(c.t)), `${id} caution conflicts with ${lim}`);
         }
+        for (const lim of Object.keys(p.limits)) assert.ok(!(ex.avoid || []).includes(lim), `${id} is marked avoid ${lim}`);
         assert.ok(equipFine(id, p.equipment), `${id} with ${p.equipment}`);
       }
-      if (p.equipment !== 'gym') assert.ok(!D.cardio, 'no cardio machine away from the gym');
       assert.ok(all.filter((id) => X[id].lumbar).length <= 2, `lumbar count ${label(p)} day ${k}`);
       if (p.limits.shoulders && D.items.some((it) => it.ex === 'push_up')) {
-        const other = Object.keys(G.TAGS).some((id) => id !== 'push_up' && G.TAGS[id].g === 'chest' && G.allowed(id, p).ok);
+        const other = Object.keys(X).some((id) => id !== 'push_up' && G.tagOf(id).g === 'chest' && G.allowed(id, p).ok);
         assert.ok(!other, 'push-ups with a shoulder limit only when no other chest move is left');
         assert.ok(r.warnings.some((w) => /push-ups/i.test(w)), 'push-up warning');
       }
@@ -147,12 +150,12 @@ test('every training day fits the session minutes, or a warning says how long it
       const est = PL.estimateMinutes(D);
       assert.equal(G.estimateMinutes(D), est, 'same formula as the plan builder');
       assert.equal(D.mins, est);
-      // cardio keeps its reserved minutes (5 may be traded for a focus move, never below 10)
-      if (D.cardio) assert.ok(D.cardio.minutes >= Math.min(10, reservedCardio(p)), `${label(p)} day ${k}: cardio cut to ${D.cardio.minutes}`);
+      // cardio keeps its reserved minutes (5 may be traded for a focus move, never below 10); sessions of up to
+      // 30 minutes may drop to 5, because a session now has to fit the minutes the person has
+      if (D.cardio) assert.ok(D.cardio.minutes >= (p.minutes <= 30 ? 5 : Math.min(10, reservedCardio(p))), `${label(p)} day ${k}: cardio cut to ${D.cardio.minutes}`);
       if (est > p.minutes) {
-        // at most 5 over (rounding of a 3-move minimum), or 10 for short sessions with cardio after
-        // lifting (the cardio is reserved, never cut), and never silently
-        assert.ok(est <= p.minutes + 5 || (D.cardio && p.minutes <= 30 && est <= p.minutes + 10), `${label(p)} day ${k}: ${est} min`);
+        // at most 5 over (a 3-move minimum), and never silently
+        assert.ok(est <= p.minutes + 5, `${label(p)} day ${k}: ${est} min`);
         assert.ok(r.warnings.some((w) => w.includes(`about ${longest} minutes`)), `no time warning for ${label(p)}`);
       }
     }
@@ -161,13 +164,13 @@ test('every training day fits the session minutes, or a warning says how long it
   for (const minutes of MINUTES) for (const goal of GOALS) for (const daysPerWeek of DAYS) {
     const p = { goal, level: 'some', daysPerWeek, minutes, equipment: 'gym', limits: {}, focus: ['glutes', 'arms', 'chest'] };
     const r = G.generate(p);
-    training(r.days).forEach((k) => assert.ok(PL.estimateMinutes(r.days[k]) <= minutes + (r.days[k].cardio && minutes <= 30 ? 10 : 0), label(p)));
+    training(r.days).forEach((k) => assert.ok(PL.estimateMinutes(r.days[k]) <= minutes, label(p)));
   }
 });
 
 test('every training day has a main move, pull days pull, and full-body days train upper and lower body', () => {
   for (const { p, r } of results) {
-    const backPool = Object.keys(G.TAGS).some((id) => G.TAGS[id].g === 'back' && G.allowed(id, p).ok);
+    const backPool = Object.keys(X).some((id) => G.tagOf(id).g === 'back' && G.allowed(id, p).ok);
     for (const k of training(r.days)) {
       const D = r.days[k];
       assert.ok(D.items.some((it) => !it.acc), `${label(p)} day ${k}: every move is "extra"`);
@@ -176,7 +179,7 @@ test('every training day has a main move, pull days pull, and full-body days tra
       if (/^Full body/.test(D.name)) {
         const gs = D.items.map((it) => groupOf(it.ex));
         assert.ok(gs.some((g) => ['legs', 'glutes'].includes(g)), `${label(p)} day ${k}: full body without lower body`);
-        const upperPool = Object.keys(G.TAGS).some((id) => ['chest', 'back', 'shoulders'].includes(G.TAGS[id].g) && G.allowed(id, p).ok);
+        const upperPool = Object.keys(X).some((id) => ['chest', 'back', 'shoulders'].includes(G.tagOf(id).g) && G.allowed(id, p).ok);
         if (upperPool) assert.ok(gs.some((g) => ['chest', 'back', 'shoulders'].includes(g)), `${label(p)} day ${k}: full body without upper body`);
       }
     }
@@ -220,7 +223,8 @@ test('new and returning lifters: never more than 3 sets, never fewer than 8 reps
     if (p.level === 'some') continue;
     for (const k of training(r.days)) for (const it of r.days[k].items) {
       assert.ok((it.sets || X[it.ex].sets) <= 3, `${it.ex} ${it.sets} sets for ${label(p)}`);
-      if (it.reps) assert.ok(it.reps[0] >= 8, `${it.ex} reps ${it.reps} for ${label(p)}`);
+      // bodyweight moves keep the range written for them (a leg curl walkout is 5 to 8); weights stay at 8 or more
+      if (it.reps && (X[it.ex].style || 'weights') === 'weights') assert.ok(it.reps[0] >= 8, `${it.ex} reps ${it.reps} for ${label(p)}`);
     }
   }
 });
@@ -232,7 +236,8 @@ test('fixed, timed, per-side, amrap and capped moves keep their own rules; acces
     seen[it.ex] = 1;
     if (ex.fixedSets) { assert.equal(it.sets, ex.sets); assert.deepEqual(plain(it.reps), plain(ex.reps)); }
     else if (ex.amrap) assert.equal(it.reps, undefined);
-    else if (ex.type === 'time' || ex.type === 'perSide') assert.deepEqual(plain(it.reps), plain(ex.reps));
+    // one-side moves with a weight follow the goal's reps like every other weight; body-weight ones keep their own range
+    else if (ex.type === 'time' || (ex.type === 'perSide' && ex.style === 'calisthenics')) assert.deepEqual(plain(it.reps), plain(ex.reps), it.ex);
     if (ex.cap && !ex.fixedSets) assert.ok(it.reps[0] >= 10, `${it.ex} capped move under 10 reps`);
     if ('acc' in it) assert.equal(it.acc, true);
   }
@@ -243,7 +248,7 @@ test('weekly coverage: every muscle group with an allowed move is trained, or a 
   let timeWarnings = 0;
   for (const { p, r } of results) {
     for (const g of GROUPS) {
-      const inPool = Object.keys(G.TAGS).some((id) => G.TAGS[id].g === g && G.allowed(id, p).ok);
+      const inPool = Object.keys(X).some((id) => G.tagOf(id).g === g && G.allowed(id, p).ok);
       const covered = training(r.days).some((k) => r.days[k].items.some((it) => groupOf(it.ex) === g));
       const warned = r.warnings.some((w) => w.toLowerCase().includes(g));
       if (!inPool) assert.ok(!covered && warned, `${g} has no allowed move but no warning: ${label(p)}`);
@@ -259,7 +264,7 @@ test('weekly coverage: every muscle group with an allowed move is trained, or a 
   for (const { p, r } of results) {
     if (p.minutes < 45) continue;
     for (const g of GROUPS) {
-      const inPool = Object.keys(G.TAGS).some((id) => G.TAGS[id].g === g && G.allowed(id, p).ok);
+      const inPool = Object.keys(X).some((id) => G.tagOf(id).g === g && G.allowed(id, p).ok);
       if (inPool) assert.ok(training(r.days).some((k) => r.days[k].items.some((it) => groupOf(it.ex) === g)), `${g}: ${label(p)}`);
     }
   }
@@ -275,7 +280,7 @@ test('focus areas get more weekly sets than the same profile without focus', () 
     i++;
     for (const g of GROUPS.filter((x, gi) => (gi + i) % 2 === 0 || (equipment === 'gym' && !Object.keys(limits).length))) {
       const base = { goal, level, daysPerWeek, equipment, limits, minutes, focus: [] };
-      let pool = Object.keys(G.TAGS).filter((id) => G.TAGS[id].g === g && G.allowed(id, base).ok);
+      let pool = Object.keys(X).filter((id) => G.tagOf(id).g === g && G.allowed(id, base).ok);
       // push-ups count only when they are the last chest move left for a shoulder limit
       if (base.limits.shoulders && pool.length > 1) pool = pool.filter((id) => id !== 'push_up');
       if (!pool.length) continue;
@@ -301,7 +306,8 @@ test('cardio: fat loss in a gym has cardio every training day, muscle and streng
       const D = r.days[k];
       if (p.goal === 'fat_loss' && p.equipment === 'gym') assert.ok(D.cardio && D.cardio.minutes >= 5, label(p));
       if (p.goal === 'muscle' || p.goal === 'strength') assert.ok(!D.cardio, label(p));
-      if (p.goal === 'fat_loss' && p.equipment !== 'gym') assert.ok(/walking/.test(D.note || ''), 'walk note away from the gym');
+      if (p.goal === 'fat_loss' && p.equipment !== 'gym') assert.ok((D.cardio && D.cardio.minutes >= 5) || /walk/.test(D.note || ''), 'cardio that needs no machine, or a walk note, away from the gym');
+      if (D.cardio && p.equipment !== 'gym') assert.ok(Array.isArray(X[D.cardio.ex].needs) && !X[D.cardio.ex].needs.length, `${D.cardio.ex} away from the gym`);
       if (D.cardio && D.cardio.ex === 'rowing_machine') assert.ok(p.level === 'some' && !p.limits.back);
     }
     if (p.goal === 'fat_loss') assert.ok([0, 1, 2, 3, 4, 5, 6].filter((d) => r.days[d].rest).every((d) => /walk/.test(r.days[d].note)), 'fat-loss rest days get the walk note');
@@ -317,11 +323,13 @@ test('deterministic, variants differ, days load in the plan builder unchanged, w
       delete cleaned.mins; delete orig.mins;
       assert.deepEqual(cleaned, orig, `${label(p)} day ${d} changes in cleanDay`);
     }
-    assert.ok(r.why.length >= 3 && r.why.length <= 6, `why has ${r.why.length} lines`);
+    assert.ok(r.why.length >= 3 && r.why.length <= 8, `why has ${r.why.length} lines`);
     const text = [r.name, ...r.why, ...r.warnings, ...Object.values(r.days).flatMap((D) => [D.name, D.focus, D.note || '', (D.cardio && D.cardio.note) || ''])];
     text.forEach((t) => assert.ok(!EM.test(t), `em dash in "${t}"`));
     assert.ok(Object.values(r.days).every((D) => D.name.length <= 30 && D.focus.length <= 40));
-    assert.match(r.name, /^(Build muscle|Lose fat|Lose fat and build muscle|Get stronger|General fitness), [3-6] days$/);
+    assert.ok(r.name.length <= 40, r.name);
+    if (p.focus.length) assert.match(r.name, /^(Chest|Glutes|Arms|Back|Shoulders|Legs|Belly)[a-z, ]*, [3-6] days$/); // named after the focus
+    else assert.match(r.name, /^(Build muscle|Lose fat|Lose fat and build muscle|Get stronger|General fitness)( at home)?, [3-6] days$/);
     if (p.equipment === 'gym') {
       const v1 = G.generate(p, { variant: 1 });
       const ids = (x) => JSON.stringify(training(x.days).map((k) => x.days[k].items.map((it) => it.ex)));
@@ -343,7 +351,8 @@ test('the daysPerWeek override makes the free 4-day version', () => {
 test('splits use the agreed weekdays and day names', () => {
   const base = { goal: 'muscle', level: 'new', minutes: 60, equipment: 'gym', limits: {} };
   const names = (n) => { const r = G.generate(Object.assign({ daysPerWeek: n }, base)); return training(r.days).map((k) => `${k}:${r.days[k].name}`); };
-  assert.deepEqual(names(3), ['1:Full body A', '3:Full body B', '5:Full body A']);
+  assert.deepEqual(names(3).map((x) => x.replace(/ [AC]$/, '')), ['1:Full body', '3:Full body B', '5:Full body']);
+  assert.equal(names(3)[0], '1:Full body A');
   assert.deepEqual(names(4), ['1:Upper body A', '2:Legs and glutes A', '4:Upper body B', '5:Legs and glutes B']);
   assert.deepEqual(names(5), ['1:Push', '2:Pull', '3:Legs', '5:Upper body', '6:Legs and glutes']);
   assert.deepEqual(names(6), ['1:Push A', '2:Pull A', '3:Legs A', '4:Push B', '5:Pull B', '6:Legs B']);

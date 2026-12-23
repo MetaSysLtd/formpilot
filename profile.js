@@ -9,32 +9,56 @@
   const NAME_MAX = 40;
 
   const LEVELS = [
-    ['new', 'New to the gym', 'New', 'First time training with weights.'],
+    ['new', 'New to training', 'New', 'First time, or a very long time ago.'],
     ['returning', 'Coming back', 'Coming back', 'Trained before, then had a break or an injury.'],
     ['some', 'Some experience', 'Some', 'You train now and then and know the basics.'],
   ];
+  // goals people can pick, 1 to 3 of them: [key, label, short, info]
   const GOALS = [
     ['muscle', 'Build muscle', 'Muscle', 'More muscle and shape, with extra work for your focus areas.'],
+    ['strength', 'Get stronger', 'Strength', 'Lift or hold a bit more, week by week.'],
     ['fat_loss', 'Lose fat', 'Fat loss', 'Strength work plus more cardio.'],
-    ['recomp', 'Lose fat and build muscle', 'Both', 'Lose some fat and add some muscle at the same time.'],
-    ['strength', 'Get stronger', 'Strength', 'Lift a bit more, week by week.'],
-    ['general', 'General fitness', 'General', 'Move better, feel better, keep it steady.'],
+    ['stamina', 'More stamina', 'Stamina', 'Regular cardio, so stairs and long days feel easier.'],
+    ['skill', 'Learn a skill', 'Skill', 'Push-ups, pull-ups, dips or one-leg squats, one step at a time.'],
+    ['mobility', 'Move freely', 'Mobility', 'Gentle moves for hips, back and shoulders.'],
+    ['posture', 'Better posture', 'Posture', 'More upper back and core work.'],
+    ['energy', 'More energy', 'Energy', 'Steady sessions that do not wear you out.'],
+    ['stress', 'Less stress', 'Stress', 'Easy cardio and calm stretching.'],
+    ['habit', 'Build a habit', 'Habit', 'Short, simple sessions you can keep up.'],
+    ['general', 'General fitness', 'General', 'A bit of everything, kept steady.'],
   ];
-  const EQUIP = [
-    ['gym', 'Full gym', 'Full gym', 'Machines, cables, benches and dumbbells.'],
-    ['dumbbells', 'Dumbbells only', 'Dumbbells', 'A pair of dumbbells and a bench or the floor.'],
-    ['home', 'At home', 'Home', 'Floor space and a pair of light dumbbells.'],
+  // the older single goal is still kept in step for modules that read it
+  const OLD_GOALS = ['muscle', 'fat_loss', 'recomp', 'strength', 'general'];
+  const BODY_GOALS = ['muscle', 'strength', 'fat_loss'];
+  const GOALS_MAX = 3;
+  const GOAL_NOTE_MAX = 80;
+  const SKILLS = [['push_up', 'Push-ups'], ['pull_up', 'Pull-ups'], ['dip', 'Dips'], ['one_leg_squat', 'One-leg squat']];
+  const SKILLS_MAX = 2;
+  const STYLES = [
+    ['weights', 'Weights', 'Dumbbells or machines'],
+    ['calisthenics', 'Calisthenics', 'Your own body weight'],
+    ['cardio', 'Cardio', 'Walk, run, ride or skip'],
+    ['mobility', 'Mobility', 'Stretch and loosen up'],
   ];
-  const DAYS = [3, 4, 5, 6];
-  const MINUTES = [30, 45, 60, 75];
+  const PLACES = [['home', 'Home'], ['gym', 'Gym'], ['outdoors', 'Outdoors']];
+  const KIT = [['dumbbells', 'Dumbbells'], ['bench', 'Bench'], ['bands', 'Bands'], ['pullup_bar', 'Pull-up bar'], ['dip_bars', 'Dip bars'],
+    ['bike', 'Bike'], ['treadmill', 'Treadmill'], ['rower', 'Rower'], ['rope', 'Skipping rope']];
+  const EQUIP_KEYS = ['gym', 'dumbbells', 'home'];
+  const WEEK = [1, 2, 3, 4, 5, 6, 0]; // Monday first, 0 = Sunday
+  const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const DAY_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const DAYS_MIN = 2, DAYS_MAX = 6;
+  const DAYS_FOR = { 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 5, 6], 6: [1, 2, 3, 4, 5, 6] };
+  const MINUTES = [20, 30, 45, 60, 75];
   const LIMITS = [
     ['back', 'Lower back', 'Shows the full lower-back alert before any exercise that loads your spine, and turns on the leg weight caps.'],
     ['knees', 'Knees', 'Turns on the leg weight caps, so leg press, extension and curl stay light until you raise the caps in Settings.'],
-    ['shoulders', 'Shoulders', 'No automatic limits. Keep pressing and overhead work light, and stop if anything pinches.'],
-    ['neck', 'Neck', 'No automatic limits. Keep your chin tucked and your head on the pad; neck cues show on every exercise.'],
+    ['shoulders', 'Shoulders', 'New plans leave out the moves that ask most of your shoulders. Keep pressing light, and stop if anything pinches.'],
+    ['neck', 'Neck', 'Keep your chin tucked and your head on the pad. Neck cues show on every exercise.'],
+    ['wrists', 'Wrists', 'New plans leave out moves that put your weight on bent wrists.'],
   ];
   const LIMIT_KEYS = LIMITS.map((l) => l[0]);
-  const FOCUS = [['chest', 'Chest'], ['back', 'Back'], ['shoulders', 'Shoulders'], ['arms', 'Arms'], ['glutes', 'Glutes'], ['legs', 'Legs'], ['core', 'Core']];
+  const FOCUS = [['chest', 'Chest'], ['back', 'Back'], ['shoulders', 'Shoulders'], ['arms', 'Arms'], ['glutes', 'Glutes'], ['legs', 'Legs'], ['core', 'Belly and core']];
   // stored order of focus areas (spec order), so the same picks always look the same
   const FOCUS_ORDER = ['chest', 'back', 'shoulders', 'arms', 'glutes', 'legs', 'core'];
   const FOCUS_MAX = 3;
@@ -48,14 +72,15 @@
   const CM_PER_IN = 2.54;
   const BODY_DEFAULTS = { age: null, sex: null, heightCm: null, weightKg: null, weightAt: null, goalWeightKg: null, focus: [], trainTime: null, trainAt: null, energy: 'medium' };
 
+  // The new fields (goals, places and so on) are filled in by normalize() whenever one of these is read.
   const DEFAULT_PROFILE = Object.assign({
     name: '', units: 'kg', level: 'new', goal: 'general', daysPerWeek: 3, minutes: 45, equipment: 'gym',
-    limits: { back: false, knees: false, shoulders: false, neck: false }, _u: 0,
+    limits: { back: false, knees: false, shoulders: false, neck: false, wrists: false }, _u: 0,
   }, BODY_DEFAULTS, { focus: [] });
   // The original user's profile: his plan was built around his lower back (and neck), 6 days, full gym.
   const LEGACY_PROFILE = Object.assign({
     name: '', units: 'kg', level: 'returning', goal: 'general', daysPerWeek: 6, minutes: 60, equipment: 'gym',
-    limits: { back: true, knees: false, shoulders: false, neck: true }, _u: 0,
+    limits: { back: true, knees: false, shoulders: false, neck: true, wrists: false }, _u: 0,
   }, BODY_DEFAULTS, { focus: [] });
 
   // Used for names and blurbs when templates.js has not loaded.
@@ -123,20 +148,140 @@
     const picked = FOCUS_ORDER.filter((g) => f.indexOf(g) >= 0);
     return picked.slice(0, FOCUS_MAX);
   }
-  function sanitize(p) {
+  // ---- the many-choice answers (docs/ANYWHERE-SPEC.md, section 1) ----
+  // known values only, no doubles, in the order picked; null when the field is not a list
+  function pickKnown(list, known, max) {
+    if (!Array.isArray(list)) return null;
+    const out = [];
+    list.forEach((v) => { if (known.indexOf(v) >= 0 && out.indexOf(v) < 0) out.push(v); });
+    return out.slice(0, max || known.length);
+  }
+  const keysOf = (list) => list.map((x) => x[0]);
+  const inOrder = (list, order) => (list ? order.filter((v) => list.indexOf(v) >= 0) : null);
+  const goalsFor = (goal) => (goal === 'recomp' ? ['muscle', 'fat_loss'] : BODY_GOALS.indexOf(goal) >= 0 ? [goal] : ['general']);
+  const placesFor = (equip) => (equip === 'home' || equip === 'dumbbells' ? ['home'] : ['gym']);
+  const kitFor = (equip) => (equip === 'dumbbells' ? ['dumbbells', 'bench'] : equip === 'home' ? ['dumbbells'] : []);
+  function daysFor(n) {
+    n = Math.round(Number(n));
+    return DAYS_FOR[Number.isFinite(n) ? Math.min(DAYS_MAX, Math.max(DAYS_MIN, n)) : 3].slice();
+  }
+  const mixedPlaces = (places) => places.indexOf('gym') >= 0 && places.length > 1;
+  // with a gym and another place, both get at least one day; every other day is the starting point
+  function gymDaysFor(places, days, picked) {
+    if (!mixedPlaces(places)) return [];
+    const on = days.filter((d) => Array.isArray(picked) && picked.indexOf(d) >= 0);
+    if (!on.length) return days.filter((d, i) => i % 2 === 0);
+    return on.length === days.length ? on.slice(0, -1) : on;
+  }
+  function cleanDate(v) {
+    if (typeof v !== 'string' || !DATE_RE.test(v)) return null;
+    return keyOf(fromKey(v)) === v ? v : null;
+  }
+  /**
+   * The many-choice answers of any profile, old or new: returns a copy with goals, skills, goalNote, goalDate,
+   * styles, places, kit, trainDays and gymDays filled in, and the older goal, daysPerWeek and equipment worked
+   * out from them. A profile from before these fields is read from its older single answers.
+   */
+  function normalize(p) {
     p = p && typeof p === 'object' ? p : {};
+    const goals = pickKnown(p.goals, keysOf(GOALS), GOALS_MAX);
+    const styles = inOrder(p.styles && pickKnown(p.styles, keysOf(STYLES)), keysOf(STYLES));
+    const placesIn = inOrder(p.places && pickKnown(p.places, keysOf(PLACES)), keysOf(PLACES));
+    const kitIn = inOrder(p.kit && pickKnown(p.kit, keysOf(KIT)), keysOf(KIT));
+    const daysIn = inOrder(p.trainDays && pickKnown(p.trainDays, WEEK), WEEK);
+    const o = Object.assign({}, p);
+    o.goals = goals && goals.length ? goals : goalsFor(p.goal);
+    o.skills = pickKnown(p.skills, keysOf(SKILLS), SKILLS_MAX) || [];
+    // eslint-disable-next-line no-control-regex
+    o.goalNote = typeof p.goalNote === 'string' ? p.goalNote.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, GOAL_NOTE_MAX).trim() : '';
+    o.goalDate = cleanDate(p.goalDate);
+    o.styles = styles && styles.length ? styles : ['weights'];
+    o.places = placesIn && placesIn.length ? placesIn : placesFor(p.equipment);
+    o.kit = kitIn || kitFor(p.equipment);
+    o.trainDays = daysIn && daysIn.length >= DAYS_MIN ? daysIn.slice(0, DAYS_MAX) : daysFor(p.daysPerWeek);
+    o.gymDays = gymDaysFor(o.places, o.trainDays, p.gymDays);
+    const g = (k) => o.goals.indexOf(k) >= 0;
+    o.goal = g('muscle') && g('fat_loss') ? 'recomp' : BODY_GOALS.find(g) || 'general';
+    o.daysPerWeek = o.trainDays.length;
+    o.equipment = o.places.indexOf('gym') >= 0 ? 'gym' : o.kit.indexOf('dumbbells') >= 0 && o.kit.indexOf('bench') >= 0 ? 'dumbbells' : 'home';
+    return o;
+  }
+  // A patch that names only an older single answer (the AI box, older code) also resets the matching new ones.
+  // An older answer that is already true changes nothing, so a mix is never lost by accident.
+  function widenPatch(base, patch) {
+    const own = (k) => Object.prototype.hasOwnProperty.call(patch, k);
+    const out = {};
+    if (own('goal') && !own('goals') && patch.goal !== base.goal && OLD_GOALS.indexOf(patch.goal) >= 0) {
+      const rest = base.goals.filter((k) => k !== 'general' && BODY_GOALS.indexOf(k) < 0);
+      out.goals = goalsFor(patch.goal).concat(rest).slice(0, GOALS_MAX);
+    }
+    if (own('equipment') && !own('places') && !own('kit') && patch.equipment !== base.equipment && EQUIP_KEYS.indexOf(patch.equipment) >= 0) {
+      out.places = placesFor(patch.equipment);
+      out.kit = kitFor(patch.equipment);
+    }
+    const n = Math.round(Number(patch.daysPerWeek));
+    if (own('daysPerWeek') && !own('trainDays') && Number.isFinite(n) && n !== base.daysPerWeek) out.trainDays = daysFor(n);
+    return out;
+  }
+
+  /**
+   * One tap on a many-choice answer. Returns { patch } to apply, or { error } with a short reason when the tap
+   * would leave something impossible (no place, one training day). loose: setup may be empty while it is open.
+   */
+  function pickAnswer(p, field, v, loose) {
+    const flip = (list, x) => (list.indexOf(x) >= 0 ? list.filter((y) => y !== x) : list.concat([x]));
+    const cur = Array.isArray(p[field]) ? p[field] : [];
+    if (field === 'level') return has(LEVELS, v) ? { patch: { level: v } } : { error: '' };
+    if (field === 'minutes') return MINUTES.indexOf(Number(v)) >= 0 ? { patch: { minutes: Number(v) } } : { error: '' };
+    if (field === 'goals' || field === 'styles' || field === 'places') {
+      const next = flip(cur, v);
+      if (!next.length && !loose) return { error: { goals: 'Keep at least one goal', styles: 'Keep at least one way to train', places: 'Keep at least one place' }[field] };
+      if (field === 'goals' && next.length > GOALS_MAX) return { error: 'Pick up to 3' };
+      return { patch: { [field]: next } };
+    }
+    if (field === 'skills') { const next = flip(cur, v); return next.length > SKILLS_MAX ? { error: 'Pick up to 2' } : { patch: { skills: next } }; }
+    if (field === 'kit') return { patch: { kit: v === 'none' ? [] : flip(cur, v) } };
+    if (field === 'focus') {
+      const next = v === 'all' ? [] : flip(cur, v);
+      return next.length > FOCUS_MAX ? { error: 'Pick up to 3' } : { patch: { focus: next } };
+    }
+    if (field === 'trainDays') {
+      const next = inOrder(flip(cur, Number(v)), WEEK);
+      if (next.length < DAYS_MIN) return { error: 'Keep at least 2 days' };
+      if (next.length > DAYS_MAX) return { error: 'Keep one rest day' };
+      return { patch: { trainDays: next } };
+    }
+    if (field === 'gymDays') {
+      const next = inOrder(flip(cur, Number(v)), WEEK);
+      if (!next.length) return { error: 'Keep one gym day' };
+      if (next.length >= p.trainDays.length) return { error: 'Keep one day away from the gym' };
+      return { patch: { gymDays: next } };
+    }
+    return { error: '' };
+  }
+
+  function sanitize(p) {
+    p = normalize(p);
     const d = DEFAULT_PROFILE;
     const lim = p.limits && typeof p.limits === 'object' ? p.limits : {};
-    const days = Math.round(Number(p.daysPerWeek));
     const mins = Number(p.minutes);
     return {
       name: typeof p.name === 'string' ? p.name.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX) : '',
       units: p.units === 'lb' ? 'lb' : 'kg',
       level: has(LEVELS, p.level) ? p.level : d.level,
-      goal: has(GOALS, p.goal) ? p.goal : d.goal,
-      daysPerWeek: Number.isFinite(days) ? Math.min(6, Math.max(3, days)) : d.daysPerWeek,
+      goals: p.goals,
+      skills: p.skills,
+      goalNote: p.goalNote,
+      goalDate: p.goalDate,
+      styles: p.styles,
+      places: p.places,
+      kit: p.kit,
+      trainDays: p.trainDays,
+      gymDays: p.gymDays,
+      goal: p.goal,
+      daysPerWeek: p.daysPerWeek,
       minutes: Number.isFinite(mins) ? MINUTES.reduce((best, m) => (Math.abs(m - mins) < Math.abs(best - mins) ? m : best), MINUTES[0]) : d.minutes,
-      equipment: has(EQUIP, p.equipment) ? p.equipment : d.equipment,
+      equipment: p.equipment,
       limits: LIMIT_KEYS.reduce((o, k) => { o[k] = lim[k] === true; return o; }, {}),
       age: numIn(p.age, 13, 90, 0),
       sex: p.sex === 'male' || p.sex === 'female' ? p.sex : null,
@@ -157,8 +302,8 @@
     const S = state();
     if (S && S.profile && typeof S.profile === 'object') return sanitize(S.profile);
     // An existing user who has not been migrated yet keeps his protective defaults.
-    if (S && S.onboarded) return clone(LEGACY_PROFILE);
-    return clone(DEFAULT_PROFILE);
+    if (S && S.onboarded) return sanitize(LEGACY_PROFILE);
+    return sanitize(DEFAULT_PROFILE);
   }
 
   /** Merge a patch into the profile, stamp _u and save. Returns the new profile copy, or null without app state. */
@@ -167,7 +312,8 @@
     if (!S) return null;
     patch = patch && typeof patch === 'object' ? patch : {};
     const base = get();
-    const next = sanitize(Object.assign({}, base, patch, { limits: Object.assign({}, base.limits, patch.limits || {}) }));
+    planChanged(base); // notes the answers the current plan belongs to, before they change
+    const next = sanitize(Object.assign({}, base, patch, widenPatch(base, patch), { limits: Object.assign({}, base.limits, patch.limits || {}) }));
     // a new weight is dated, so the newest of the profile weight and the body log can be used for estimates
     if (Object.prototype.hasOwnProperty.call(patch, 'weightKg') && next.weightKg !== base.weightKg) next.weightAt = next.weightKg === null ? null : todayKey();
     next._u = Date.now();
@@ -249,22 +395,70 @@
     return templates().find((t) => t.id === id) || FALLBACK_TEMPLATES.find((t) => t.id === id) || null;
   }
 
-  /** Bare template id (no "tpl:" prefix) that suits a profile. */
+  // What each ready-made plan needs. any = works in every place with nothing; walk = room to walk or a treadmill.
+  const PLAN_FIT = {
+    back_friendly_6: { needs: 'gym', styles: ['weights'] },
+    full_body_3: { needs: 'gym', styles: ['weights'] },
+    upper_lower_4: { needs: 'gym', styles: ['weights'] },
+    gym_calisthenics_4: { needs: 'gym', styles: ['weights', 'calisthenics'] },
+    db_home_3: { needs: 'dumbbells', styles: ['weights'] },
+    home_chest_core_4: { needs: 'dumbbells', styles: ['weights', 'calisthenics'] },
+    calisthenics_3: { needs: 'any', styles: ['calisthenics'] },
+    cardio_3: { needs: 'walk', styles: ['cardio'] },
+    cardio_home_3: { needs: 'any', styles: ['cardio'] },
+    mobility_3: { needs: 'any', styles: ['mobility'] },
+  };
+  const fitOf = (t) => PLAN_FIT[t.id] || { needs: t.equipment === 'gym' ? 'gym' : t.equipment === 'dumbbells' ? 'dumbbells' : 'any', styles: ['weights'] };
+  const WALK_NEEDS = 'Outdoors or treadmill';
+  // '' when the person has what the plan needs, else what is missing
+  function missingFor(p, t) {
+    const need = fitOf(t).needs, gym = p.places.indexOf('gym') >= 0;
+    if (need === 'gym' && !gym) return 'Needs a gym';
+    if (need === 'dumbbells' && !gym && p.kit.indexOf('dumbbells') < 0) return 'Needs dumbbells';
+    if (need === 'walk' && !gym && p.places.indexOf('outdoors') < 0 && p.kit.indexOf('treadmill') < 0) return WALK_NEEDS;
+    return '';
+  }
+
+  /** Bare template id (no "tpl:" prefix) that suits a profile best. */
   function recommend(profile) {
     const p = sanitize(profile || get());
-    let id;
-    // Deviation from the spec order: the back-friendly plan needs gym machines, so people training at home
-    // or with dumbbells get the dumbbell plan even with a back limit (their lower-back alerts stay on).
-    if (p.equipment !== 'gym') id = 'db_home_3';
-    else if (p.limits.back || (p.level === 'new' && p.daysPerWeek === 6)) id = 'back_friendly_6';
-    else if (p.daysPerWeek >= 4) id = 'upper_lower_4';
-    else id = 'full_body_3';
+    const style = (k) => p.styles.indexOf(k) >= 0;
+    const gym = p.places.indexOf('gym') >= 0, dumbbells = p.kit.indexOf('dumbbells') >= 0;
+    const calm = ['mobility', 'posture', 'stress'].indexOf(p.goals[0]) >= 0;
+    // no road, gym or treadmill: the cardio plan that is done on the spot
+    const indoors = !gym && p.places.indexOf('outdoors') < 0 && p.kit.indexOf('treadmill') < 0;
+    const want = [];
+    if (!style('weights') && !style('calisthenics')) {
+      const cardio = indoors ? ['cardio_home_3', 'cardio_3'] : ['cardio_3'];
+      if (style('cardio') && !(style('mobility') && calm)) want.push(...cardio);
+      if (style('mobility')) want.push('mobility_3');
+      want.push(...cardio);
+    } else if (gym && style('weights')) {
+      if (p.limits.back) want.push('back_friendly_6');
+      if (style('calisthenics')) want.push('gym_calisthenics_4');
+      if (p.level === 'new' && p.daysPerWeek === 6) want.push('back_friendly_6');
+      want.push(p.daysPerWeek >= 4 ? 'upper_lower_4' : 'full_body_3');
+    } else if (!gym && style('weights') && dumbbells) {
+      if (p.focus.indexOf('chest') >= 0 || p.focus.indexOf('core') >= 0) want.push('home_chest_core_4');
+      want.push('db_home_3');
+    } else want.push('calisthenics_3');
+    // when a plan above is not in this version of the app
+    want.push(gym ? (p.limits.back ? 'back_friendly_6' : p.daysPerWeek >= 4 ? 'upper_lower_4' : 'full_body_3') : 'db_home_3', 'back_friendly_6');
     const list = templates();
-    if (!list.some((t) => t.id === id)) {
-      const fb = list.find((t) => t.id === 'back_friendly_6') || list[0];
-      id = fb ? fb.id : 'back_friendly_6';
-    }
-    return id;
+    const id = want.find((x) => list.some((t) => t.id === x));
+    return id || (list[0] ? list[0].id : 'back_friendly_6');
+  }
+
+  /** Ready-made plans, best fit first; plans that need something the person does not have come last. */
+  function rankedTemplates(p, rec) {
+    const score = (t) => {
+      if (t.id === rec) return -100;
+      const f = fitOf(t);
+      let n = Math.abs((t.daysPerWeek || 3) - p.daysPerWeek);
+      n += f.styles.filter((k) => p.styles.indexOf(k) < 0).length * 4;
+      return n + (missingFor(p, t) ? 50 : 0);
+    };
+    return templates().map((t, i) => ({ t, i, n: score(t) })).sort((a, b) => a.n - b.n || a.i - b.i).map((x) => x.t);
   }
 
   /** One plain line on why a template fits this profile. */
@@ -273,14 +467,26 @@
     id = id || recommend(p);
     const t = templateInfo(id);
     const tDays = t && t.daysPerWeek;
+    const alerts = p.limits.back ? ' Your lower-back alerts stay on.' : '';
     let why;
     if (id === 'back_friendly_6') {
       why = p.limits.back
         ? 'You asked us to protect your lower back, and this plan was built around exactly that.'
         : 'You are new and can train 6 days, so this plan spreads the work across the week with a gentle start.';
     } else if (id === 'db_home_3') {
-      why = `You train with ${p.equipment === 'home' ? 'light weights at home' : 'dumbbells'}, so this plan uses only dumbbells and floor work.`;
-      if (p.limits.back) why += ' Your lower-back alerts stay on.';
+      why = (p.kit.indexOf('dumbbells') >= 0 ? 'You have dumbbells, so this plan uses only dumbbells and floor work.' : 'This plan needs only dumbbells and floor space.') + alerts;
+    } else if (id === 'home_chest_core_4') {
+      why = 'Made for home with dumbbells, with extra chest and core work.' + alerts;
+    } else if (id === 'calisthenics_3') {
+      why = 'Your own body weight is enough for this plan, at home, outside or in a gym.' + alerts;
+    } else if (id === 'gym_calisthenics_4') {
+      why = 'You like weights and calisthenics, so this plan mixes both at the gym.' + alerts;
+    } else if (id === 'cardio_3') {
+      why = 'You want cardio, so every session is about your heart and lungs.';
+    } else if (id === 'cardio_home_3') {
+      why = 'You want cardio at home, so every session is done on the spot, with no machine.';
+    } else if (id === 'mobility_3') {
+      why = 'You want to move more freely, so every session is gentle mobility work.';
     } else if (id === 'upper_lower_4') {
       why = `You can train ${p.daysPerWeek} days a week, so splitting upper body and legs gives each one time to recover.`;
     } else if (id === 'full_body_3') {
@@ -292,10 +498,25 @@
     return why;
   }
 
+  // ---- answers in plain words ----
+  const labelIn = (list, k) => { const x = list.find((y) => y[0] === k); return x ? x[1] : k; };
+  const joinAnd = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+  const lower1 = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+  const PLACE_AT = { home: 'at home', gym: 'at the gym', outdoors: 'outdoors' };
+  /** "Build muscle and lose fat, at home and at the gym." */
+  function madeFor(p) {
+    const own = p.goalNote && p.goals.length === 1 && p.goals[0] === 'general';
+    // a chosen skill is named: "Learn pull-ups"
+    const word = (k) => (k === 'skill' && p.skills.length ? `Learn ${joinAnd(p.skills.map((x) => labelIn(SKILLS, x).toLowerCase()))}` : labelIn(GOALS, k));
+    const goals = own ? p.goalNote.replace(/[.!?]+$/, '') : joinAnd(p.goals.map((k, i) => (i ? lower1(word(k)) : word(k))));
+    return `${goals}, ${joinAnd(p.places.map((k) => PLACE_AT[k]))}.`;
+  }
+  const equipLabel = (e) => (e === 'dumbbells' ? 'Dumbbells' : e === 'gym' ? 'Full gym' : 'No kit needed');
+  const templateNeeds = (t) => { const n = fitOf(t).needs; return n === 'any' ? 'No kit needed' : n === 'walk' ? WALK_NEEDS : equipLabel(n); };
+
   function planChips(t) {
     if (!t) return '';
-    const eq = t.equipment === 'dumbbells' ? 'dumbbells' : t.equipment === 'gym' ? 'full gym' : t.equipment;
-    return `<div class="row wrap" style="gap:4px;margin-top:6px">${t.daysPerWeek ? `<span class="chip">${t.daysPerWeek} days a week</span>` : ''}${eq ? `<span class="chip">${esc(eq)}</span>` : ''}${t.backFriendly ? '<span class="chip good">back-friendly</span>' : ''}</div>`;
+    return `<div class="row wrap" style="gap:4px;margin-top:6px">${t.daysPerWeek ? `<span class="chip">${t.daysPerWeek} days a week</span>` : ''}<span class="chip">${esc(templateNeeds(t).toLowerCase())}</span>${t.backFriendly ? '<span class="chip good">back-friendly</span>' : ''}</div>`;
   }
 
   // ---------------- modal (uses FPApp.modal when integration provides it) ----------------
@@ -345,6 +566,15 @@
     plusSq: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 12h8M12 8v8"/>',
     file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3-3 3 3"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    bolt: '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
+    target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    stretch: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+    stand: '<circle cx="12" cy="4.5" r="2.5"/><path d="M12 7v8M7 10h10M12 15l-3 7M12 15l3 7"/>',
+    hang: '<path d="M3 3h18M7 3v5l5 3 5-3V3M12 11v5M12 16l-3 6M12 16l3 6"/><circle cx="12" cy="6.5" r="1.6"/>',
+    wind: '<path d="M12.8 19.6A2 2 0 1 0 14 16H2M17.5 8a2.5 2.5 0 1 1 2 4H2M9.8 4.4A2 2 0 1 1 11 8H2"/>',
+    tree: '<path d="M12 22V11M12 16l3-2.5M8.5 17.5h7a4.5 4.5 0 0 0 1.4-8.8 5 5 0 0 0-9.8 0 4.5 4.5 0 0 0 1.4 8.8z"/>',
+    pencil: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    body: '<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>',
     key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
   };
   const svg = (name, size, sw) => `<svg width="${size || 24}" height="${size || 24}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw || 1.8}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICON[name]}</svg>`;
@@ -364,13 +594,17 @@
     <text class="fpo-deg" x="166" y="94">85°</text></svg>`;
 
   // quiz content (labels are short on purpose: the full descriptions live in Profile)
-  const Q_GOALS = [['strength', 'Get stronger', 'dumbbell'], ['muscle', 'Build muscle', 'muscle'], ['fat_loss', 'Lose fat', 'flame'],
-    ['recomp', 'Lose fat, build muscle', 'pulse'], ['general', 'General fitness', 'heart']];
+  const GOAL_ICON = { muscle: 'muscle', strength: 'dumbbell', fat_loss: 'flame', stamina: 'pulse', skill: 'target', mobility: 'stretch', posture: 'stand', energy: 'bolt', stress: 'wind', habit: 'calCheck', general: 'heart' };
+  const STYLE_ICON = { weights: 'dumbbell', calisthenics: 'hang', cardio: 'pulse', mobility: 'stretch' };
+  const PLACE_ICON = { home: 'home', gym: 'gym', outdoors: 'tree' };
   const Q_LEVELS = [['new', 'New to it', 'bars1'], ['returning', 'Coming back', 'bars2'], ['some', 'Some experience', 'bars3']];
-  const Q_EQUIP = [['gym', 'Full gym', 'gym'], ['dumbbells', 'Dumbbells only', 'dumbbell'], ['home', 'At home', 'home']];
-  const Q_LIMITS = [['back', 'Lower back'], ['neck', 'Neck'], ['knees', 'Knees'], ['shoulders', 'Shoulders']];
-  const QUESTIONS = 6; // goal, experience, days, where, protect, start
+  const Q_LIMITS = [['back', 'Lower back'], ['neck', 'Neck'], ['shoulders', 'Shoulders'], ['wrists', 'Wrists'], ['knees', 'Knees']];
+  // the order on screen (what people ask for most comes first); the stored order is FOCUS_ORDER
+  const Q_FOCUS = ['chest', 'core', 'arms', 'back', 'shoulders', 'glutes', 'legs'];
+  const QUESTIONS = 7; // goals, styles, places, focus, experience, days, protect
+  const READY = QUESTIONS + 1;
   const HOME_SHEET_KEY = 'formpilot.homeSheet';
+  const SETUP_KEY = 'formpilot.setup'; // the answers so far, for this browser tab only: a reload carries on where it was
 
   // kg unless this looks like a US phone (lb), so the first weights show in a familiar unit. Changeable in Profile.
   function guessUnits() {
@@ -400,17 +634,15 @@
     if (ex.type === 'cardio') return `${(it && it.minutes) || ex.minutes || 10} min`;
     const base = (it && it.sets) || ex.sets || 3;
     const n = ex.fixedSets ? base : Math.min(2, base);
-    if (ex.amrap) return `${n} × 2 short of max`;
+    if (ex.amrap) return `${n} set${n === 1 ? '' : 's'}, stop 2 reps early`;
     const r = it && Array.isArray(it.reps) && it.reps.length === 2 ? it.reps : Array.isArray(ex.reps) ? ex.reps : [10, 12];
     const reps = r[0] === r[1] ? String(r[0]) : r.join('–');
-    return `${n} × ${reps}${ex.type === 'time' ? ' s' : ex.type === 'perSide' ? ' each side' : ''}`;
+    return `${n} × ${reps}${ex.type === 'time' ? ' s' : ''}${ex.type === 'perSide' || ex.sides === true ? ' each side' : ''}`;
   }
-  /** The first training day of a template: today's when today is a training day and fromToday is set, else the
-   * first one from Monday. { dow, day, items: [{ name, dose }] } or null. */
-  function firstWorkout(id, fromToday) {
-    const t = templateInfo(id);
+  /** The first training day of a week ({ 0..6: Day }): today's when today is a training day and fromToday is set,
+   * else the first one from Monday. { dow, day, items: [{ name, dose }] } or null. */
+  function firstWorkout(days, fromToday) {
     const X = (window.FP && window.FP.exercises) || {};
-    const days = t && t.days;
     if (!days) return null;
     const today = new Date().getDay();
     for (const dow of (fromToday ? [today] : []).concat([1, 2, 3, 4, 5, 6, 0])) {
@@ -421,14 +653,40 @@
     }
     return null;
   }
-  const equipLabel = (e) => (e === 'dumbbells' ? 'Dumbbells' : e === 'home' ? 'At home' : e === 'gym' ? 'Full gym' : '');
+
+  /** The focus areas that get more sets a week in this made plan than they would without being picked. */
+  function focusServed(days, p) {
+    const G = window.FPProgram;
+    if (!p.focus.length || !G || typeof G.tagOf !== 'function') return [];
+    const week = (d, g) => WEEK.reduce((a, k) => a + ((d[k] && d[k].items) || []).reduce((t, it) => { const tag = G.tagOf(it.ex); return t + (tag && tag.g === g ? it.sets || 0 : 0); }, 0), 0);
+    try {
+      const plain = G.generate(Object.assign({}, p, { focus: [] }), { variant: 0, week: 1 }).days;
+      return p.focus.filter((g) => week(days, g) > week(plain, g));
+    } catch (e) { return []; }
+  }
+  /** "about 45 min" or "25 to 40 min", from the days of the plan itself. { text, longest } */
+  function planMinutes(days) {
+    const m = WEEK.map((k) => days[k]).filter((d) => d && !d.rest && d.mins > 0).map((d) => d.mins);
+    if (!m.length) return { text: '', longest: 0 };
+    const lo = Math.min(...m), hi = Math.max(...m);
+    return { text: hi - lo < 5 ? `about ${hi} min` : `${lo} to ${hi} min`, longest: hi };
+  }
+  // focus areas need strength work: people who only want cardio or stretching are not asked
+  const asksFocus = (p) => !p.styles.length || p.styles.indexOf('weights') >= 0 || p.styles.indexOf('calisthenics') >= 0;
+
+  // home and outdoors ask what kit there is; a gym has everything
+  // outdoors without home: nothing has to be picked, and a treadmill, rower or bench is not offered
+  const atHome = (p) => p.places.indexOf('home') >= 0;
+  const kitChoices = (p) => KIT.filter(([k]) => atHome(p) || p.kit.indexOf(k) >= 0 || ['treadmill', 'rower', 'bench'].indexOf(k) < 0);
+  const needsKit = (p) => p.places.indexOf('home') >= 0 || p.places.indexOf('outdoors') >= 0;
 
   let lastOnDone = null;
   let returnWatch = null;
 
   /**
-   * First run for new users, full screen inside #modal: welcome, six one-question screens, then "Your plan is
-   * ready". On "Start training" it sets S.profile, S.plans.active, S.plans.firstChoice, S.startDate,
+   * First run for new users, full screen inside #modal: welcome, seven one-question screens, then "Your plan is
+   * ready". The plan is made from the answers (FPProgram.generate, stored with FPPlans.saveSetup); a ready-made
+   * plan is used when that is not possible or when the person picks one. On "Start training" it sets S.profile, S.plans.active, S.plans.firstChoice, S.startDate,
    * S.onboarded and S.grandfathered (false), saves, closes the modal and calls onDone({ profile, planId,
    * startDate }) from inside that tap (so audio can be unlocked there). Without onDone it calls FPApp.route().
    * On iPhone Safari (not the home-screen app) a small "Keep FormPilot handy" sheet follows, once.
@@ -438,23 +696,67 @@
     const S0 = state();
     if (!S0) return false;
     if (typeof onDone === 'function') lastOnDone = onDone;
+    const known = !!S0.profile; // answers from before: show them; a new person starts with nothing picked
     const draft = sanitize(S0.profile || Object.assign({}, DEFAULT_PROFILE, { units: guessUnits() }));
+    const OPEN = ['goals', 'styles', 'places', 'kit']; // may be empty while the questions are being answered
+    if (!known) OPEN.forEach((k) => { draft[k] = []; });
     const q = {
-      step: 0, // 0 welcome, 1..6 questions, 7 plan ready
-      limitsPicked: !!S0.profile,
-      plan: null, // null = use the recommendation
+      step: 0, // 0 welcome, 1..7 questions, 8 plan ready
+      other: !!(draft.goalNote || draft.goalDate), // "Something else" is open
+      kitPicked: known, // "Nothing" was tapped, or some kit
+      limitsPicked: known,
+      plan: null, // null = the plan made from the answers (or the recommendation when that fails)
       start: 'this',
-      sheet: null, // 'info' (not medical advice), 'back' (I already use FormPilot), 'plans' (change plan)
+      sheet: null, // 'info' (not medical advice), 'back' (I already use FormPilot), 'plans' (change plan), 'start' (week 1)
       code: false, // move code field open in the "back" sheet
     };
+    const saved = (() => { try { const o = JSON.parse(window.sessionStorage.getItem(SETUP_KEY) || 'null'); return o && typeof o === 'object' && o.draft && typeof o.draft === 'object' && o.q && typeof o.q === 'object' ? o : null; } catch (e) { return null; } })();
+    if (saved) {
+      Object.assign(draft, sanitize(saved.draft));
+      OPEN.forEach((k) => { if (Array.isArray(saved.draft[k]) && !saved.draft[k].length) draft[k] = []; });
+      ['other', 'kitPicked', 'limitsPicked'].forEach((k) => { q[k] = saved.q[k] === true; });
+      if (['this', 'next', 'last'].indexOf(saved.q.start) >= 0) q.start = saved.q.start;
+      if (typeof saved.q.plan === 'string' && templateInfo(saved.q.plan)) q.plan = saved.q.plan;
+    }
+    const keepSetup = () => { try { window.sessionStorage.setItem(SETUP_KEY, JSON.stringify({ draft, q: { step: q.step, other: q.other, kitPicked: q.kitPicked, limitsPicked: q.limitsPicked, start: q.start, plan: q.plan } })); } catch (e) { /* private mode: only the reload is lost */ } };
+    const forgetSetup = () => { try { window.sessionStorage.removeItem(SETUP_KEY); } catch (e) { /* ignore */ } };
+    // the answers as a real profile; what is still empty falls back to something safe
+    const answers = () => sanitize(Object.assign({}, draft, asksFocus(draft) ? {} : { focus: [] }, draft.goals.length ? {} : { goal: 'general' }, draft.places.length ? {} : { equipment: 'home' }));
     const mon = mondayOf(todayKey());
     const STARTS = [
       ['this', 'This week', mon],
       ['next', 'Next Monday', addDays(mon, 7)],
       ['last', 'Last week', addDays(mon, -7)],
     ];
-    const chosenPlan = () => q.plan || recommend(draft);
-    // the plan can have more days or longer sessions than the answers: say why in one short line
+    let made = { sig: '', result: null };
+    // the plan made from the answers, or null (module missing, an error, or no training day in it)
+    function madePlan() {
+      const p = answers(), sig = JSON.stringify(p);
+      if (made.sig === sig) return made.result;
+      let r = null;
+      try {
+        const G = window.FPProgram, P = window.FPPlans;
+        if (G && typeof G.generate === 'function' && P && typeof P.saveSetup === 'function') r = G.generate(p, { variant: 0, week: 1 });
+        if (!r || !r.days || !firstWorkout(r.days)) r = null;
+      } catch (e) { r = null; if (window.console) console.error('FPProfile: could not make a plan from the answers', e); }
+      made = { sig, result: r };
+      return r;
+    }
+    // { made: true, name, days, why } or { id, name, days, tpl }
+    function chosenPlan() {
+      const r = q.plan ? null : madePlan();
+      if (r) {
+        const p = answers(), min = planMinutes(r.days);
+        if (!made.extra) made.extra = focusServed(r.days, p);
+        // something the plan cannot do with these answers is said out loud, not only under "Why this plan"
+        const warn = r.warnings || [], loud = warn.filter((w) => /\bneeds?\b/i.test(w)).slice(0, 2);
+        const short = min.longest && min.longest <= p.minutes - 10 && !(r.why || []).some((w) => /shorter than/i.test(w)) ? [`Shorter than your ${p.minutes} minutes on purpose${p.level === 'new' ? ': easier to keep up while you are new' : ', so you can recover and come back for the next one'}.`] : [];
+        return { made: true, name: r.name || 'My plan', days: r.days, extra: made.extra, mins: min.text || `about ${p.minutes} min`, loud, why: (r.why || []).concat(short, warn.filter((w) => loud.indexOf(w) < 0)) };
+      }
+      const id = q.plan || recommend(answers()), t = templateInfo(id);
+      return { id, name: t ? t.name : id, days: t && t.days, tpl: t };
+    }
+    // a ready-made plan can have more days or longer sessions than the answers: say why in one short line
     const fitLine = (t, fw) => {
       if (!t) return '';
       const more = t.daysPerWeek && draft.daysPerWeek && t.daysPerWeek > draft.daysPerWeek;
@@ -471,8 +773,13 @@
     const tick = (on, square) => (on
       ? `<span class="fpo-tick on" aria-hidden="true">${svg('check', 15, 3)}</span>`
       : `<span class="fpo-tick${square ? ' sq' : ''}" aria-hidden="true"></span>`);
+    // aria-pressed: any number of these can be on
+    const multi = (k, v, label, icon, on, cls, sub) => `<button type="button" class="fpo-card ${cls || ''}${on ? ' on' : ''}" aria-pressed="${!!on}" data-q="pick" data-k="${k}" data-v="${esc(v)}">${icon ? `<span class="fpo-ic">${svg(icon)}</span>` : ''}<span class="fpo-lb">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${tick(on, true)}</button>`;
+    const chip = (k, v, label, on) => `<button type="button" class="fpo-chip${on ? ' on' : ''}" aria-pressed="${!!on}" data-q="pick" data-k="${k}" data-v="${esc(v)}">${esc(label)}</button>`;
+    const chips = (label, id, list) => `<div class="fpo-label" id="${id}">${esc(label)}</div><div class="fpo-chips" role="group" aria-labelledby="${id}">${list}</div>`;
     const card = (k, v, label, icon, on, cls) => `<button type="button" class="fpo-card ${cls || ''}${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-q="pick" data-k="${k}" data-v="${esc(v)}">${icon ? `<span class="fpo-ic">${svg(icon)}</span>` : ''}<span class="fpo-lb">${esc(label)}</span>${tick(on)}</button>`;
-    const dots = () => `<div class="fpo-dots" role="img" aria-label="Step ${q.step} of ${QUESTIONS}">${Array.from({ length: QUESTIONS }, (_, i) => `<i class="${i + 1 < q.step ? 'done' : i + 1 === q.step ? 'now' : ''}"></i>`).join('')}</div>`;
+    const asked = () => Array.from({ length: QUESTIONS }, (_, i) => i + 1).filter((n) => n !== 4 || asksFocus(draft));
+    const dots = () => { const l = asked(), at = l.indexOf(q.step); return `<div class="fpo-dots" role="img" aria-label="Step ${at + 1} of ${l.length}">${l.map((_, i) => `<i class="${i < at ? 'done' : i === at ? 'now' : ''}"></i>`).join('')}</div>`; };
     const top = (withDots) => `<div class="fpo-top"><button type="button" class="fpo-back" data-q="back" aria-label="Back">${svg('back', 26, 2)}</button>${withDots ? dots() : ''}<span class="fpo-sp" aria-hidden="true"></span></div>`;
     const head = (title, sub) => `<h1 class="fpo-h" id="fpq-title" tabindex="-1">${esc(title)}</h1>${sub ? `<p class="fpo-sub">${esc(sub)}</p>` : ''}`;
     const cta = (label, ok) => `<div class="fpo-foot"><button type="button" class="fpo-cta" data-q="next"${ok === false ? ' disabled' : ''}>${esc(label)}</button></div>`;
@@ -483,7 +790,7 @@
         <div class="fpo-brand">${MARK}<span><b>form<i>pilot</i></b><small>by MetaSys</small></span></div>
         <div class="fpo-art">${MOTION}</div>
         <h1 class="fpo-hero" id="fpq-title" tabindex="-1">Train safely.<br><span>Get stronger.</span></h1>
-        <p class="fpo-lead">A personal trainer that protects your back.</p>
+        <p class="fpo-lead">Your trainer at home, outdoors or the gym.</p>
         <ul class="fpo-points">
           <li>${svg('calCheck', 20)}<span>Today's workout, ready</span></li>
           <li>${svg('play', 20)}<span>A demo for every move</span></li>
@@ -496,38 +803,62 @@
     }
 
     const screens = {
-      1: () => question("What's your goal?", '', `<div class="fpo-grid" role="radiogroup" aria-labelledby="fpq-title">${Q_GOALS.map(([v, label, icon], i) =>
-        card('goal', v, label, icon, draft.goal === v, i === Q_GOALS.length - 1 ? 'tall wide' : 'tall')).join('')}</div>`),
-      2: () => question('How experienced are you?', '', `<div class="fpo-list" role="radiogroup" aria-labelledby="fpq-title">${Q_LEVELS.map(([v, label, icon]) =>
-        card('level', v, label, icon, draft.level === v, 'row')).join('')}</div>`),
-      3: () => question('How many days a week?', '', `<div class="fpo-nums" role="radiogroup" aria-labelledby="fpq-title">${DAYS.map((v) =>
-        `<button type="button" class="fpo-num${draft.daysPerWeek === v ? ' on' : ''}" role="radio" aria-checked="${draft.daysPerWeek === v}" aria-label="${v} days" data-q="pick" data-k="days" data-v="${v}">${v}</button>`).join('')}</div>
-        <div class="fpo-label" id="fpo-mins">Minutes each time</div>
-        <div class="fpo-nums sm" role="radiogroup" aria-labelledby="fpo-mins">${MINUTES.map((v) =>
-          `<button type="button" class="fpo-num${draft.minutes === v ? ' on' : ''}" role="radio" aria-checked="${draft.minutes === v}" aria-label="${v} minutes" data-q="pick" data-k="mins" data-v="${v}">${v}</button>`).join('')}</div>`),
-      4: () => question('Where will you train?', '', `<div class="fpo-list" role="radiogroup" aria-labelledby="fpq-title">${Q_EQUIP.map(([v, label, icon]) =>
-        card('equip', v, label, icon, draft.equipment === v, 'row')).join('')}</div>`),
-      5: () => {
-        const none = q.limitsPicked && !LIMIT_KEYS.some((k) => draft.limits[k]);
-        const multi = (k, label, on) => `<button type="button" class="fpo-card chip${on ? ' on' : ''}" aria-pressed="${on}" data-q="limit" data-v="${k}"><span class="fpo-lb">${esc(label)}</span>${tick(on, true)}</button>`;
-        return question('Anything to protect?', 'Pick all that apply.', `<div class="fpo-grid" role="group" aria-labelledby="fpq-title">${Q_LIMITS.map(([k, label]) => multi(k, label, draft.limits[k])).join('')}${multi('none', 'None of these', none)}</div>`, q.limitsPicked);
+      1: () => {
+        const on = (k) => draft.goals.indexOf(k) >= 0;
+        // the skills open right under the row that holds "Learn a skill"
+        const at = GOALS.findIndex((g) => g[0] === 'skill') + 1;
+        const cards = GOALS.map(([k, label]) => multi('goals', k, label, GOAL_ICON[k], on(k), 'mid'));
+        if (on('skill')) cards.splice(at + (at % 2), 0, `<div class="fpo-wide" data-reveal="skills">${chips('Which skill?', 'fpo-skills', SKILLS.map(([k, label]) => chip('skills', k, label, draft.skills.indexOf(k) >= 0)).join(''))}</div>`);
+        cards.push(multi('other', 'other', 'Something else', 'pencil', q.other, 'mid'));
+        if (q.other) {
+          cards.push(`<div class="fpo-wide fpo-own" data-reveal="other"><label class="fpo-label" for="fpo-note">In your own words</label>
+            <input type="text" id="fpo-note" maxlength="${GOAL_NOTE_MAX}" autocomplete="off" enterkeyhint="done" placeholder="Play football with my kids" value="${esc(draft.goalNote)}">
+            <label class="fpo-label" for="fpo-date">By when (optional)</label>
+            <input type="date" id="fpo-date" value="${esc(draft.goalDate || '')}"></div>`);
+        }
+        return question('What do you want?', 'Pick up to 3.', `<div class="fpo-grid" role="group" aria-labelledby="fpq-title">${cards.join('')}</div>`, valid());
       },
-      6: () => question('When does week 1 start?', '', `<div class="fpo-list" role="radiogroup" aria-labelledby="fpq-title">${STARTS.map(([v, label, k]) =>
-        `<button type="button" class="fpo-card row${q.start === v ? ' on' : ''}" role="radio" aria-checked="${q.start === v}" data-q="pick" data-k="start" data-v="${v}"><span class="fpo-ic">${svg('cal')}</span><span class="fpo-lb">${esc(label)}<small>${esc(niceDate(k))}</small></span>${tick(q.start === v)}</button>`).join('')}</div>`),
+      2: () => question('How do you like to train?', 'Pick any.', `<div class="fpo-list" role="group" aria-labelledby="fpq-title">${STYLES.map(([k, label, sub]) =>
+        multi('styles', k, label, STYLE_ICON[k], draft.styles.indexOf(k) >= 0, 'row', sub)).join('')}</div>`, valid()),
+      3: () => question('Where will you train?', 'Pick any.', `<div class="fpo-list" role="group" aria-labelledby="fpq-title">${PLACES.map(([k, label]) =>
+        multi('places', k, label, PLACE_ICON[k], draft.places.indexOf(k) >= 0, 'row slim')).join('')}</div>${needsKit(draft) ? `<div data-reveal="kit">${
+        chips(atHome(draft) ? 'What do you have? Pick at least one' : 'What do you have? (optional)', 'fpo-kit', kitChoices(draft).map(([k, label]) => chip('kit', k, label, draft.kit.indexOf(k) >= 0)).join('') + chip('kit', 'none', 'Nothing', q.kitPicked && !draft.kit.length))}</div>` : ''}`, valid()),
+      4: () => question('Focus on anything?', 'Pick up to 3.', `<div class="fpo-grid" role="group" aria-labelledby="fpq-title">${multi('focus', 'all', 'Whole body', '', !draft.focus.length, 'chip')}${Q_FOCUS.map((k) =>
+        multi('focus', k, labelIn(FOCUS, k), '', draft.focus.indexOf(k) >= 0, 'chip')).join('')}</div>`),
+      5: () => question('How experienced are you?', '', `<div class="fpo-list" role="radiogroup" aria-labelledby="fpq-title">${Q_LEVELS.map(([v, label, icon]) =>
+        card('level', v, label, icon, draft.level === v, 'row')).join('')}</div>`),
+      6: () => {
+        const p = answers();
+        const day = (field, list) => (d) => `<button type="button" class="fpo-day${list.indexOf(d) >= 0 ? ' on' : ''}" aria-pressed="${list.indexOf(d) >= 0}" aria-label="${DAY_FULL[d]}" data-q="pick" data-k="${field}" data-v="${d}">${DAY_SHORT[d]}</button>`;
+        return question('Which days can you train?', '', `<div class="fpo-days" role="group" aria-labelledby="fpq-title">${WEEK.map(day('trainDays', p.trainDays)).join('')}</div>
+          ${mixedPlaces(p.places) ? `<div class="fpo-label" id="fpo-gymd">Which are gym days?</div><div class="fpo-days" role="group" aria-labelledby="fpo-gymd">${p.trainDays.map(day('gymDays', p.gymDays)).join('')}</div>` : ''}
+          <div class="fpo-label" id="fpo-mins">Minutes each time</div>
+          <div class="fpo-nums sm five" role="radiogroup" aria-labelledby="fpo-mins">${MINUTES.map((v) =>
+            `<button type="button" class="fpo-num${draft.minutes === v ? ' on' : ''}" role="radio" aria-checked="${draft.minutes === v}" aria-label="${v} minutes" data-q="pick" data-k="minutes" data-v="${v}">${v}</button>`).join('')}</div>`);
+      },
       7: () => {
-        const id = chosenPlan(), t = templateInfo(id), fw = firstWorkout(id, q.start !== 'next');
-        const care = ['back', 'neck', 'knees', 'shoulders'].filter((k) => draft.limits[k]).map((k) => (k === 'back' ? 'back' : k));
-        const careText = care.length ? ` for your ${care.length > 1 ? care.slice(0, -1).join(', ') + ' and ' + care[care.length - 1] : care[0]}` : '';
-        const when = q.start === 'last' ? 'Week 1 started last week.' : q.start === 'next' ? 'Week 1 starts next Monday.' : 'Week 1 starts this week.';
-        const meta = t ? [t.daysPerWeek ? `${t.daysPerWeek} days a week` : '', equipLabel(t.equipment), t.backFriendly ? 'Back-friendly' : ''].filter(Boolean).join(' · ') : '';
-        return `<div class="fpo-screen fpo-ready">${top(false)}${head('Your plan is ready', `${when} Gentle ramp-up${careText}.`)}
+        const none = q.limitsPicked && !LIMIT_KEYS.some((k) => draft.limits[k]);
+        const lim = (k, label, on) => `<button type="button" class="fpo-card chip${on ? ' on' : ''}" aria-pressed="${on}" data-q="limit" data-v="${k}"><span class="fpo-lb">${esc(label)}</span>${tick(on, true)}</button>`;
+        return question('Anything to protect?', 'Pick all that apply.', `<div class="fpo-grid" role="group" aria-labelledby="fpq-title">${Q_LIMITS.map(([k, label]) => lim(k, label, draft.limits[k])).join('')}${lim('none', 'None of these', none)}</div>`, valid());
+      },
+      8: () => {
+        const p = answers(), plan = chosenPlan(), fw = firstWorkout(plan.days, q.start !== 'next');
+        const care = Q_LIMITS.filter(([k]) => p.limits[k]).map(([, label]) => label.toLowerCase());
+        const st = STARTS.find((x) => x[0] === q.start) || STARTS[0];
+        const nDays = plan.made ? WEEK.filter((d) => plan.days[d] && !plan.days[d].rest).length : plan.tpl && plan.tpl.daysPerWeek;
+        const meta = [nDays ? `${nDays} days a week` : '', plan.tpl ? templateNeeds(plan.tpl) : plan.mins || '', plan.tpl && plan.tpl.backFriendly ? 'Back-friendly' : ''].filter(Boolean).join(' · ');
+        const extra = plan.made ? [plan.extra.length ? `Extra ${joinAnd(plan.extra.reduce((l, k) => l.concat(k === 'core' ? ['belly', 'core'] : [labelIn(FOCUS, k).toLowerCase()]), []))}.` : '', care.length ? `Careful with your ${joinAnd(care)}.` : ''].filter(Boolean).join(' ') : '';
+        return `<div class="fpo-screen fpo-ready">${top(false)}${head('Your plan is ready', '')}
           <div class="fpo-plan">
-            <div class="fpo-rowh"><span class="fpo-label">Your plan</span><button type="button" class="fpo-mini" data-q="sheet" data-v="plans">Change</button></div>
-            <div class="fpo-pname">${esc(t ? t.name : id)}</div>${meta ? `<div class="fpo-pmeta">${esc(meta)}</div>` : ''}
-            ${fitLine(t, fw)}
+            <div class="fpo-rowh"><span class="fpo-label">Your plan</span><button type="button" class="fpo-mini" data-q="sheet" data-v="plans" aria-label="Change plan">Change</button></div>
+            <div class="fpo-pname">${esc(plan.name)}</div>
+            ${plan.made ? `<div class="fpo-for">${esc(madeFor(p))}${extra ? ' ' + esc(extra) : ''}</div>` : ''}${meta ? `<div class="fpo-pmeta">${esc(meta)}</div>` : ''}
+            ${plan.made ? plan.loud.map((w) => `<div class="fpo-fit">${esc(w)}</div>`).join('') : fitLine(plan.tpl, fw)}
+            ${plan.made && plan.why.length ? `<details class="fpo-why"><summary>Why this plan</summary><ul>${plan.why.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></details>` : ''}
           </div>
+          <div class="fpo-rowh fpo-start"><span><span class="fpo-label">Week 1</span> <b>${esc(st[1])}</b> <small>${esc(niceDate(st[2]))}</small></span><button type="button" class="fpo-mini" data-q="sheet" data-v="start" aria-label="Change when week 1 starts">Change</button></div>
           ${fw ? `<div class="fpo-first">
-            <div class="fpo-rowh"><span class="fpo-label">First workout</span><span class="fpo-count">${fw.items.length} exercises${fw.day.mins ? ` · ${fw.day.mins} min` : ''}</span></div>
+            <div class="fpo-rowh"><span class="fpo-label">First workout</span><span class="fpo-count">${fw.items.length} ${fw.items.length === 1 ? 'exercise' : 'exercises'}${fw.day.mins ? ` · ${fw.day.mins} min` : ''}</span></div>
             <ol class="fpo-exlist">${fw.items.slice(0, 3).map((x, i) => `<li><span class="n">${pad(i + 1)}</span><span class="nm">${esc(x.name)}</span><span class="ds">${esc(x.dose)}</span></li>`).join('')}</ol></div>` : ''}
           ${cta('Start training')}</div>`;
       },
@@ -550,14 +881,17 @@
             : row('code', 'key', 'Use a move code', 'From the old FormPilot address')}</div>
           <button type="button" class="fpo-link" data-q="close">Back</button>`;
       } else if (q.sheet === 'plans') {
-        const rec = recommend(draft), id = chosenPlan();
-        inner = `<h2 id="fpo-sheet-t" tabindex="-1">Pick a plan</h2><p class="fpo-sheet-p">${esc(recommendWhy(draft, rec))}</p>
-          <div class="fpo-list" role="radiogroup" aria-labelledby="fpo-sheet-t">${templates().map((t) => {
-            const on = t.id === id;
-            const meta = [t.daysPerWeek ? `${t.daysPerWeek} days` : '', equipLabel(t.equipment), t.id === rec ? 'Recommended' : ''].filter(Boolean).join(' · ');
-            return `<button type="button" class="fpo-card row slim${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-q="plan" data-v="${esc(t.id)}"><span class="fpo-lb">${esc(t.name)}<small>${esc(meta)}</small></span>${tick(on)}</button>`;
-          }).join('')}</div>
+        const p = answers(), r = madePlan(), rec = recommend(p), cur = q.plan || (r ? 'made' : rec);
+        const row = (v, name, meta) => `<button type="button" class="fpo-card row slim${v === cur ? ' on' : ''}" role="radio" aria-checked="${v === cur}" data-q="plan" data-v="${esc(v)}"><span class="fpo-lb">${esc(name)}<small>${esc(meta)}</small></span>${tick(v === cur)}</button>`;
+        inner = `<h2 id="fpo-sheet-t" tabindex="-1">Pick a plan</h2><p class="fpo-sheet-p">${esc(r ? 'Yours was made from your answers. These ready-made plans are the closest, best fit first.' : recommendWhy(p, rec))}</p>
+          <div class="fpo-list" role="radiogroup" aria-labelledby="fpo-sheet-t">${r ? row('made', r.name || 'My plan', 'Made from your answers') : ''}${rankedTemplates(p, rec).map((t) =>
+            row(t.id, t.name, [t.daysPerWeek ? `${t.daysPerWeek} days` : '', missingFor(p, t) || templateNeeds(t), t.id === rec ? 'Recommended' : ''].filter(Boolean).join(' · '))).join('')}</div>
           <p class="fpo-fine">Free includes one ready-made plan. You can build your own later in Plans.</p>
+          <button type="button" class="fpo-cta" data-q="close">Done</button>`;
+      } else if (q.sheet === 'start') {
+        inner = `<h2 id="fpo-sheet-t" tabindex="-1">When does week 1 start?</h2>
+          <div class="fpo-list fpo-starts" role="radiogroup" aria-labelledby="fpo-sheet-t">${STARTS.map(([v, label, k]) =>
+            `<button type="button" class="fpo-card row slim${q.start === v ? ' on' : ''}" role="radio" aria-checked="${q.start === v}" data-q="pick" data-k="start" data-v="${v}"><span class="fpo-ic">${svg('cal')}</span><span class="fpo-lb">${esc(label)}<small>${esc(niceDate(k))}</small></span>${tick(q.start === v)}</button>`).join('')}</div>
           <button type="button" class="fpo-cta" data-q="close">Done</button>`;
       }
       return `<div class="fpo-scrim" data-q="close"></div><div class="fpo-sheet" role="dialog" aria-modal="true" aria-labelledby="fpo-sheet-t"><div class="fpo-grab" aria-hidden="true"></div>${inner}</div>`;
@@ -566,6 +900,7 @@
     function render() {
       if (!box || box.isConnected === false) return false;
       const body = q.step === 0 ? welcome() : screens[q.step]();
+      keepSetup();
       box.innerHTML = `<div class="fpq fpo${q.sheet ? ' has-sheet' : ''}">${body}${sheetHtml()}</div>`;
       return true;
     }
@@ -573,9 +908,30 @@
       const h = box && box.querySelector(sel);
       if (h && typeof h.focus === 'function') { try { h.focus({ preventScroll: true }); } catch (e) { h.focus(); } }
     }
-    function go(step) {
-      q.step = Math.max(0, Math.min(QUESTIONS + 1, step));
+    // The phone's Back button goes to the question before: one history entry for each step forward.
+    const H = window.history;
+    let depth = Number(H && H.state && H.state.fpq) || 0, ignore = 0;
+    function track(forward) {
+      if (!H || typeof H.pushState !== 'function') return;
+      try {
+        if (forward) { H.pushState({ fpq: depth + 1 }, ''); depth++; }
+        else if (depth > 0) { depth--; ignore++; H.back(); }
+      } catch (e) { /* no history: the Back arrow on screen still works */ }
+    }
+    function onPop(e) {
+      if (!box) return;
+      if (ignore > 0) { ignore--; return; }
+      const to = Number(e && e.state && e.state.fpq) || 0, back = to < depth;
+      depth = to;
+      if (back && q.sheet) { sheet(null); track(true); return; }
+      if (back) go(q.step - 1, true); else if (valid() && q.step < READY) go(q.step + 1, true);
+    }
+    function go(step, popped) {
+      const was = q.step;
+      q.step = Math.max(0, Math.min(READY, step));
+      if (q.step === 4 && !asksFocus(draft)) q.step += q.step > was ? 1 : -1;
       q.sheet = null;
+      if (!popped && q.step !== was) track(q.step > was);
       if (!render()) return;
       if (box && typeof box.scrollTo === 'function') box.scrollTo(0, 0);
       focusSel('#fpq-title');
@@ -586,10 +942,47 @@
       render();
       focusSel(name ? '#fpo-sheet-t' : '#fpq-title');
     }
-    const valid = () => q.step !== 5 || q.limitsPicked;
+    // each question that starts empty waits for an answer
+    function valid() {
+      if (q.step === 1) return draft.goals.length > 0 || (q.other && draft.goalNote.trim() !== '');
+      if (q.step === 2) return draft.styles.length > 0;
+      if (q.step === 3) return draft.places.length > 0 && (!atHome(draft) || q.kitPicked);
+      if (q.step === 7) return q.limitsPicked;
+      return true;
+    }
+    // after a tap: same screen, same scroll, focus back on the tapped button, anything that just opened in view
+    function redraw(t, reveal) {
+      const top0 = (box && box.scrollTop) || 0;
+      if (!render()) return;
+      if (box && top0) box.scrollTop = top0;
+      const d = t && t.dataset;
+      if (d && d.q) focusSel(`[data-q="${d.q}"]${d.k ? `[data-k="${d.k}"]` : ''}${d.v ? `[data-v="${d.v}"]` : ''}`);
+      const el = reveal && box.querySelector(`[data-reveal="${reveal}"]`);
+      if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
+    }
+    function onPick(t) {
+      const k = t.dataset.k, v = t.dataset.v;
+      if (k === 'start') { q.start = v; return redraw(t); }
+      if (k === 'other') {
+        q.other = !q.other;
+        if (!q.other) { draft.goalNote = ''; draft.goalDate = null; }
+        redraw(t, q.other ? 'other' : '');
+        if (q.other) focusSel('#fpo-note');
+        return;
+      }
+      const full = answers(), hadKit = needsKit(draft);
+      const src = k === 'gymDays' || k === 'trainDays' ? full : draft;
+      const r = pickAnswer(src, k, v, true);
+      if (r.error !== undefined) { if (r.error) toast(r.error); return; }
+      Object.assign(draft, r.patch);
+      if (k === 'kit') q.kitPicked = true;
+      if (k === 'trainDays') draft.gymDays = answers().gymDays;
+      q.plan = null; // answers can change the plan
+      redraw(t, k === 'places' && needsKit(draft) && !hadKit ? 'kit' : k === 'goals' && v === 'skill' && draft.goals.indexOf('skill') >= 0 ? 'skills' : '');
+    }
     function next() {
       if (!valid()) return;
-      if (q.step <= QUESTIONS) go(q.step + 1);
+      if (q.step < READY) go(q.step + 1);
       else finish();
     }
 
@@ -601,25 +994,15 @@
       if (a === 'back') return go(q.step - 1);
       if (a === 'sheet') return sheet(v);
       if (a === 'close') return sheet(null);
-      if (a === 'pick') {
-        const k = t.dataset.k;
-        if (k === 'goal') draft.goal = v;
-        else if (k === 'level') draft.level = v;
-        else if (k === 'days') draft.daysPerWeek = Number(v);
-        else if (k === 'mins') draft.minutes = Number(v);
-        else if (k === 'equip') draft.equipment = v;
-        else if (k === 'start') q.start = v;
-        if (k !== 'start') q.plan = null; // answers can change the recommendation
-        return render();
-      }
+      if (a === 'pick') return onPick(t);
       if (a === 'limit') {
         if (v === 'none') LIMIT_KEYS.forEach((x) => { draft.limits[x] = false; });
         else draft.limits[v] = !draft.limits[v];
         q.limitsPicked = true;
         q.plan = null;
-        return render();
+        return redraw(t);
       }
-      if (a === 'plan') { q.plan = v === recommend(draft) ? null : v; return render(); }
+      if (a === 'plan') { q.plan = v === 'made' || (!madePlan() && v === recommend(answers())) ? null : v; return redraw(t); }
       if (a === 'restore') return restoreBackup();
       if (a === 'signin') return leave('#/account');
       if (a === 'code') { q.code = true; render(); return focusSel('#fpo-code'); }
@@ -632,14 +1015,29 @@
     }
     function onKey(e) {
       if (e && e.key === 'Escape' && q.sheet) { e.preventDefault && e.preventDefault(); sheet(null); }
+      if (e && e.key === 'Enter' && e.target && e.target.id === 'fpo-note') { e.preventDefault && e.preventDefault(); if (e.target.blur) e.target.blur(); }
       if (e && e.key === 'Enter' && e.target && e.target.id === 'fpo-code') { e.preventDefault && e.preventDefault(); onClick({ target: { closest: () => ({ dataset: { q: 'code-go' } }) } }); }
+    }
+
+    // the two "Something else" fields: kept as typed, the screen is not drawn again under the keyboard
+    function onInput(e) {
+      const el = e && e.target;
+      if (!el || (el.id !== 'fpo-note' && el.id !== 'fpo-date')) return;
+      if (el.id === 'fpo-note') draft.goalNote = String(el.value || '').slice(0, GOAL_NOTE_MAX);
+      else draft.goalDate = cleanDate(String(el.value || ''));
+      q.plan = null;
+      const b = box && box.querySelector('.fpo-cta');
+      if (b) b.disabled = !valid();
     }
 
     // "I already use FormPilot": leave the first run for a screen of the app, and come back to it if this
     // phone is still not set up when the person moves on (a backup or the cloud copy usually sets it up).
     function closeFlow() {
-      try { window.removeEventListener('fpaccount:merged', onMerged); } catch (e) { /* no window events */ }
+      try { window.removeEventListener('fpaccount:merged', onMerged); window.removeEventListener('popstate', onPop); } catch (e) { /* no window events */ }
       closeModal(); box = null;
+      forgetSetup();
+      // the steps leave no dead taps on the phone's Back button behind
+      if (depth > 0 && H && typeof H.go === 'function') { try { H.go(-depth); } catch (e) { /* ignore */ } }
     }
     // The phone's storage was cleared but the sign-in is still there (Safari does this after a week without a
     // visit): the first run opened before the cloud copy came back. Once it is here, step aside for it.
@@ -667,6 +1065,20 @@
       toast('Choose your FormPilot backup file');
     }
 
+    // Store the plan made from the answers and make it active. plans.js saves on its own there, which would stamp
+    // these first answers as fresh edits, so the edit clocks are put back (see the _u 0 note in finish).
+    function storeMade(S, result) {
+      const clk = S._clk && typeof S._clk === 'object' ? clone(S._clk) : null;
+      let ok = false;
+      try {
+        const r = window.FPPlans.saveSetup(result);
+        const act = S.plans && S.plans.active;
+        ok = r !== false && !(r && r.ok === false) && typeof act === 'string' && act.indexOf('custom:') === 0 && !!S.plans.custom[act.slice(7)];
+      } catch (e) { ok = false; if (window.console) console.error('FPProfile: could not store the plan', e); }
+      if (clk) S._clk = clk; else delete S._clk;
+      return ok;
+    }
+
     function finish() {
       const S = state();
       if (!S) { toast('Could not save your answers. Please reload and try again.'); return; }
@@ -674,27 +1086,34 @@
       // profile and plan from another phone, the next sync keeps those instead of these fresh answers.
       // Later edits on the profile screen stamp a real time.
       const now = 0;
-      const profile = sanitize(draft);
+      const profile = answers();
       profile._u = now;
-      const planId = 'tpl:' + chosenPlan();
       const startDate = (STARTS.find((s) => s[0] === q.start) || STARTS[0])[2];
       const plans = S.plans && typeof S.plans === 'object' ? S.plans : {};
       if (!plans.custom || typeof plans.custom !== 'object') plans.custom = {};
-      plans.active = planId;
-      plans.firstChoice = planId;
-      plans._u = now;
+      let plan = chosenPlan();
       S.profile = profile;
       S.plans = plans;
       S.startDate = startDate;
+      if (plan.made && !storeMade(S, made.result)) { q.plan = recommend(profile); plan = chosenPlan(); }
+      if (!plan.made) {
+        S.plans.active = 'tpl:' + plan.id;
+        S.plans.firstChoice = S.plans.active;
+      }
+      // the same value the next start would fill in; set here, before the quiet stamp, so it never counts as a fresh
+      // edit that would win over the account's own first choice
+      if (plan.made && !S.plans.firstChoice) S.plans.firstChoice = S.plans.active;
+      const planId = S.plans.active;
+      S.plans._u = now;
       S.onboarded = true;
       // "Start training" opens on a workout: when today is a rest day in the new plan, today takes the first
       // workout (the one the ready screen showed), the same as "Missed a day? Train today". Not when week 1
       // starts next Monday.
       if (q.start !== 'next') {
         try {
-          const t = templateInfo(chosenPlan()), fw = firstWorkout(chosenPlan(), true), today = new Date().getDay();
+          const days = plan.days, fw = firstWorkout(days, true), today = new Date().getDay();
           const App = window.FPApp;
-          if (t && t.days && (!t.days[today] || t.days[today].rest) && fw && App && typeof App.session === 'function') {
+          if (days && (!days[today] || days[today].rest) && fw && App && typeof App.session === 'function') {
             const sess = App.session();
             if (sess && !Object.keys(sess.sets || {}).length) sess.dow = fw.dow;
           }
@@ -722,10 +1141,13 @@
       if (box.classList) box.classList.add('fpo-box');
       if (box.setAttribute) { box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'fpq-title'); }
       box.onclick = onClick;
+      box.oninput = onInput;
+      box.onchange = onInput;
       box.onkeydown = onKey;
-      go(0);
+      const at = saved ? Math.round(Number(saved.q.step)) || 0 : 0;
+      go(Math.max(0, Math.min(READY, at)), true);
     });
-    try { window.addEventListener('fpaccount:merged', onMerged); } catch (e) { /* no window events */ }
+    try { window.addEventListener('fpaccount:merged', onMerged); window.addEventListener('popstate', onPop); } catch (e) { /* no window events */ }
     return true;
   }
 
@@ -799,7 +1221,7 @@
       S._clk.grandfathered = Date.now();
       changed = true;
     }
-    if (!S.profile || typeof S.profile !== 'object') { S.profile = clone(LEGACY_PROFILE); changed = true; }
+    if (!S.profile || typeof S.profile !== 'object') { S.profile = sanitize(LEGACY_PROFILE); changed = true; }
     if (!S.plans || typeof S.plans !== 'object') {
       S.plans = { active: LEGACY_PLAN, firstChoice: LEGACY_PLAN, custom: {}, _u: 0 };
       changed = true;
@@ -831,8 +1253,112 @@
     }).join('')}</div>`;
   }
 
+  // ---- the answers block: the same many-choice questions as setup, for the profile and other screens ----
+  const ANSWER_FIELDS = ['goals', 'styles', 'places', 'focus', 'days', 'minutes', 'level'];
+  function answersInner(p, only) {
+    const chip = (k, v, label, on, full) => `<button type="button" class="fpf-chip${on ? ' on' : ''}" aria-pressed="${!!on}"${full ? ` aria-label="${esc(full)}"` : ''} data-fpn="${k}" data-v="${esc(v)}">${esc(label)}</button>`;
+    const group = (label, body, cls) => `<div class="fpn-q"><div class="f fpn-l">${esc(label)}</div><div class="fpf-chips${cls ? ' ' + cls : ''}" role="group" aria-label="${esc(label)}">${body}</div></div>`;
+    const many = (k, label, list) => group(label, list.map(([v, l]) => chip(k, v, l, p[k].indexOf(v) >= 0)).join(''));
+    const seg = (k, label, list) => `<div class="fpn-q"><div class="f fpn-l">${esc(label)}</div><div class="seg fpf-full" role="radiogroup" aria-label="${esc(label)}">${list.map(([v, l]) =>
+      `<button type="button" role="radio" aria-checked="${p[k] === v}" class="${p[k] === v ? 'on' : ''}" data-fpn="${k}" data-v="${v}">${esc(l)}</button>`).join('')}</div></div>`;
+    const days = (k, label, list) => group(label, list.map((d) => chip(k, d, DAY_SHORT[d], p[k].indexOf(d) >= 0, DAY_FULL[d])).join(''), 'fpn-days');
+    const parts = {
+      goals: () => many('goals', 'What you want (up to 3)', GOALS)
+        + (p.goals.indexOf('skill') >= 0 ? many('skills', 'Which skill? (up to 2)', SKILLS) : '')
+        + `<div class="grid2 fpn-own"><div><label class="f" for="fpn-note">In your own words</label><input type="text" id="fpn-note" data-fpn-text="goalNote" maxlength="${GOAL_NOTE_MAX}" autocomplete="off" enterkeyhint="done" placeholder="Play football with my kids" value="${esc(p.goalNote)}"></div>
+          <div><label class="f" for="fpn-date">By when (optional)</label><input type="date" id="fpn-date" data-fpn-text="goalDate" value="${esc(p.goalDate || '')}"></div></div>`,
+      styles: () => many('styles', 'How you like to train', STYLES),
+      places: () => many('places', 'Where you train', PLACES)
+        + (needsKit(p) ? group('What you have', kitChoices(p).map(([v, l]) => chip('kit', v, l, p.kit.indexOf(v) >= 0)).join('') + chip('kit', 'none', 'Nothing', !p.kit.length)) : ''),
+      focus: () => group('Focus (up to 3)', chip('focus', 'all', 'Whole body', !p.focus.length) + Q_FOCUS.map((k) => chip('focus', k, labelIn(FOCUS, k), p.focus.indexOf(k) >= 0)).join('')),
+      days: () => days('trainDays', 'Days you train', WEEK) + (mixedPlaces(p.places) ? days('gymDays', 'Gym days', p.trainDays) : ''),
+      minutes: () => seg('minutes', 'Minutes each time', MINUTES.map((m) => [m, String(m)])),
+      level: () => seg('level', 'Experience', LEVELS.map((l) => [l[0], l[2]])),
+    };
+    return only.map((k) => parts[k]()).join('');
+  }
+  /**
+   * The profile's training answers as HTML. p: a profile (default: the saved one).
+   * opts.only: which blocks, any of 'goals','styles','places','focus','days','minutes','level' (default all).
+   * Call mountAnswers() on the screen afterwards. One block of answers per screen (the text fields have ids).
+   */
+  function answersHtml(p, opts) {
+    const only = opts && Array.isArray(opts.only) ? ANSWER_FIELDS.filter((k) => opts.only.indexOf(k) >= 0) : ANSWER_FIELDS;
+    return `<div class="fpn" data-fpn-box="${only.join(' ')}">${answersInner(sanitize(p || get()), only)}</div>`;
+  }
+  /**
+   * Makes answersHtml() work inside root: every tap saves to the profile and redraws the block.
+   * onChange(profile, field) runs after each saved change; field is the profile field that changed.
+   * Returns false when there is no answers block in root.
+   */
+  function mountAnswers(root, onChange) {
+    const el = root && (root.matches && root.matches('[data-fpn-box]') ? root : root.querySelector && root.querySelector('[data-fpn-box]'));
+    if (!el) return false;
+    const only = String(el.dataset.fpnBox || '').split(' ').filter((k) => ANSWER_FIELDS.indexOf(k) >= 0);
+    const done = (p, field) => { if (typeof onChange === 'function') onChange(p, field); };
+    el.onclick = (e) => {
+      const b = e && e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-fpn]') : null;
+      if (!b) return;
+      const field = b.dataset.fpn, v = b.dataset.v, cur = get();
+      const r = pickAnswer(cur, field, v);
+      if (r.error !== undefined) { if (r.error) toast(r.error); return; }
+      if (JSON.stringify(cur[field]) === JSON.stringify(r.patch[field])) return;
+      const p = set(Object.assign(typedText(el), r.patch));
+      if (!p) return;
+      el.innerHTML = answersInner(p, only);
+      refocus(el, `[data-fpn="${field}"][data-v="${v}"]`);
+      done(p, field);
+    };
+    // the two text fields save without a redraw, so a tap that ends the typing is never lost
+    el.onchange = (e) => {
+      const t = e && e.target, field = t && t.dataset && t.dataset.fpnText;
+      if (field !== 'goalNote' && field !== 'goalDate') return;
+      const before = get()[field];
+      const p = set({ [field]: field === 'goalDate' ? cleanDate(String(t.value || '')) : String(t.value || '') });
+      if (p && p[field] !== before) { toast('Saved'); done(p, field); }
+    };
+    el.onkeydown = (e) => { if (e && e.key === 'Enter' && e.target && e.target.dataset && e.target.dataset.fpnText) { e.preventDefault(); e.target.blur(); } };
+    return true;
+  }
+  // words still being typed: an iPhone keeps the text field focused when a button is tapped, so no change event fires
+  function typedText(root) {
+    const n = root && root.querySelector && root.querySelector('[data-fpn-text="goalNote"]');
+    const d = root && root.querySelector && root.querySelector('[data-fpn-text="goalDate"]');
+    return Object.assign({}, n ? { goalNote: String(n.value || '') } : {}, d ? { goalDate: cleanDate(String(d.value || '')) } : {});
+  }
+  function refocus(root, sel) {
+    const b = root && root.querySelector && root.querySelector(sel);
+    if (b && typeof b.focus === 'function') { try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } }
+  }
+
+  // "Update my plan": shown once an answer the plan depends on is different from the answers this plan belongs to.
+  // Those answers are kept on this phone (the reload after a change must not forget it). The button opens a new
+  // plan to look at (#/program/new); the active plan never changes by itself.
+  const PLAN_FIELDS = ['goals', 'skills', 'styles', 'places', 'kit', 'trainDays', 'gymDays', 'focus', 'minutes', 'level', 'limits', 'energy'];
+  const PLAN_ANSWERS_KEY = 'formpilot.planAnswers';
+  let seen = null; // { plan, sig }, when the phone's storage is not available
+  const ownPlan = () => { const S = state(), P = (S && S.plans) || {}, id = String(P.active || ''); return (id.indexOf('custom:') === 0 && P.custom && P.custom[id.slice(7)]) || null; };
+  // the plan was made from the person's answers (in setup or with "Build my program")
+  const isMade = (c) => !!(c && c.gen && c.gen.at);
+  function planChanged(p) {
+    const S = state(), own = ownPlan();
+    if (!S || !S.onboarded) return false;
+    // building the plan again or editing it by hand counts as updated
+    const text = own ? JSON.stringify(own) : '';
+    let h = 5381;
+    for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+    const plan = `${String((S.plans && S.plans.active) || '')}|${h >>> 0}.${text.length}`;
+    const sig = JSON.stringify(PLAN_FIELDS.map((k) => p[k]));
+    let was = null;
+    try { was = JSON.parse(lsGet(PLAN_ANSWERS_KEY) || 'null'); } catch (e) { was = null; }
+    was = was || seen;
+    if (!was || was.plan !== plan) { was = { plan, sig }; lsSet(PLAN_ANSWERS_KEY, JSON.stringify(was)); }
+    seen = was;
+    return was.sig !== sig;
+  }
+
   function viewProfile() {
-    const p = get();
+    const p = get(), changed = planChanged(p);
     const rec = recommend(p), recT = templateInfo(rec), cur = activePlan();
     const recIsActive = cur.id === 'tpl:' + rec;
     return `<div class="top"><a class="back" href="#/settings">‹ Settings</a></div>
@@ -841,23 +1367,19 @@
         <label class="f" for="pf-name">Name (optional)</label>
         <input type="text" id="pf-name" maxlength="${NAME_MAX}" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" value="${esc(p.name)}" placeholder="Your first name">
         <label class="f">Show weights in</label>${pfSeg('units', ['kg', 'lb'], p.units)}</div>
-      <div class="card fpf"><h3>Training</h3>
-        <label class="f">Experience</label>${pfSeg('level', LEVELS, p.level, (x) => x[2])}
-        <label class="f">Main goal</label>${pfSeg('goal', GOALS, p.goal, (x) => x[2], 'fpf-wrap')}
-        <label class="f">Days per week</label>${pfSeg('daysPerWeek', DAYS, p.daysPerWeek)}
-        <label class="f">Minutes per session</label>${pfSeg('minutes', MINUTES, p.minutes)}
-        <label class="f">Where you train</label>${pfSeg('equipment', EQUIP, p.equipment, (x) => x[2])}</div>
+      <div class="card fpf"><h3>Training</h3>${answersHtml(p)}</div>
       <div class="card fpf"><h3>Limitations</h3>
         ${LIMITS.map(([k, label, info]) => {
           const on = p.limits[k];
           return `<button type="button" class="fpf-limit${on ? ' on' : ''}" role="switch" aria-checked="${on}" data-pf-limit="${k}"><span class="grow"><b>${esc(label)}</b><span class="small mute">${esc(info)}</span></span><span class="fpf-switch" aria-hidden="true"></span></button>`;
         }).join('')}
         ${capsActive() ? '<div class="small fpf-note">Leg weight caps are on. You can change the caps in Settings.</div>' : ''}</div>
-      ${personalCards(p)}
-      <div class="card fpf"><h3>Plan for these answers</h3>
+      ${personalCards(p, changed)}
+      ${isMade(ownPlan()) ? '' : `<div class="card fpf"><h3>Closest ready-made plan</h3>
         <div><b>${esc(recT ? recT.name : rec)}</b></div><div class="small mute" style="margin-top:2px">${esc(recommendWhy(p, rec))}</div>${planChips(recT)}
-        <div class="row between wrap" style="margin-top:10px">${recIsActive ? '<span class="chip good">This is your current plan</span>' : `<span class="small mute">Current plan: ${esc(cur.name || 'not set')}</span>`}<a class="btn sm" href="#/plans">See plans</a></div></div>
-      <div class="card small mute"><h3 style="color:var(--text)">Disclaimer</h3>${esc(DISCLAIMER)}</div>`;
+        <div class="row between wrap" style="margin-top:10px">${recIsActive ? '<span class="chip good">This is your current plan</span>' : `<span class="small mute">Current plan: ${esc(cur.name || 'not set')}</span>`}<a class="btn sm" href="#/plans">See plans</a></div></div>`}
+      <div class="card small mute"><h3 style="color:var(--text)">Disclaimer</h3>${esc(DISCLAIMER)}</div>
+      ${changed ? '<div class="fpn-update"><a class="btn pri block" href="#/program/new">Update my plan</a></div>' : ''}`;
   }
 
   function personalMod() { return window.FPPersonal || null; }
@@ -866,7 +1388,7 @@
     try { return P && typeof P[fn] === 'function' ? P[fn](arg) || '' : ''; } catch (e) { return ''; }
   }
   // the optional body, focus, time and energy cards (all optional, saved as you go)
-  function personalCards(p) {
+  function personalCards(p, changed) {
     const u = p.units;
     const wVal = (kg) => (kg === null ? '' : esc(fmtW(kg, { unit: false })));
     const fi = p.heightCm !== null ? feetInches(p.heightCm) : null;
@@ -885,11 +1407,6 @@
           <div><label class="f" for="pf-gw">Goal weight</label><label class="fpf-sub"><input type="number" id="pf-gw" inputmode="decimal" min="1" step="0.1" value="${wVal(p.goalWeightKg)}" placeholder="${u === 'lb' ? '160' : '72'}"><span>${esc(u)}</span></label></div></div>
         ${caution ? `<div class="yellowcard small fpf-note">${esc(caution)}</div>` : togo !== null && togo >= 0.5 ? `<div class="small fpf-note">${esc(fmtW(togo))} to your goal weight.</div>` : ''}
         <div class="small mute fpf-note">Used only for estimates on this phone and in your backup.</div></div>
-      <div class="card fpf"><h3>Focus areas</h3><div class="small mute">Pick up to 3. Your program adds extra work for them.</div>
-        <div class="fpf-chips" role="group" aria-label="Focus areas">${FOCUS.map(([k, label]) => {
-          const on = p.focus.indexOf(k) >= 0;
-          return `<button type="button" class="fpf-chip${on ? ' on' : ''}" aria-pressed="${on}" data-pf-focus="${k}">${on ? '✓ ' : ''}${esc(label)}</button>`;
-        }).join('')}</div></div>
       <div class="card fpf"><h3>When you train</h3><div class="small mute">Early sessions get a longer warm-up.</div>
         <div class="fpf-grid3" role="radiogroup" aria-label="Training time">${TIMES.map(([k, label, def]) => {
           const on = p.trainTime === k;
@@ -900,8 +1417,8 @@
         <div class="small mute fpf-note" id="pf-at-note">${slot ? `Without an exact time we use ${esc(fmt12(slot[2]))}.` : 'Pick a time of day first.'}</div>
         ${personalCall('calendarButton')}</div>
       <div class="card fpf"><h3>Typical energy</h3>${pfSeg('energy', ENERGY, p.energy, (x) => x[1])}<div class="small mute fpf-note">${esc((ENERGY.find((e) => e[0] === p.energy) || [])[2] || '')} You can still check in each day on Today.</div></div>
-      <div class="card fpf fpf-build"><h3>Your own program</h3><div class="small mute">A full plan made from your goal, experience, days, time, equipment, limits, focus areas and typical energy. You can edit it afterwards.</div>
-        <a class="btn pri block" href="#/program" style="margin-top:10px">Build my program</a></div>
+      <div class="card fpf fpf-build"><h3>Your own program</h3><div class="small mute">A full plan made from your goals, places, kit, days, time, experience, limits, focus and typical energy. You can edit it afterwards.</div>
+        ${changed ? '' : '<a class="btn pri block" href="#/program" style="margin-top:10px">Build my program</a>'}</div>
       ${personalCall('targetsCard', 'profile')}`;
   }
   // A caution instead of "x kg to your goal weight" when the goal is not a safe target. Same rule
@@ -936,17 +1453,23 @@
     return 'late';
   }
 
-  const LIMIT_TOAST = { back: 'Lower-back alerts and leg caps on', knees: 'Leg weight caps on', shoulders: 'Shoulders noted', neck: 'Neck noted' };
+  const LIMIT_TOAST = { back: 'Lower-back alerts and leg caps on', knees: 'Leg weight caps on', shoulders: 'Shoulders noted', neck: 'Neck noted', wrists: 'Wrists noted' };
 
   function mountProfile() {
     const root = document.getElementById('app');
     if (!root) return;
     const rerender = () => {
-      const y = window.scrollY;
+      const typed = sanitize(Object.assign(get(), typedText(root))), was = get();
+      if (typed.goalNote !== was.goalNote || typed.goalDate !== was.goalDate) set({ goalNote: typed.goalNote, goalDate: typed.goalDate });
+      const y = window.scrollY, d = document.activeElement && document.activeElement.dataset;
       root.innerHTML = viewProfile();
       mountProfile();
       window.scrollTo(0, y);
+      if (d && d.fpn) refocus(root, `[data-fpn="${d.fpn}"][data-v="${d.v}"]`);
+      else if (d && d.pfLimit) refocus(root, `[data-pf-limit="${d.pfLimit}"]`);
+      else if (d && d.pfKey) refocus(root, `[data-pf-key="${d.pfKey}"][data-v="${d.v}"]`);
     };
+    mountAnswers(root, (p, field) => { if (field !== 'goalNote' && field !== 'goalDate') rerender(); });
     const name = root.querySelector('#pf-name');
     if (name) {
       name.onchange = () => {
@@ -958,7 +1481,7 @@
     }
     root.querySelectorAll('[data-pf-key]').forEach((b) => (b.onclick = () => {
       const key = b.dataset.pfKey;
-      let v = key === 'daysPerWeek' || key === 'minutes' ? Number(b.dataset.v) : b.dataset.v;
+      let v = b.dataset.v;
       if (key === 'sex') v = v || null;
       if (get()[key] === v) {
         // tapping the chosen time slot again clears it
@@ -1009,14 +1532,6 @@
       if (set({ trainAt: v, trainTime: slotOf(v) })) { toast('Saved'); rerender(); }
     };
     root.querySelectorAll('[data-pf-clear]').forEach((b) => (b.onclick = () => { if (set({ [b.dataset.pfClear]: null })) { toast('Cleared'); rerender(); } }));
-    root.querySelectorAll('[data-pf-focus]').forEach((b) => (b.onclick = () => {
-      const k = b.dataset.pfFocus, cur = get().focus;
-      const on = cur.indexOf(k) >= 0;
-      if (!on && cur.length >= FOCUS_MAX) { toast('Pick up to 3'); return; }
-      if (!set({ focus: on ? cur.filter((x) => x !== k) : cur.concat([k]) })) return;
-      toast('Saved');
-      rerender();
-    }));
     const PM = personalMod();
     if (PM) {
       try { if (typeof PM.mountTargets === 'function') PM.mountTargets(root); } catch (e) { /* optional module */ }
@@ -1034,12 +1549,18 @@
   window.FPProfile = {
     get, set, limits, units, fmtW, fromKg, toKg, capsActive,
     recommend, recommendWhy, templateInfo,
+    normalize, answersHtml, mountAnswers,
     onboardingQuiz, ensureProfileForExisting, maybeHomeSheet,
     viewProfile, mountProfile,
     sanitize, fmtHeight, toCm,
     LIMITS: LIMITS.map(([key, label, info]) => ({ key, label, info })),
     GOALS: GOALS.map(([key, label, short, info]) => ({ key, label, short, info })),
     FOCUS: FOCUS.map(([key, label]) => ({ key, label })),
+    STYLES: STYLES.map(([key, label, info]) => ({ key, label, info })),
+    PLACES: PLACES.map(([key, label]) => ({ key, label })),
+    KIT: KIT.map(([key, label]) => ({ key, label })),
+    SKILLS: SKILLS.map(([key, label]) => ({ key, label })),
+    MINUTES: MINUTES.slice(),
     TIMES: TIMES.map(([key, label, time]) => ({ key, label, time })),
   };
 })();

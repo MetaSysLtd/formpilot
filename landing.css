@@ -164,6 +164,18 @@ p { margin: 0; text-wrap: pretty; }
 .steps p { color: var(--mute); font-size: 15.5px; }
 @media (min-width: 760px) { .steps { grid-template-columns: repeat(3, 1fr); } }
 
+/* ways to train */
+.ways { list-style: none; padding: 0; margin: 36px 0 0; display: grid; gap: 14px; }
+.ways li { padding: 22px; border-radius: var(--r); background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.ways .ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--acc) 12%, transparent); color: var(--acc); margin-bottom: 14px; }
+.ways .ic svg { width: 19px; height: 19px; }
+.ways h3 { font-size: 18px; margin-bottom: 6px; }
+.ways p { color: var(--mute); font-size: 15.5px; }
+.mix { margin-top: 22px; font-size: 16px; color: var(--mute); max-width: 44em; }
+.mix b { color: var(--text); }
+@media (min-width: 560px) { .ways { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 960px) { .ways { grid-template-columns: repeat(4, 1fr); } }
+
 /* feature lists */
 .points { list-style: none; padding: 0; margin: 28px 0 0; display: grid; gap: 18px; }
 .points li { display: grid; grid-template-columns: 36px 1fr; gap: 14px; align-items: start; }

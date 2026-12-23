@@ -44,6 +44,7 @@
     J.neck = add(J.shoulder, nk, L.nk);
     J.head = add(J.shoulder, nk, L.nk + L.hr);
     J.face = nk - 90;
+    J.bend = p.bend || 0;
     const arm = (sfx, near) => {
       const hand = p['hand' + sfx], elbow = p['elbow' + sfx];
       if (hand && elbow) { J['elbow' + sfx] = elbow; J['hand' + sfx] = hand; return true; }
@@ -191,9 +192,12 @@
       const c = [lerp(a[0], b[0], z[2]), lerp(a[1], b[1], z[2])];
       const sa = ang(a, b);
       let side = z[3];
-      const frontDir = (z[0] === 'shoulder' && z[1] === 'hip') ? J.face : sa + 90; // trunk front = face direction
+      const trunk = z[0] === 'shoulder' && z[1] === 'hip', up = ang(b, a);
+      const frontDir = trunk ? (J.bend ? up - 90 : J.face) : sa + 90; // trunk front = face direction
       const n = dir(frontDir);
-      const off = (z[0] === 'shoulder' && z[1] === 'hip') ? 5 : 3;
+      const off = trunk ? 5 : 3;
+      // a rounded or arched back (cat-cow): the zone follows the same bow as torsoSide
+      if (trunk && J.bend) { const bn = dir(up + 90), t = 1 - z[2], bow = J.bend * 4 * t * (1 - t); c[0] += bn[0] * bow; c[1] += bn[1] * bow; }
       if (side) { c[0] += -side * n[0] * off; c[1] += -side * n[1] * off; }
       ell(c, z[4], z[5], -sa);
     });
@@ -286,8 +290,10 @@
   }
   function torsoSide(J, g) {
     const k = g ? 'gh' : '';
-    const h = J.hip, s = J.shoulder, u = dir(ang(h, s)), f = dir(J.face);
-    const pt = (t, off) => [h[0] + (s[0] - h[0]) * t + f[0] * off, h[1] + (s[1] - h[1]) * t + f[1] * off];
+    // bend: a rounded (positive) or arched back, for cat-cow; every other drawing has none
+    const h = J.hip, s = J.shoulder, u = dir(ang(h, s)), f = J.bend ? dir(ang(h, s) - 90) : dir(J.face);
+    const bn = dir(ang(h, s) + 90), bow = (t) => (J.bend || 0) * 4 * Math.max(0, t) * Math.max(0, 1 - t);
+    const pt = (t, off) => [h[0] + (s[0] - h[0]) * t + f[0] * off + bn[0] * bow(t), h[1] + (s[1] - h[1]) * t + f[1] * off + bn[1] * bow(t)];
     const pts = [pt(-0.06, 0), pt(0.02, 8), pt(0.36, 7.5), pt(0.72, 11.5), pt(0.98, 7), [s[0] + u[0] * 5, s[1] + u[1] * 5], pt(0.98, -8), pt(0.7, -9.5), pt(0.36, -7.5), pt(0.04, -10)];
     let out = `<path class="shirt${k}" d="${smooth(pts)}"/>`;
     if (!g) out += `<path class="hl" d="${smooth([pt(0.45, 4), pt(0.72, 8.5), pt(0.92, 4.5), pt(0.72, 2)])}"/>`;
@@ -409,7 +415,7 @@
       if (w / h < AR) { const nw = h * AR; x0 -= (nw - w) / 2; w = nw; } else { const nh = w / AR; y0 -= (nh - h) / 2 + 0; h = nh; if (y0 + h < 254) y0 = 254 - h; }
       if (w < 170) { const sc = 170 / w; const cx = x0 + w / 2, by = y0 + h; w = 170; h = h * sc; x0 = cx - w / 2; y0 = by - h; }
       if (w > 300) { x0 = 0; y0 = 0; w = 300; h = 260; }
-      this.vb = this.mini ? { x: x0 + w * 0.04, y: y0 + h * 0.08, w: w * 0.92, h: h * 0.92 } : { x: x0, y: y0, w, h };
+      this.vb = this.mini ? { x: x0 + w * 0.04, y: y0, w: w * 0.92, h } : { x: x0, y: y0, w, h };
       el.innerHTML = '';
       live.add(this);
       if (!rafOn) { rafOn = true; requestAnimationFrame(loop); }

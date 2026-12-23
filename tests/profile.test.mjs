@@ -67,7 +67,7 @@ test('an old profile with none of the new fields keeps its edit time and its val
   const { window, saves } = load(S);
   const p = plain(window.FPProfile.get());
   assert.equal(p._u, 12345);
-  for (const k of Object.keys(old)) assert.deepEqual(p[k], old[k], k);
+  for (const k of Object.keys(old)) assert.deepEqual(p[k], k === 'limits' ? { ...old.limits, wrists: false } : old[k], k);
   assert.equal(p.energy, 'medium');
   assert.deepEqual(p.focus, []);
   assert.deepEqual(S.profile, old, 'reading does not change the stored profile');
@@ -124,8 +124,15 @@ test('height helpers: cm and ft/in in, cm or ft/in out', () => {
 
 test('exports: goals, focus areas and time slots', () => {
   const P = load({}).window.FPProfile;
-  assert.deepEqual(plain(P.GOALS).map((g) => [g.key, g.label]), [['muscle', 'Build muscle'], ['fat_loss', 'Lose fat'], ['recomp', 'Lose fat and build muscle'], ['strength', 'Get stronger'], ['general', 'General fitness']]);
+  assert.deepEqual(plain(P.GOALS).map((g) => [g.key, g.label]), [['muscle', 'Build muscle'], ['strength', 'Get stronger'], ['fat_loss', 'Lose fat'], ['stamina', 'More stamina'], ['skill', 'Learn a skill'], ['mobility', 'Move freely'], ['posture', 'Better posture'], ['energy', 'More energy'], ['stress', 'Less stress'], ['habit', 'Build a habit'], ['general', 'General fitness']]);
   assert.deepEqual(plain(P.FOCUS).map((f) => f.key).sort(), ['arms', 'back', 'chest', 'core', 'glutes', 'legs', 'shoulders']);
+  assert.equal(P.FOCUS.find((f) => f.key === 'core').label, 'Belly and core');
+  for (const g of P.GOALS) assert.ok(g.short && g.info, g.key);
+  assert.deepEqual(plain(P.STYLES).map((x) => x.key), ['weights', 'calisthenics', 'cardio', 'mobility']);
+  assert.deepEqual(plain(P.PLACES).map((x) => x.key), ['home', 'gym', 'outdoors']);
+  assert.deepEqual(plain(P.KIT).map((x) => x.key), ['dumbbells', 'bench', 'bands', 'pullup_bar', 'dip_bars', 'bike', 'treadmill', 'rower', 'rope']);
+  assert.deepEqual(plain(P.SKILLS).map((x) => x.key), ['push_up', 'pull_up', 'dip', 'one_leg_squat']);
+  assert.deepEqual(plain(P.LIMITS).map((x) => x.key), ['back', 'knees', 'shoulders', 'neck', 'wrists']);
   assert.deepEqual(plain(P.TIMES).map((t) => [t.key, t.time]), [['early', '06:00'], ['morning', '08:00'], ['midday', '12:00'], ['afternoon', '15:00'], ['evening', '18:00'], ['late', '20:30']]);
   assert.ok(!/—/.test(read('profile.js')), 'no em dashes in profile.js');
 });
@@ -220,4 +227,214 @@ test('profile: an underweight goal shows a caution, not a countdown; the program
   assert.ok(!/to your goal weight/.test(html));
   assert.ok(!/from your goal, body,/.test(html));
   assert.match(html, /typical energy/);
+});
+
+// ---- the many-choice answers (docs/ANYWHERE-SPEC.md, section 1) ----
+const NEW = ['goals', 'skills', 'goalNote', 'goalDate', 'styles', 'places', 'kit', 'trainDays', 'gymDays'];
+const part = (o, keys) => Object.fromEntries(keys.map((k) => [k, plain(o[k])]));
+
+test('normalize: a profile from before the many-choice answers is read from its old single ones', () => {
+  const P = load({}).window.FPProfile;
+  const base = { skills: [], goalNote: '', goalDate: null, styles: ['weights'], gymDays: [] };
+  assert.deepEqual(part(P.normalize({ goal: 'recomp', equipment: 'gym', daysPerWeek: 4 }), NEW), { ...base, goals: ['muscle', 'fat_loss'], places: ['gym'], kit: [], trainDays: [1, 2, 4, 5] });
+  assert.deepEqual(part(P.normalize({ goal: 'strength', equipment: 'dumbbells', daysPerWeek: 5 }), NEW), { ...base, goals: ['strength'], places: ['home'], kit: ['dumbbells', 'bench'], trainDays: [1, 2, 3, 5, 6] });
+  assert.deepEqual(part(P.normalize({ goal: 'general', equipment: 'home', daysPerWeek: 3 }), NEW), { ...base, goals: ['general'], places: ['home'], kit: ['dumbbells'], trainDays: [1, 3, 5] });
+  assert.deepEqual(plain(P.normalize({ daysPerWeek: 2 }).trainDays), [1, 4]);
+  assert.deepEqual(plain(P.normalize({ daysPerWeek: 6 }).trainDays), [1, 2, 3, 4, 5, 6]);
+  // reading every old combination gives the same old answers back
+  for (const goal of ['muscle', 'fat_loss', 'recomp', 'strength', 'general']) for (const equipment of ['gym', 'dumbbells', 'home']) for (const daysPerWeek of [2, 3, 4, 5, 6]) {
+    const n = P.sanitize({ goal, equipment, daysPerWeek });
+    assert.deepEqual([n.goal, n.equipment, n.daysPerWeek], [goal, equipment, daysPerWeek]);
+    assert.deepEqual(plain(P.sanitize(n)), plain(n), 'reading twice changes nothing');
+  }
+  assert.equal(P.normalize(null).goal, 'general');
+  assert.equal(P.normalize({ name: 'x' }).name, 'x', 'other fields pass through');
+});
+
+test('normalize: only known values, right sizes, right order, old answers worked out from the new', () => {
+  const P = load({}).window.FPProfile;
+  const n = plain(P.sanitize({
+    goals: ['stamina', 'fat_loss', 'x', 'fat_loss', 'muscle', 'habit'], skills: ['dip', 'fly', 'pull_up', 'push_up'], goalNote: '  Climb \n a hill ' + 'a'.repeat(200), goalDate: '2027-02-30',
+    styles: ['mobility', 'weights', 'yoga'], places: ['outdoors', 'gym', 'home'], kit: ['rope', 'sofa', 'dumbbells'], trainDays: [0, 3, 1, 3, 9], gymDays: [3, 5], minutes: 22,
+    goal: 'strength', equipment: 'home', daysPerWeek: 6,
+  }));
+  assert.deepEqual(n.goals, ['stamina', 'fat_loss', 'muscle'], 'in the order picked, 3 at most');
+  assert.deepEqual(n.skills, ['dip', 'pull_up']);
+  assert.ok(n.goalNote.startsWith('Climb a hill')); assert.equal(n.goalNote.length, 80);
+  assert.equal(n.goalDate, null, 'not a real date');
+  assert.equal(P.sanitize({ goalDate: '2027-06-01' }).goalDate, '2027-06-01');
+  assert.deepEqual([n.styles, n.places, n.kit, n.trainDays, n.gymDays, n.minutes], [['weights', 'mobility'], ['home', 'gym', 'outdoors'], ['dumbbells', 'rope'], [1, 3, 0], [3], 20]);
+  assert.deepEqual([n.goal, n.equipment, n.daysPerWeek], ['recomp', 'gym', 3], 'new answers win over old ones');
+  const eq = (places, kit) => P.sanitize({ places, kit }).equipment;
+  assert.equal(eq(['home'], ['dumbbells', 'bench']), 'dumbbells');
+  assert.equal(eq(['home'], ['dumbbells']), 'home');
+  assert.equal(eq(['outdoors'], []), 'home');
+  assert.equal(P.sanitize({ goals: ['stamina', 'habit'] }).goal, 'general');
+  assert.equal(P.sanitize({ goals: ['stamina', 'fat_loss', 'strength'] }).goal, 'strength');
+  // impossible lists fall back to something that works
+  const bad = plain(P.sanitize({ goals: [], styles: [], places: [], trainDays: [2], kit: 'all' }));
+  assert.deepEqual([bad.goals, bad.styles, bad.places, bad.trainDays, bad.kit], [['general'], ['weights'], ['gym'], [1, 3, 5], []]);
+  assert.equal(P.sanitize({ trainDays: [0, 1, 2, 3, 4, 5, 6] }).trainDays.length, 6);
+});
+
+test('gym days: only with a gym and another place; both always get a day', () => {
+  const P = load({}).window.FPProfile;
+  const g = (o) => plain(P.sanitize(o).gymDays);
+  assert.deepEqual(g({ places: ['gym'], trainDays: [1, 3], gymDays: [1] }), []);
+  assert.deepEqual(g({ places: ['home', 'outdoors'], trainDays: [1, 3], gymDays: [1] }), []);
+  assert.deepEqual(g({ places: ['gym', 'home'], trainDays: [1, 3, 5] }), [1, 5], 'every other day to start with');
+  assert.deepEqual(g({ places: ['gym', 'outdoors'], trainDays: [2, 4], gymDays: [4] }), [4]);
+  assert.deepEqual(g({ places: ['gym', 'home'], trainDays: [1, 3, 5], gymDays: [1, 3, 5] }), [1, 3]);
+  assert.deepEqual(g({ places: ['gym', 'home'], trainDays: [1, 3, 5], gymDays: [6] }), [1, 5]);
+});
+
+test('set(): a patch with only an old field resets the matching new ones; new fields and equal values do not', () => {
+  const S = { onboarded: true, profile: { goals: ['stamina', 'muscle', 'habit'], places: ['home', 'gym'], kit: ['bands'], trainDays: [2, 4, 6], gymDays: [4], styles: ['cardio'], _u: 1 } };
+  const P = load(S).window.FPProfile;
+  assert.deepEqual(plain(P.set({ goal: 'recomp' }).goals), ['muscle', 'fat_loss', 'stamina'], 'goals that are not about the body stay');
+  assert.deepEqual(plain(P.set({ goal: 'strength' }).goals), ['strength', 'stamina']);
+  assert.deepEqual(plain(P.set({ goal: 'general' }).goals), ['general', 'stamina']);
+  let p = plain(P.set({ equipment: 'gym', daysPerWeek: 3 }));
+  assert.deepEqual([p.places, p.kit, p.trainDays, p.gymDays], [['home', 'gym'], ['bands'], [2, 4, 6], [4]], 'already true: nothing is lost');
+  p = plain(P.set({ equipment: 'dumbbells' }));
+  assert.deepEqual([p.places, p.kit, p.gymDays, p.equipment], [['home'], ['dumbbells', 'bench'], [], 'dumbbells']);
+  assert.deepEqual(plain(P.set({ equipment: 'home' }).kit), ['dumbbells']);
+  p = plain(P.set({ daysPerWeek: 4 }));
+  assert.deepEqual([p.trainDays, p.daysPerWeek], [[1, 2, 4, 5], 4]);
+  p = plain(P.set({ places: ['outdoors'], kit: [], trainDays: [6, 0], goals: ['stress'] }));
+  assert.deepEqual([p.places, p.kit, p.trainDays, p.goals, p.goal, p.equipment, p.daysPerWeek], [['outdoors'], [], [6, 0], ['stress'], 'general', 'home', 2]);
+  p = plain(P.set({ limits: { wrists: true } }));
+  assert.equal(p.limits.wrists, true);
+  assert.deepEqual(p.styles, ['cardio']);
+  assert.deepEqual(plain(P.set({ goal: 'nonsense', equipment: 'boat' }).goals), ['stress'], 'unknown old values change nothing');
+});
+
+test('recommend: the best fitting ready-made plan for a mix, and always one that exists', () => {
+  const { window } = load({});
+  const P = window.FPProfile;
+  const four = window.FP_TEMPLATES.filter((t) => ['back_friendly_6', 'full_body_3', 'upper_lower_4', 'db_home_3'].includes(t.id));
+  const extra = ['calisthenics_3', 'gym_calisthenics_4', 'home_chest_core_4', 'cardio_3', 'cardio_home_3', 'mobility_3'].map((id) => ({ id, name: id, daysPerWeek: Number(id.slice(-1)) }));
+  const CASES = [
+    [{ places: ['home'], kit: ['dumbbells'], focus: ['chest', 'core'] }, 'home_chest_core_4', 'db_home_3'],
+    [{ places: ['home'], kit: ['dumbbells'] }, 'db_home_3', 'db_home_3'],
+    [{ styles: ['calisthenics'], places: ['home'], kit: ['pullup_bar'] }, 'calisthenics_3', 'db_home_3'],
+    [{ styles: ['weights', 'calisthenics'], places: ['gym'] }, 'gym_calisthenics_4', 'full_body_3'],
+    [{ styles: ['cardio'], places: ['outdoors'], kit: [] }, 'cardio_3', 'db_home_3'],
+    [{ styles: ['cardio'], places: ['home'], kit: ['treadmill'] }, 'cardio_3', 'db_home_3'],
+    [{ styles: ['cardio'], places: ['home'], kit: [] }, 'cardio_home_3', 'db_home_3'],
+    [{ styles: ['mobility'], places: ['home'], kit: [] }, 'mobility_3', 'db_home_3'],
+    [{ equipment: 'gym', daysPerWeek: 4 }, 'upper_lower_4', 'upper_lower_4'],
+    [{ equipment: 'gym', daysPerWeek: 3 }, 'full_body_3', 'full_body_3'],
+    [{ equipment: 'gym', limits: { back: true } }, 'back_friendly_6', 'back_friendly_6'],
+    [{ equipment: 'home' }, 'db_home_3', 'db_home_3'],
+  ];
+  for (const [prof, best, before] of CASES) {
+    window.FP_TEMPLATES = four.concat(extra);
+    assert.equal(P.recommend(prof), best, JSON.stringify(prof));
+    assert.ok(P.recommendWhy(prof).length > 20);
+    window.FP_TEMPLATES = four;
+    assert.equal(P.recommend(prof), before, 'without the newer plans: ' + JSON.stringify(prof));
+  }
+});
+
+// a tiny stand-in for the answers block: taps go through the one click handler, like in the browser
+function answersBox(P, onChange, opts) {
+  const html0 = P.answersHtml(undefined, opts);
+  const el = { innerHTML: html0, dataset: { fpnBox: /data-fpn-box="([^"]*)"/.exec(html0)[1] }, matches: (s) => s === '[data-fpn-box]', querySelector: () => null };
+  assert.equal(P.mountAnswers(el, onChange), true);
+  return {
+    html: () => el.innerHTML,
+    tap: (k, v) => el.onclick({ target: { closest: () => ({ dataset: { fpn: k, v: String(v) } }) } }),
+    type: (k, v) => el.onchange({ target: { dataset: { fpnText: k }, value: v } }),
+    on: (k, v) => new RegExp(`aria-(?:pressed|checked)="true"[^>]*data-fpn="${k}" data-v="${v}"`).test(el.innerHTML),
+  };
+}
+
+test('answersHtml and mountAnswers: every many-choice answer saves on a tap and never leaves an impossible state', () => {
+  const S = { onboarded: true, profile: { goal: 'muscle', equipment: 'home', daysPerWeek: 3, minutes: 45, level: 'new', limits: {}, _u: 1 }, plans: { active: 'tpl:db_home_3', custom: {}, _u: 1 } };
+  const { window } = load(S);
+  const toasts = [];
+  window.FPApp.toast = (t) => toasts.push(t);
+  const P = window.FPProfile, seen = [];
+  const b = answersBox(P, (p, field) => seen.push(field));
+  assert.ok(b.on('goals', 'muscle') && b.on('places', 'home') && b.on('kit', 'dumbbells') && b.on('trainDays', 5) && b.on('focus', 'all'), 'old answers are shown');
+  b.tap('goals', 'muscle'); assert.equal(toasts.pop(), 'Keep at least one goal');
+  b.tap('places', 'home'); assert.equal(toasts.pop(), 'Keep at least one place');
+  b.tap('styles', 'weights'); assert.equal(toasts.pop(), 'Keep at least one way to train');
+  assert.equal(seen.length, 0, 'nothing was saved');
+  b.tap('goals', 'stamina'); b.tap('goals', 'skill');
+  assert.match(b.html(), /Which skill\?/);
+  b.tap('skills', 'pull_up'); b.tap('goals', 'habit'); assert.equal(toasts.pop(), 'Pick up to 3');
+  b.tap('styles', 'calisthenics'); b.tap('kit', 'pullup_bar');
+  assert.ok(!/Gym days/.test(b.html()));
+  b.tap('places', 'gym');
+  assert.match(b.html(), /Gym days/);
+  assert.ok(b.on('gymDays', 1) && !b.on('gymDays', 3));
+  b.tap('gymDays', 3); assert.equal(toasts.pop(), 'Keep one day away from the gym');
+  b.tap('trainDays', 5); b.tap('trainDays', 3); assert.equal(toasts.pop(), 'Keep at least 2 days');
+  b.tap('focus', 'core'); b.tap('focus', 'chest'); b.tap('minutes', 20); b.tap('level', 'some');
+  b.type('goalNote', ' Swim with my son '); b.type('goalDate', '2027-07-01');
+  const p = plain(S.profile);
+  assert.deepEqual([p.goals, p.skills, p.styles, p.places, p.kit, p.trainDays, p.gymDays, p.focus, p.minutes, p.level, p.goalNote, p.goalDate],
+    [['muscle', 'stamina', 'skill'], ['pull_up'], ['weights', 'calisthenics'], ['home', 'gym'], ['dumbbells', 'pullup_bar'], [1, 3], [1], ['chest', 'core'], 20, 'some', 'Swim with my son', '2027-07-01']);
+  assert.ok(p._u > 1);
+  assert.deepEqual([p.goal, p.equipment, p.daysPerWeek], ['muscle', 'gym', 2]);
+  assert.equal(S.plans.active, 'tpl:db_home_3', 'the active plan never changes by itself');
+  assert.ok(seen.includes('goalNote') && seen.includes('kit') && seen.includes('trainDays'));
+  b.tap('kit', 'none'); assert.deepEqual(plain(S.profile.kit), []); assert.ok(b.on('kit', 'none'));
+  // only some blocks
+  const h = P.answersHtml(null, { only: ['places', 'minutes', 'nope'] });
+  assert.match(h, /data-fpn-box="places minutes"/);
+  assert.ok(!/data-fpn="goals"|data-fpn="trainDays"/.test(h));
+  assert.equal(P.mountAnswers({ querySelector: () => null }), false);
+  assert.ok(!/ on(?:click|change)=/.test(b.html()), 'no inline handlers');
+});
+
+test('profile screen: focus sits in Training, own words are safe text, "Update my plan" shows only after a change', () => {
+  const S = { onboarded: true, sessions: {}, body: [], plans: { active: 'tpl:db_home_3', custom: {}, _u: 0 },
+    profile: { goal: 'fat_loss', equipment: 'home', daysPerWeek: 3, goalNote: '<b>Run</b> "5k"', limits: {}, _u: 1 } };
+  const P = load(S).window.FPProfile;
+  const first = P.viewProfile();
+  assert.ok(!/Update my plan/.test(first), 'nothing to update for an existing user who changed nothing');
+  assert.match(first, /Build my program/);
+  const training = first.slice(first.indexOf('<h3>Training</h3>'), first.indexOf('<h3>Limitations</h3>'));
+  for (const k of ['goals', 'styles', 'places', 'kit', 'focus', 'trainDays', 'minutes', 'level']) assert.ok(training.includes(`data-fpn="${k}"`), k);
+  assert.ok(training.includes('&lt;b&gt;Run&lt;/b&gt; &quot;5k&quot;') && !first.includes('<b>Run</b>'));
+  assert.match(first, /data-pf-limit="wrists"/);
+  P.set({ goalNote: 'Run 5k', name: 'Ali', age: 40 });
+  assert.ok(!/Update my plan/.test(P.viewProfile()), 'words, name and age do not change the plan');
+  P.set({ kit: ['dumbbells', 'bands'] });
+  const after = P.viewProfile();
+  assert.equal((after.match(/href="#\/program/g) || []).length, 1, 'one clear button');
+  assert.match(after, /href="#\/program\/new">Update my plan</, 'straight to a new plan, not the questions again');
+  P.set({ kit: ['dumbbells'] });
+  assert.ok(!/Update my plan/.test(P.viewProfile()), 'put back: nothing to update');
+  P.set({ limits: { knees: true } });
+  assert.match(P.viewProfile(), /Update my plan/);
+  S.plans.active = 'custom:x'; S.plans.custom.x = { id: 'x', name: 'X', days: {}, _u: 5 };
+  assert.ok(!/Update my plan/.test(P.viewProfile()), 'a new plan was picked');
+});
+
+test('"Update my plan" is still there after a reload, and goes once the plan is made again', () => {
+  const store = new Map(), ls = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+  const S = { onboarded: true, sessions: {}, body: [], profile: { goals: ['general'], styles: ['weights'], places: ['home'], kit: ['dumbbells'], limits: {}, _u: 1 },
+    plans: { active: 'custom:setup', _u: 0, custom: { setup: { id: 'setup', name: 'Mine', days: {}, gen: { v: 1, at: 5, variant: 0 } } } } };
+  const open = () => { const w = load(S).window; w.localStorage = ls; return w.FPProfile; };
+  let P = open();
+  P.set({ focus: ['chest'] }); // changed before the profile page was ever drawn
+  P = open();
+  assert.match(P.viewProfile(), /Update my plan/, 'after a reload');
+  P.set({ focus: [] });
+  assert.ok(!/Update my plan/.test(open().viewProfile()), 'put back');
+  P.set({ focus: ['chest'] });
+  S.plans.custom.setup.gen.at = 6;
+  assert.ok(!/Update my plan/.test(open().viewProfile()), 'made again from the new answers');
+});
+
+test('the ready-made suggestion is hidden while the plan was made from the answers', () => {
+  const S = { onboarded: true, sessions: {}, body: [], profile: { goals: ['general'], limits: {}, _u: 1 }, plans: { active: 'tpl:full_body_3', custom: {}, _u: 0 } };
+  const P = load(S).window.FPProfile;
+  assert.match(P.viewProfile(), /Closest ready-made plan/);
+  S.plans.custom.setup = { id: 'setup', name: 'Mine', days: {}, gen: { v: 1, at: 5, variant: 0 } }; S.plans.active = 'custom:setup';
+  assert.ok(!/Closest ready-made plan/.test(P.viewProfile()));
 });

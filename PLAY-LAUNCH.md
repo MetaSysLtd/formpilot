@@ -94,7 +94,7 @@ Without the key, every AI button stays hidden and the app works as before. Your 
 ## Step 9. Create the app in Play Console
 
 - [ ] Play Console > Home > **Create app**.
-  - App name: `FormPilot: Gym Trainer`
+  - App name: `FormPilot: Workout Trainer`
   - Default language: English (United States)
   - App or game: **App**
   - Free or paid: **Free** (it is free to download; Pro is sold inside it)

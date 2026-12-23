@@ -1,7 +1,7 @@
 {
   "packageId": "com.metasysltd.formpilot",
   "host": "formpilot.metasysltd.com",
-  "name": "FormPilot: Gym Trainer",
+  "name": "FormPilot: Workout Trainer",
   "launcherName": "FormPilot",
   "display": "standalone",
   "orientation": "portrait",

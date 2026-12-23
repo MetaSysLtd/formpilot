@@ -526,3 +526,21 @@ test('sanitizeState keeps cleared check-in answers and drops bad ones', () => {
   assert.equal(a.extra, false);
   assert.ok(!('energy' in b) && !('sleep' in b) && !('extra' in b));
 });
+
+test('a phone on the old version cannot wipe the many-choice answers', () => {
+  const full = { goal: 'recomp', goals: ['muscle', 'fat_loss'], skills: [], goalNote: 'Run', goalDate: null, equipment: 'home', places: ['home', 'outdoors'], kit: ['dumbbells'], styles: ['weights', 'cardio'], daysPerWeek: 2, trainDays: [2, 4], gymDays: [], minutes: 20, level: 'new', name: 'A', _u: 100 };
+  // the old version saves only the fields it knows, with 3 days and 30 minutes as its lowest
+  const old = { goal: 'recomp', equipment: 'home', daysPerWeek: 3, minutes: 30, level: 'new', name: 'Ali', _u: 200 };
+  for (const flip of [false, true]) {
+    const a = state({ profile: full }), b = state({ profile: old });
+    const p = plain(flip ? mergeState(b, a) : mergeState(a, b)).profile;
+    assert.equal(p.name, 'Ali', 'the newer edit wins');
+    assert.deepEqual([p.goals, p.goalNote, p.places, p.kit, p.styles, p.trainDays, p.daysPerWeek, p.minutes], [full.goals, 'Run', full.places, full.kit, full.styles, [2, 4], 2, 20]);
+  }
+  const moved = plain(mergeState(state({ profile: full }), state({ profile: Object.assign({}, old, { equipment: 'gym', daysPerWeek: 5 }) }))).profile;
+  assert.equal(moved.places, undefined, 'changed to the gym on the old phone: read from that');
+  assert.equal(moved.trainDays, undefined); assert.equal(moved.daysPerWeek, 5);
+  assert.deepEqual(moved.goals, full.goals);
+  const both = plain(mergeState(state({ profile: full }), state({ profile: Object.assign({}, full, { goals: ['strength'], _u: 300 }) }))).profile;
+  assert.deepEqual(both.goals, ['strength'], 'two new phones: the newer one as a whole');
+});
