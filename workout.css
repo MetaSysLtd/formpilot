@@ -309,10 +309,84 @@ body.fp-exmode #app { display: flex; flex-direction: column; min-height: calc(10
 body.fp-exmode .fp-exfoot { margin-top: auto; }
 body.fp-exmode .fp-exlog + .fp-exfoot, body.fp-exmode .fp-more + .fp-exfoot { margin-top: auto; }
 .fp-foot-links a { display: inline-block; padding: 14px 10px; min-width: 44px; }
-/* the warm-up step: names and doses only (the how-to tips stay on the extras page) */
-.fp-go-warm .check .tip { display: none; }
+/* the warm-up step: names and doses; tap a name for the how-to */
 .fp-go-warm .check { padding: 9px 0; min-height: 60px; }
 /* narrow phones: the three view buttons stay on one line */
 @media (max-width: 380px) { .seg.fp-views button { font-size: 14px; white-space: nowrap; padding: 7px 4px; } }
 /* phones on their side: the timer sheet keeps its buttons on screen */
 @media (orientation: landscape) and (max-height: 560px) { .fp-timer .ringt { width: 100px; height: 100px; } .fp-timer .fp-hurt { margin-top: 6px; } .fp-tbtns { margin-top: 8px; } }
+
+/* ---------- pain: urgent signs, and the day after a stop ---------- */
+#modal .box:focus { outline: none; }
+.fp-urgent { appearance: none; display: grid; grid-template-columns: 26px 1fr; column-gap: 12px; align-items: center; width: 100%; min-height: 66px; margin: 4px 0 0; padding: 12px 16px; border: 0; border-radius: 22px; text-align: left; font: inherit; color: var(--text); background: color-mix(in srgb, var(--bad) 16%, var(--panel)); box-shadow: var(--rim), inset 0 0 0 1.5px color-mix(in srgb, var(--bad) 60%, transparent); cursor: pointer; touch-action: manipulation; transition: transform .22s var(--ease); }
+.fp-urgent::before { content: ""; grid-row: 1 / 3; width: 26px; height: 26px; background: var(--bad); -webkit-mask: var(--i-hurt) center / contain no-repeat; mask: var(--i-hurt) center / contain no-repeat; }
+.fp-urgent b { text-wrap: balance; font-family: var(--font-head); font-size: 16px; font-weight: 700; line-height: 1.25; }
+.fp-urgent span { grid-column: 2; font-size: var(--fs-note); color: var(--mute); }
+.fp-urgent:active { transform: scale(.98); }
+.fp-urgent:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.fp-alert { padding: 13px 16px; border-radius: 18px; font-weight: 600; background: color-mix(in srgb, var(--bad) 14%, var(--panel)); }
+.fp-stopnote { margin: 14px 0; padding: 4px 18px; border-radius: 24px; background: var(--panel); box-shadow: var(--rim), var(--lift); line-height: 1.5; }
+.fp-stopnote .fp-alert { margin: 0 -8px; }
+.fp-again { margin: 14px 0 2px; padding: 16px 18px; border-radius: 24px; background: color-mix(in srgb, var(--bad) 10%, var(--panel)); box-shadow: var(--rim), var(--lift); }
+.fp-again b { font-family: var(--font-head); font-size: 16px; line-height: 1.35; }
+.fp-again p { margin: 6px 0 0; font-size: var(--fs-small); line-height: 1.45; }
+.fp-again .btn { margin-top: 10px; }
+.fp-stack { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 14px; }
+.fp-textbtn.fp-mid { display: flex; margin: 8px auto -6px; }
+
+/* backup import: the two sides next to each other */
+.fp-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+.fp-compare > div { min-width: 0; padding: 14px; border-radius: 20px; background: var(--well); }
+.fp-compare small, .fp-compare span { display: block; font-size: var(--fs-note); color: var(--mute); line-height: 1.4; }
+.fp-compare b { display: block; margin: 3px 0 2px; font-family: var(--font-head); font-size: 19px; letter-spacing: -0.02em; }
+
+/* ---------- guided set: target, last time, sets logged today, form cues ---------- */
+.fp-segs i.now { background: transparent; box-shadow: inset 0 0 0 1.5px var(--acc); }
+.fp-go-info { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 10px 0 0; font-size: var(--fs-small); line-height: 1.4; color: var(--mute); }
+.fp-go-info span:first-child { color: var(--text); font-weight: 600; }
+.fp-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.fp-chip { appearance: none; min-height: 44px; padding: 0 15px 0 12px; display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: var(--radius-pill); font: inherit; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); background: var(--raised); box-shadow: var(--rim), var(--shadow-1); cursor: pointer; touch-action: manipulation; transition: transform .22s var(--ease); }
+.fp-chip .ico { width: 15px; height: 15px; color: var(--acc); }
+.fp-chip:active { transform: scale(.95); }
+.fp-chip:focus-visible, .fp-formbtn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.fp-formbtn { position: absolute; right: 12px; top: 12px; min-height: 44px; padding: 0 15px 0 12px; display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: var(--radius-pill); font: inherit; font-size: 14px; font-weight: 600; color: #F5F8F9; background: rgba(15, 20, 24, 0.55); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); cursor: pointer; }
+.fp-formbtn .ico { width: 18px; height: 18px; }
+#modal .fp-cues + h3 { margin-top: 18px; }
+#modal .fp-cues ~ h3 + p { margin-top: 4px; }
+.fp-again .fp-more { margin: 0; }
+.fp-care { margin: 4px 0 14px; padding-left: 18px; font-size: var(--fs-small); line-height: 1.45; color: var(--mute); }
+
+/* the warm-up step: a move opens to show how to do it; the pain button sits beside Start */
+.fp-how summary { min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 0 6px; position: relative; width: fit-content; padding-right: 22px; cursor: pointer; list-style: none; font-size: 15px; line-height: 1.3; }
+.fp-how summary::-webkit-details-marker { display: none; }
+.fp-how summary::after { content: ""; position: absolute; right: 0; top: calc(50% - 7px); width: 14px; height: 14px; background: var(--mute); -webkit-mask: var(--i-back) center / contain no-repeat; mask: var(--i-back) center / contain no-repeat; transform: rotate(-90deg); transition: transform .2s; }
+.fp-how[open] summary::after { transform: rotate(90deg); }
+.fp-how p { margin: 0 0 6px; font-size: var(--fs-small); line-height: 1.45; color: var(--mute); }
+body.hurt-on .fp-go-warm .fp-go-foot .fp-textbtn { min-height: 58px; margin-right: 120px; }
+
+/* toasts stay clear of the header on the workout screens, and of the date and title on Today */
+body.fp-gomode #toast, body.fp-exmode #toast { top: calc(72px + var(--safe-t)); }
+body.fp-home:not(.fp-gomode) #toast { top: auto; bottom: calc(92px + var(--safe-b)); }
+
+/* links that were too small to tap */
+.det .btn.sm { min-height: 44px; }
+.fp-chain a { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* a phone on its side: the demo on the left, the set and its numbers on the right */
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 560px) {
+  body.fp-gomode #app:has(.fp-go-set) { max-width: 900px; padding-top: 6px; }
+  .fp-go-set { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); grid-template-rows: 44px repeat(9, auto) 1fr; column-gap: 20px; align-items: start; min-height: calc(100dvh - var(--safe-t) - 6px); }
+  .fp-go-set > * { grid-column: 2; }
+  .fp-go-set > .fp-go-top { grid-column: 1 / -1; grid-row: 1; }
+  .fp-go-set > .fp-go-panel { grid-column: 1; grid-row: 2 / 11; align-self: start; position: sticky; top: 8px; margin-top: 4px; width: 100%; height: calc(100dvh - 142px); min-height: 150px; max-height: none; }
+  .fp-go-set > .fp-go-foot { grid-column: 1 / -1; grid-row: 11; align-self: end; margin-top: 0; padding-top: 14px; padding-bottom: calc(8px + var(--safe-b)); }
+  .fp-go-set .fp-go-foot .btn.pri.block { min-height: 50px; }
+  .fp-go-set .fp-go-meta { margin-top: 0; }
+  .fp-go-set .fp-go-set-t { font-size: 22px; }
+  .fp-go-set .fp-go-info, .fp-go-set .fp-chips, .fp-go-set .fp-steps, .fp-go-set .fp-hint { margin-top: 6px; }
+  .fp-go-set .fp-step { height: 58px; }
+  .fp-go-set .fp-rb { width: 46px; height: 46px; }
+  .fp-go-set .fp-sz, .fp-go-set .fp-num-in { font-size: 32px; }
+  .fp-go-set .fp-step-c { flex-direction: row; justify-content: center; align-items: baseline; gap: 10px; }
+  body.fp-gomode #hurt { height: 50px; bottom: calc(8px + var(--safe-b)); right: max(20px, calc(50% - 430px)); }
+}

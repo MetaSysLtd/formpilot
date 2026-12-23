@@ -528,7 +528,7 @@ details > summary::-webkit-details-marker { display: none; }
 .fpp-item .nm { font-weight: 650; line-height: 1.3; padding-top: 2px; }
 .fpp-item .chip { margin-top: 4px; }
 .fpp-n { color: var(--mute); font-weight: 800; font-variant-numeric: tabular-nums; }
-.fpp-move { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.fpp-move { display: flex; gap: 2px; flex: none; }
 .fpp-ib { appearance: none; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg2); color: var(--text); font-size: 15px; font-family: inherit; cursor: pointer; display: grid; place-items: center; padding: 0; }
 .fpp-move .fpp-ib { height: 40px; }
 .fpp-ib[disabled] { opacity: .3; cursor: default; }
@@ -543,7 +543,10 @@ details > summary::-webkit-details-marker { display: none; }
 
 /* builder: cardio switch, note, save bar */
 .fpp-switch { display: flex; align-items: center; gap: 12px; min-height: 52px; margin-top: 14px; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg2); cursor: pointer; }
-.fpp-switch input { width: 24px; height: 24px; accent-color: var(--acc); flex: none; margin: 0; }
+/* a real checkbox drawn like the switches on the Profile screen (also on the admin page) */
+.fpp-switch input, .fpad-check input { -webkit-appearance: none; appearance: none; width: 54px; height: 32px; min-height: 0; flex: none; margin: 0; padding: 0; font-size: 16px; border: 0; border-radius: 99px; cursor: pointer; background: radial-gradient(circle at 16px 50%, #fff 12.5px, transparent 13.5px), var(--well); box-shadow: inset 0 0 0 1px var(--line2), inset 0 1px 3px rgba(2, 9, 13, 0.16); }
+.fpp-switch input:checked, .fpad-check input:checked { background: radial-gradient(circle at 38px 50%, #fff 12.5px, transparent 13.5px), var(--grad); }
+.fpp-switch input:focus-visible, .fpad-check input:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 .fpp-switch span { display: flex; flex-direction: column; }
 .fpp-switch small { font-size: 12px; }
 .fpp-cardio { margin-top: 4px; align-items: end; }
@@ -1040,3 +1043,10 @@ details > summary::-webkit-details-marker { display: none; }
   #tabs, a.back, .top > .btn, .fpp-savebar { background: var(--glass-solid); }
   #sheet { background: var(--glass-solid); }
 }
+
+/* the plan builder is full screen: its save bar takes the place of the tabs, and Plans scrolls with the page */
+body.fp-build #tabs { display: none; }
+body.fp-build .fpp-savebar { bottom: calc(10px + var(--safe-b)); }
+body.fp-build #app .top { position: static; }
+.fpp-freenote a { display: inline-block; padding: 12px 8px; margin: -12px -8px; }
+.fpai-ex { display: inline-block; padding: 12px 0; margin: -12px 0; }

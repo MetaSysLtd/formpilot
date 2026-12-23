@@ -4,7 +4,7 @@
    Offline, the app address (including the Android app's start URL /?source=twa) answers with the cached app shell, and the
    legal pages answer with their own cached copy. Any other page that is not cached is sent to the app address: the shell's
    relative links would break at a deeper address such as /nonsense/a. */
-const CACHE = 'formpilot-v17';
+const CACHE = 'formpilot-v18';
 // Vercel serves the app at ./ (cleanUrls turns /index.html into a redirect to /). A cached redirect
 // cannot answer a navigation, so only ./ is cached and used as the offline page.
 const VOICE = ['push', 'pull', 'up', 'squeeze', 'hold', 'lower', 'down', 'drive', 'back', 'reach', 'brace', 'rest', 'ten', 'go', 'switch', 'time', 'lastset', 'complete', 'coachon', 'pain'];

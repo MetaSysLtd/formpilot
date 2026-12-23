@@ -361,7 +361,8 @@
         m.dataset.sticky = '1';
         const no = m.querySelector('[data-x=no]'), yes = m.querySelector('[data-x=yes]'), err = m.querySelector('[data-x=err]');
         const fail = (t) => { if (err) { err.textContent = t; err.hidden = false; } };
-        if (no) no.onclick = () => { closeModal(); finish(false); };
+        const cancel = () => { closeModal(); finish(false); };
+        m.fpBack = cancel; if (no) no.onclick = cancel;
         if (yes) yes.onclick = async () => {
           if (isOffline()) return fail('You are offline. Connect to the internet and try again.');
           yes.disabled = true; const label = yes.textContent; yes.textContent = 'Saving...';

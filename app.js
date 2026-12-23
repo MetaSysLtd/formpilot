@@ -92,7 +92,7 @@
   }
   // "Erase everything": all workout data on this phone, including the spare copy from the last import, the sync
   // bookkeeping (a stale copy made the emptied phone look freshly edited, and win over the cloud) and the AI chat.
-  const ERASE = [KEY, KEY + '.bak', 'formpilot.sync', 'formpilot.edits', 'formpilot.ai', 'formpilot.aichat', 'formpilot.planDraft', 'formpilot.supportDraft'];
+  const ERASE = [KEY, KEY + '.bak', 'formpilot.sync', 'formpilot.edits', 'formpilot.ai', 'formpilot.aichat', 'formpilot.planDraft', 'formpilot.supportDraft', 'formpilot.rest'];
   let erased = false; // set just before the reload: nothing may write the old data back
   /** Save state. opts.fromSync: account.js writing merged data (no stamps, no new sync). */
   function save(opts) {
@@ -312,11 +312,80 @@
   let toastT;
   function toast(t) { const el = $('#toast'), ok = / ✓$/.test(t); el.textContent = ok ? t.slice(0, -2) : t; if (el.classList) el.classList.toggle('ok', ok); el.hidden = true; void el.offsetWidth; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (el.hidden = true), 2600); }
   function modal(html, onMount) {
-    const m = $('#modal'); m.innerHTML = `<div class="box fade-in">${html}</div>`; m.hidden = false;
-    m.onclick = (e) => { if (e.target === m && !m.dataset.sticky) closeModal(); };
+    const m = $('#modal'), was = modalOpen();
+    if (!was) opener = document.activeElement || null;
+    m.innerHTML = `<div class="box fade-in" role="dialog" aria-modal="true" tabindex="-1">${html}</div>`; m.hidden = false;
+    delete m.dataset.sticky; m.fpBack = null;
+    m.onclick = (e) => { if (e.target === m && !m.dataset.sticky) dismiss(); };
+    const box = $('.box', m), h = box && $('h1, h2', box);
+    if (h && h.setAttribute) { if (!h.id) h.id = 'modal-title'; box.setAttribute('aria-labelledby', h.id); }
+    // the dialog takes the focus (this also closes the phone keyboard); a screen that wants it on a field moves it itself
+    if (box && box.focus) { try { box.focus({ preventScroll: true }); } catch (e) { /* old browsers */ } }
     if (onMount) onMount(m);
+    holdBack();
   }
-  function closeModal() { const m = $('#modal'); m.hidden = true; m.innerHTML = ''; delete m.dataset.sticky; }
+  function closeModal() {
+    const m = $('#modal'); m.hidden = true; m.innerHTML = ''; delete m.dataset.sticky; m.fpBack = null;
+    const o = opener; opener = null;
+    // back to the button that opened it (never to a text field: that would open the phone keyboard again)
+    if (o && o.isConnected === true && o !== document.body && !/^(INPUT|TEXTAREA|SELECT)$/.test(o.tagName)) { try { o.focus({ preventScroll: true }); } catch (e) { /* old browsers */ } }
+    freeBack();
+  }
+  /** Close the open dialog without choosing: Back, Escape or a tap beside it. A dialog that has to clean up sets
+   * m.fpBack: it closes itself, or returns true to stay open, or 'leave' to let Back leave the screen. */
+  function dismiss() {
+    const m = $('#modal'); if (!modalOpen()) return;
+    if (typeof m.fpBack !== 'function') { closeModal(); return; }
+    const r = m.fpBack();
+    if (r === 'leave') stepBack(() => { /* nothing to put back */ });
+    else if (r === true && modalOpen()) holdBack();
+  }
+  // The phone's Back button closes a dialog instead of leaving the screen under it: an open dialog has one extra
+  // history entry for the same address. Closing it another way takes that entry away again.
+  let opener = null, guard = false, backing = false, afterBack = null;
+  const modalOpen = () => $('#modal').hidden === false;
+  const onGuard = () => { try { return !!(window.history.state && window.history.state.fpModal === 1); } catch (e) { return false; } };
+  function holdBack() {
+    if (guard || backing) return;
+    try { window.history.pushState({ fpModal: 1 }, ''); guard = onGuard(); } catch (e) { /* no history: Back works as before */ }
+  }
+  function stepBack(then) {
+    guard = false; backing = true; afterBack = then || null;
+    window.history.back();
+    setTimeout(settleBack, 500); // nowhere to go back to
+  }
+  function settleBack() {
+    if (!backing) return;
+    const f = afterBack; backing = false; afterBack = null;
+    if (f) f(); else if (modalOpen()) holdBack();
+  }
+  function freeBack() {
+    if (!guard) return;
+    setTimeout(() => {
+      if (!guard || modalOpen()) return; // another dialog followed at once: it keeps the entry
+      if (onGuard()) stepBack(); else guard = false; // the app went to another screen
+    }, 0);
+  }
+  /** Run fn (which replaces the address) on the real entry, not on a dialog's extra one. */
+  function offGuard(fn) { if (backing) afterBack = fn; else if (guard && onGuard()) stepBack(fn); else fn(); }
+  window.addEventListener('popstate', () => {
+    if (backing) { settleBack(); return; }
+    if (guard) { if (!onGuard()) { guard = false; dismiss(); } return; }
+    if (!onGuard()) return;
+    if (modalOpen()) guard = true; else stepBack(); // an old extra entry, with nothing to close: pass over it
+  });
+  document.addEventListener('keydown', (e) => {
+    if (!e || (e.key !== 'Escape' && e.key !== 'Tab') || !modalOpen()) return;
+    const m = $('#modal'), box = $('.box', m); if (!box) return;
+    if (e.key === 'Escape') {
+      if (e.defaultPrevented || box.classList.contains('fpo-box') || (m.dataset.sticky && !m.fpBack)) return;
+      e.preventDefault(); dismiss(); return;
+    }
+    const all = $$('a[href], button, input, select, textarea, summary, [tabindex="0"]', box).filter((x) => !x.disabled && x.offsetParent !== null);
+    if (!all.length) { e.preventDefault(); return; }
+    const first = all[0], last = all[all.length - 1], a = document.activeElement;
+    if (e.shiftKey ? a === first || a === box || !box.contains(a) : a === last || !box.contains(a)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+  });
 
   // ---------------- timers (rest + stretch) ----------------
   let timer = null;
@@ -327,6 +396,23 @@
     timer = { end: Date.now() + secs * 1000, total: secs, title, sides: opts.sides ? 2 : 1, side: 1, next: opts.next || '', onDone: opts.onDone, t0: Date.now(), held: 0, paused: 0 };
     const sh = $('#sheet'); sh.hidden = false; document.body.classList.add('sheet-open');
     renderTimer(); timer.iv = setInterval(tickTimer, 250);
+    keepRest();
+  }
+  // Phones drop a web app that is in the background (music, a message). The rest timer is written down, so opening
+  // FormPilot again during the rest carries on with it. Rest timers only: holds and cardio start again.
+  const REST_KEY = 'formpilot.rest';
+  function keepRest() {
+    if (erased || !timer || timer.title !== 'Rest') return;
+    try { localStorage.setItem(REST_KEY, JSON.stringify({ end: timer.end, total: timer.total, next: timer.next })); } catch (e) { /* no room: the timer still runs */ }
+  }
+  function restoreRest() {
+    let r = null;
+    try { r = JSON.parse(localStorage.getItem(REST_KEY) || 'null'); localStorage.removeItem(REST_KEY); } catch (e) { return; }
+    const s = peekSession(), left = r && typeof r.end === 'number' ? (r.end - Date.now()) / 1000 : 0;
+    if (!(left > 1 && left <= 900) || !S.onboarded || !s || s.mode === 'stopped') return;
+    startTimer(left, 'Rest', { next: typeof r.next === 'string' ? r.next.slice(0, 80) : '' });
+    timer.end = r.end; timer.total = Math.max(left, Number(r.total) || 0); timer.drawn = null;
+    renderTimer(); keepRest();
   }
   function renderTimer() {
     if (!timer) return;
@@ -358,7 +444,7 @@
       const v = b.dataset.t;
       if (v === 'hurt') return painFlow();
       if (v === 'skip') return doneEarly();
-      timer.end += Number(v) * 1000; timer.total = Math.max(timer.total + Number(v), 5); timer.drawn = null; renderTimer();
+      timer.end += Number(v) * 1000; timer.total = Math.max(timer.total + Number(v), 5); timer.drawn = null; renderTimer(); keepRest();
     }));
   }
   // "Done" before the time is up: onDone gets the seconds really done. Under 5 seconds counts as a wrong tap.
@@ -376,7 +462,7 @@
   }
   // the pain form freezes the clock, so no timer can end, cover the form or log anything while it is open
   function pauseTimer() { if (timer && !timer.paused) timer.paused = Date.now(); }
-  function resumeTimer() { if (!timer || !timer.paused) return; const d = Date.now() - timer.paused; timer.end += d; timer.held += d; timer.paused = 0; tickTimer(); }
+  function resumeTimer() { if (!timer || !timer.paused) return; const d = Date.now() - timer.paused; timer.end += d; timer.held += d; timer.paused = 0; keepRest(); tickTimer(); }
   function tickTimer() {
     if (!timer || timer.paused) return;
     const left = (timer.end - Date.now()) / 1000;
@@ -391,7 +477,7 @@
     }
     renderTimer();
   }
-  function stopTimer(silent) { if (timer && timer.iv) clearInterval(timer.iv); timer = null; const sh = $('#sheet'); sh.hidden = true; sh.innerHTML = ''; document.body.classList.remove('sheet-open'); void silent; }
+  function stopTimer(silent) { if (timer && timer.iv) clearInterval(timer.iv); if (timer) { try { localStorage.removeItem(REST_KEY); } catch (e) { /* ignore */ } } timer = null; const sh = $('#sheet'); sh.hidden = true; sh.innerHTML = ''; document.body.classList.remove('sheet-open'); void silent; }
   const sidesFrom = (dose) => /side/i.test(dose || '');
 
   // ---------------- wake lock ----------------
@@ -489,7 +575,7 @@
     // "Something hurts" floats on the workout screens: Today (not on rest days), extras, exercise, the set screen, coach
     const restToday = !!dayOf(curDow()).rest;
     const goSet = p === 'go' && !todayShown && !!goEx;
-    $('#hurt').hidden = !(((todayShown || p === 'extras') && !restToday) || p === 'ex' || p === 'coach' || goSet);
+    $('#hurt').hidden = !(((todayShown || p === 'extras') && !restToday) || p === 'ex' || p === 'coach' || goSet || (p === 'go' && html.includes('fp-go-warm')));
     // the tab bar and the pinned footers make room beside themselves for the pain button
     document.body.classList.toggle('hurt-on', !$('#hurt').hidden);
     // Today has its own header (day, week, mark); the set screens are full screen (workout.css)
@@ -500,11 +586,13 @@
     // sub-pages carry their own floating back button, so the app bar steps aside
     document.body.classList.toggle('fp-subpage', html.includes('<a class="back"'));
     document.body.classList.toggle('fp-exmode', p === 'ex' && html.includes('fp-exfoot'));
+    // the plan builder has its own save bar instead of the tabs
+    document.body.classList.toggle('fp-build', html.includes('fpp-savebar'));
     app.innerHTML = html;
     window.scrollTo(0, 0);
     mount(p, a, b);
   }
-  window.addEventListener('hashchange', () => route());
+  window.addEventListener('hashchange', () => { route(); if (modalOpen()) holdBack(); });
   // "Back" on a preview goes back in history when there is somewhere to go (no javascript: URL, which the CSP blocks)
   document.addEventListener('click', (e) => {
     const a = e.target && e.target.closest ? e.target.closest('a[data-back]') : null;
@@ -613,12 +701,13 @@
     return `<div class="section-h"><h2>${esc(title)} <span class="mute small">${esc(list.name)}${list.mins ? ` · ${list.mins} min` : ''}</span></h2><span class="chip ${doneN === list.items.length ? 'good' : ''}">${doneN}/${list.items.length}</span></div>
     ${checkRows(list, prefix, s)}`;
   }
-  function checkRows(list, prefix, s) {
+  // howto: the explanation folds away behind the name (the warm-up step), else it is always shown
+  function checkRows(list, prefix, s, howto) {
     return `<div class="card tight">${list.items.map((w, i) => `<div class="check ${s.checks[prefix + i] ? 'done' : ''}">
       <button class="tick ${s.checks[prefix + i] ? 'on' : ''}" data-check="${prefix + i}" aria-label="Tick ${esc(w.name)}" aria-pressed="${!!s.checks[prefix + i]}"></button>
-      <div class="grow"><div class="nm"><b>${esc(w.name)}</b> <span class="mute">${esc(w.dose)}</span></div></div>
+      ${howto && w.tip ? `<details class="grow fp-how"><summary><b>${esc(w.name)}</b> <span class="mute">${esc(w.dose)}</span></summary><p>${esc(w.tip)}</p></details>` : `<div class="grow"><div class="nm"><b>${esc(w.name)}</b> <span class="mute">${esc(w.dose)}</span></div></div>`}
       ${w.secs ? `<button class="btn sm tbtn" data-stretch="${prefix + i}" aria-label="Start the ${esc(w.name)} timer">${I.play}${w.secs >= 60 ? Math.round(w.secs / 60) + ' min' : w.secs + ' s'}</button>` : '<span></span>'}
-      ${w.tip ? `<div class="tip">${esc(w.tip)}</div>` : ''}</div>`).join('')}</div>`;
+      ${w.tip && !howto ? `<div class="tip">${esc(w.tip)}</div>` : ''}</div>`).join('')}</div>`;
   }
   // ---------- today's exercise list: state of one item ----------
   function itemDone(s, it) {
@@ -681,14 +770,18 @@
   }
   let todayAll = false, todayShown = false;
   function viewToday() {
-    todayShown = true;
+    todayShown = true; exEdit = null;
     const m = todayModel(), { s, D, dow } = m;
     let h = migrateBanner() + `<div class="fp-today">` + todayHead(dow);
     if (D.rest) return h + viewRestToday(m) + '</div>';
+    // stopped: the advice and nothing to train with (no warm-up, no cardio)
     if (s.mode === 'stopped') {
+      const kind = stopKind(s);
+      if (kind === 'chest') return h + `<h1 class="fp-h1">Session stopped</h1><div class="fp-stopnote">${urgentText()}</div><button type="button" class="fp-textbtn" data-act="unstop">I tapped this by mistake</button></div>`;
+      if (kind === 'rest') return h + `<h1 class="fp-h1">Resting today</h1><p class="fp-note">Good call. Walk gently if it feels fine, and avoid bending or lifting while it is sore.</p>${doctorMore()}<button class="btn block fp-gap" data-act="unstop">Train after all</button></div>`;
       return h + `<h1 class="fp-h1">Session stopped</h1><p class="fp-note fp-note-bad">Lower-back pain ends today's session. Rest, and avoid bending or lifting.</p>
-        <details class="fp-more"><summary>When to see a doctor</summary><p class="small">See a doctor or physiotherapist if the pain is sharp, does not ease within a few days, spreads down a leg, or comes with numbness, tingling or weakness. Seek urgent care for loss of bladder or bowel control.</p></details>
-        <button class="btn block fp-gap" data-act="unstop">I was wrong, resume the session</button>${quietRow(m)}</div>`;
+        ${doctorMore()}
+        <button class="btn block fp-gap" data-act="unstop">I was wrong, resume the session</button></div>`;
     }
     if (m.light) {
       const c = m.cardio, cx = c && X[c.ex];
@@ -710,6 +803,9 @@
     else if (m.items.some((it) => { const a = X[it.ex] && !isCardio(X[it.ex]) && aiAdj(it.ex); return a && a.deload; })) note = 'Easier week: one set less, a little lighter.';
     else if (m.adj && m.adj.dropLastSet) note = 'Low energy: one set less today.';
     if (note) h += `<p class="fp-note">${esc(note)}</p>`;
+    // the last workout was stopped for pain: ask before the start card, until something is logged today
+    const hurt = !started && !s.done ? lastStop() : '';
+    if (hurt) h += `<div class="fp-again"><b>${hurt === 'chest' ? 'You stopped with chest pain, dizziness or short breath last time.' : 'Your back hurt last time. Still sore? Rest today.'}</b>${hurt === 'chest' ? `<p>${URGENT[2]}</p>` : doctorMore()}<button type="button" class="btn sm" data-act="resttoday">Rest today</button></div>`;
     const nEx = m.items.length, left = m.items.filter((it) => !itemDone(s, it)).length, mins = todayMins(m);
     if (s.done) h += startCard({ href: '#/go/done', aria: 'Workout done. See the summary', label: D.name, big: `${setsLogged(s)} sets`, sub: `${fmtVol(s)} moved`, done: true, cta: 'See summary' });
     else if (nEx) h += startCard({ href: '#/go', aria: `${started ? 'Continue' : 'Start'} the workout: ${D.name}`, cta: started ? 'Continue workout' : 'Start workout', label: D.name, big: mins ? `${mins} min` : `${nEx} exercises`, sub: started && left ? `${left} of ${nEx} left` : mins ? `${nEx} exercise${nEx === 1 ? '' : 's'}` : D.focus || '' });
@@ -772,15 +868,16 @@
   const sorePills = () => `<div class="fp-pills" role="group" aria-label="Soreness today">${SORE.map((l, i) => `<button type="button" class="fp-pill" data-sore="${i + 1}">${l}</button>`).join('')}</div>`;
   function viewExtras() {
     const m = todayModel(), { s, D, dow } = m;
-    let h = `<div class="top"><a class="back" href="#/">Today</a></div><h1>${D.rest ? 'Rest and stretch' : 'Before and after'}</h1>`;
+    let h = `<div class="top"><a class="back" href="#/">Today</a></div><h1>${D.rest ? 'Rest and stretch' : s.mode === 'stopped' ? 'No training today' : 'Before and after'}</h1>`;
     const planned = D.rest ? '' : tryMod('FPPersonal', (P) => P.plannedLabel(), '') || '';
     if (planned) h += `<div class="mute small">${esc(planned)}</div>`;
     if (D.rest) {
       return h + `<p class="fp-note">${esc(D.note || 'Rest day. An easy walk and a few minutes of stretching help you recover.')}</p>
         ${aiTile()}${checklist(m.cool, 'k', s, 'Optional stretch')}${dailyHabits()}${aiReview('today')}${tryMod('FPPersonal', (P) => P.targetsCard('today'), '') || ''}`;
     }
-    if (s.mode === 'stopped') h += `<div class="warncard small"><b>Session stopped</b> after lower-back pain. No more sets today.</div>`;
-    else if (m.light) h += `<div class="yellowcard small"><b>Recovery day.</b> Soreness that limits walking means your muscles are still repairing. Normal training resumes when walking feels normal. <button class="fp-textbtn" data-act="unlight">Undo, train normally</button></div>`;
+    // stopped: only the advice, no warm-up, cardio or finisher
+    if (s.mode === 'stopped') return h + `<p class="fp-note fp-note-bad">${stopLine(s)}</p>${stopKind(s) === 'chest' ? `<div class="fp-stopnote">${urgentText()}</div>` : doctorMore()}`;
+    if (m.light) h += `<div class="yellowcard small"><b>Recovery day.</b> Soreness that limits walking means your muscles are still repairing. Normal training resumes when walking feels normal. <button class="fp-textbtn" data-act="unlight">Undo, train normally</button></div>`;
     else {
       // check-in: soreness, then energy (FPPersonal), with its notes in one quiet line
       h += `<div class="section-h"><h2>Check-in</h2></div>`;
@@ -824,8 +921,8 @@
   let goEx = null; // the exercise on screen (for the pain flow)
   const goSkip = {}; // check-in skipped, per day, this visit only
   const goWarm = {}; // the warm-up step, per day, this visit only: 'show' until Start or Skip, then 'done'
-  function go(h) { if ((location.hash || '') === h) { route(); return; } try { location.replace(h); } catch (e) { location.hash = h; } }
-  function replaceHash(h) { try { window.history.replaceState(null, '', h); } catch (e) { /* not available */ } }
+  function go(h) { if ((location.hash || '') === h) { route(); return; } offGuard(() => { try { location.replace(h); } catch (e) { location.hash = h; } }); }
+  function replaceHash(h) { offGuard(() => { try { window.history.replaceState(null, '', h); } catch (e) { /* not available */ } }); }
   // the next exercise still to do after item i (wrapping round), or -1
   function nextIdx(m, i) {
     for (let k = 1; k <= m.items.length; k++) { const j = (i + k) % m.items.length; if (!itemDone(m.s, m.items[j])) return j; }
@@ -835,7 +932,7 @@
   const voiceBtn = () => `<button type="button" class="fp-ic" data-act="govoice" aria-pressed="${S.settings.voice ? 'true' : 'false'}" aria-label="Voice cues ${S.settings.voice ? 'on' : 'off'}">${S.settings.voice ? I.volOn : I.volOff}</button>`;
   function viewGo(a) {
     const m = todayModel(), s = m.s;
-    goEx = null;
+    goEx = null; exEdit = null;
     // the finish screen also closes a recovery day or a day without lifts (cardio, stretches)
     if (a === 'done' && !m.D.rest && s.mode !== 'stopped') return goDoneView(m);
     // nothing to guide today: back to Today (rest day, recovery day, a stopped session, no exercises)
@@ -865,7 +962,7 @@
   function goWarmView(m) {
     const w = m.warm, s = m.s;
     return `<div class="fp-go fp-go-check fp-go-warm">${goTop('Warm-up')}<h1 class="fp-h1">Warm up first</h1>
-      <div class="fp-label fp-warm-l">${esc(w.name)}${w.mins ? ` · ${w.mins} min` : ''}</div>${checkRows(w, 'w', s)}
+      <div class="fp-label fp-warm-l">${esc(w.name)}${w.mins ? ` · ${w.mins} min` : ''}</div>${checkRows(w, 'w', s, true)}
       <div class="fp-go-foot"><button type="button" class="btn pri block" data-act="gowarm">Start workout</button><button type="button" class="fp-textbtn" data-act="gowarmskip">Skip warm-up</button></div></div>`;
   }
   function goSetView(m, i) {
@@ -890,18 +987,25 @@
     const timed = ex.type === 'time' || cardio;
     const tsecs = cardio ? Number(G.r) * 60 : Number(G.r);
     h += `<div class="fp-go-panel"><div class="fp-go-stage" id="gstage"></div><span class="fp-clock" id="gclock">0:00</span>
-      ${timed && !complete ? `<button type="button" class="fp-panel-btn" data-act="gotimer" aria-label="Start the ${cardio ? 'cardio' : 'hold'} timer">${I.play}${cardio ? `${esc(G.r)} min` : `${esc(G.r)} s`}</button>` : ''}</div>`;
+      ${timed && !complete ? `<button type="button" class="fp-panel-btn" data-act="gotimer" aria-label="Start the ${cardio ? 'cardio' : 'hold'} timer">${I.play}${cardio ? `${esc(G.r)} min` : `${esc(G.r)} s`}</button>` : ''}<button type="button" class="fp-formbtn" data-act="goform">${I.info}Form</button></div>`;
     const title = stopped ? 'Stopped' : complete ? 'All sets done' : cardio ? 'Cardio' : `Set ${logged + 1} of ${n}`;
     h += `<div class="fp-go-meta"><span class="fp-go-set-t">${title}</span><button type="button" class="fp-go-exn" data-act="gojump">Exercise ${i + 1} of ${m.items.length}</button></div>`;
-    h += `<div class="fp-segs">${Array.from({ length: n }, (_, k) => `<i class="${k < logged + (complete ? 0 : 1) ? 'on' : ''}"></i>`).join('')}</div>`;
+    // filled: logged. Outlined: the set you are on.
+    h += `<div class="fp-segs">${Array.from({ length: n }, (_, k) => `<i class="${k < logged ? 'on' : k === logged && !complete ? 'now' : ''}"></i>`).join('')}</div>`;
     if (stopped) {
       return h + `<p class="fp-note fp-note-bad">${esc(stopped)}</p><button type="button" class="fp-textbtn" data-act="unstopEx">Resume this exercise</button>
         <div class="fp-go-foot"><button type="button" class="btn pri block" data-act="gonext">Next exercise</button></div></div>`;
     }
     if (complete) {
-      h += `<div class="fp-rows fp-go-done">${list.map((x, k) => fpRow(`Set ${k + 1}`, cardio ? `${x.r} min` : `${x.w ? fmtW(x.w) + ' × ' : ''}${x.r}`, `${I.check}`, `#/ex/${exId}/${i}`)).join('')}</div>`;
+      h += `<div class="fp-rows fp-go-done">${list.map((x, k) => fpRow(`Set ${k + 1}`, cardio ? `${x.r} min` : setText(ex, x), `${I.check}`, `#/ex/${exId}/${i}`).replace('<a ', cardio ? '<a ' : `<a data-goedit="${k}" aria-label="Change set ${k + 1}: ${esc(setText(ex, x))}" `)).join('')}</div>`;
       return h + `<div class="fp-go-foot"><button type="button" class="btn pri block" data-act="gonext">Next exercise</button></div></div>`;
     }
+    // what to aim for, and what was lifted last time
+    const lastTime = cardio ? null : visHistory(exId).filter((x) => x.date < m.k).pop();
+    const info = [cardio || ex.amrap ? '' : `Target ${repsText(ex, it)}${ex.type === 'time' ? ' s' : ''}`, lastTime ? `Last time ${setsText(ex, lastTime.sets)}` : ''].filter(Boolean);
+    if (info.length) h += `<p class="fp-go-info">${info.map((x) => `<span>${esc(x)}</span>`).join('')}</p>`;
+    // the sets logged today: tap one to correct it
+    if (!cardio && logged) h += `<div class="fp-chips" role="group" aria-label="Sets logged today">${list.map((x, k) => `<button type="button" class="fp-chip" data-goedit="${k}" aria-label="Change set ${k + 1}: ${esc(setText(ex, x))}">${I.check}${esc(setText(ex, x))}</button>`).join('')}</div>`;
     // one short line when it matters: lower back first, then the next step up, the review, the cap
     const cap = capFor(ex), prog = cardio ? null : progression(exId, it), adj = !cardio && aiAdj(exId);
     const back = ex.lumbar && limits().back ? (ex.cautions.find((c) => c.back) || {}).t : '';
@@ -910,6 +1014,8 @@
     else if (prog && prog.next && isPro()) hint = `<p class="fp-hint">Ready to progress: try ${esc(fmtW(prog.next))}.</p>`;
     else if (adj && adj.deload) hint = '<p class="fp-hint">Easier week: about 10% lighter.</p>';
     else if (cap !== null && cap !== undefined && usesWeight(ex)) hint = `<p class="fp-hint">Safety cap: ${esc(capText(cap))}</p>`;
+    // the first time ever: the weight below is a guess, and says so
+    if (!cardio && logged === 0 && usesWeight(ex) && ex.startNote && !history(exId).length) hint += `<p class="fp-hint">${G.wd ? 'First time: the weight below is only a guess. ' : ''}Starting weight: ${esc(kgText(ex.startNote))}.</p>`;
     h += hint;
     const repLabel = cardio ? 'Minutes' : ex.type === 'time' ? 'Seconds' : ex.type === 'perSide' ? 'Reps each side' : ex.amrap ? 'Reps (2 short of max)' : 'Reps';
     const stepRow = (f, label, val, unit, aria) => `<div class="fp-step"><button type="button" class="fp-rb" data-gstep="${f}" data-d="-1" aria-label="Less ${aria}">${I.minus}</button>
@@ -919,6 +1025,13 @@
     if (usesWeight(ex) && !cardio) h += stepRow('w', ex.each ? 'Weight each' : 'Weight', G.wd, units(), 'weight');
     h += '</div>';
     return h + `<div class="fp-go-foot"><button type="button" class="btn pri block fp-done" data-act="godone">Done</button></div></div>`;
+  }
+  // "14 kg × 10", "20 s"
+  const setText = (ex, x) => `${usesWeight(ex) && x.w ? fmtW(x.w) + ' × ' : ''}${x.r}${ex.type === 'time' ? ' s' : ''}`;
+  // "14 kg × 10, 10, 9": the weight again only when it changes
+  function setsText(ex, sets) {
+    let w = null;
+    return sets.slice(0, 6).map((x) => { const same = w !== null && x.w === w; w = x.w; return same ? `${x.r}${ex.type === 'time' ? ' s' : ''}` : setText(ex, x); }).join(', ');
   }
   function goDoneView(m) {
     const s = m.s, all = m.items.every((it) => itemDone(s, it));
@@ -954,6 +1067,13 @@
   function mountGo() {
     if (!G || !$('.fp-go-set')) return;
     keepAwake();
+    // a logged set opens on the exercise screen, ready to change; saving comes back here
+    $$('[data-goedit]').forEach((b) => (b.onclick = (e) => {
+      e.preventDefault();
+      const x = (session().sets[G.exId] || [])[Number(b.dataset.goedit)]; if (!x) return;
+      exEdit = { exId: G.exId, t: x.t, back: true };
+      location.hash = `#/ex/${G.exId}/${G.i}`;
+    }));
     mountGoStage(G.exId);
     const clock = $('#gclock'), t0 = G.t0;
     const tick = () => { const sec = Math.max(0, Math.floor((Date.now() - t0) / 1000)); if (clock) clock.textContent = `${Math.floor(sec / 60)}:${pad(sec % 60)}`; };
@@ -980,7 +1100,7 @@
     const cap = capFor(ex);
     if (cap !== null && cap !== undefined && w > cap) { w = cap; toast(`Capped at ${capText(cap)} for safety.`); }
     if (!r) return toast(isCardio(ex) ? 'Enter minutes first' : 'Enter reps first');
-    if (isCardio(ex)) { logCardio(s, exId, r); toast('Cardio logged ✓'); goAfterExercise(m, i, ex, false); return; }
+    if (isCardio(ex)) { checkNumbers(exId, 0, r, () => { logCardio(s, exId, r); toast('Cardio logged ✓'); goAfterExercise(m, i, ex, false); }); return; }
     const commit = (e) => {
       logSet(s, exId, { w, r, e, t: Date.now() }, 0);
       const n = planSets(ex, item), doneN = s.sets[exId].length;
@@ -993,7 +1113,7 @@
         goAfterExercise(todayModel(), i, ex, e === 0);
       }
     };
-    if (presetE !== undefined) commit(presetE); else effortSheet(commit);
+    if (presetE !== undefined) commit(presetE); else checkNumbers(exId, w, r, () => effortSheet(commit, ex));
   }
   // after the last set of an exercise: rest, then the next exercise still to do (or the finish screen)
   function goAfterExercise(m, i, ex, failed) {
@@ -1111,7 +1231,8 @@
     exCtx = { exId, item, idx };
     if (exEdit && exEdit.exId !== exId) exEdit = null;
     const nItems = !preview && /^\d+$/.test(String(idx || '')) ? todayModel().items.length : 0;
-    let h = `<div class="fp-extop"><a class="fp-ic" href="${preview ? '#/lib' : '#/'}"${preview ? ' data-back="1"' : ''} aria-label="${preview ? 'Back' : 'Back to today'}">${I.back}</a>
+    const fromGo = !!(exEdit && exEdit.back);
+    let h = `<div class="fp-extop"><a class="fp-ic" href="${preview ? '#/lib' : fromGo ? '#/go/' + idx : '#/'}"${preview || fromGo ? ' data-back="1"' : ''} aria-label="${preview ? 'Back' : fromGo ? 'Back to the workout' : 'Back to today'}">${I.back}</a>
       <h1 class="fp-extitle">${esc(shortName(ex))}</h1><span class="fp-pos">${nItems ? `${Number(idx) + 1} of ${nItems}` : ''}</span></div>`;
     h += stageHtml(ex);
     // three short form cues; everything else (setup, cautions, tempo, history) behind More
@@ -1151,7 +1272,7 @@
     <button type="button" class="fp-mb" data-md="1" data-mf="${f}" aria-label="More ${aria}">${I.plus}</button></div>`;
   function logHtml(exId, item, s) {
     const ex = X[exId];
-    if (s.mode === 'stopped') return `<p class="fp-note fp-note-bad">Session stopped after lower-back pain. No more sets today.</p>`;
+    if (s.mode === 'stopped') return `<p class="fp-note fp-note-bad">${stopLine(s)}</p>`;
     if (s.stopped[exId]) return `<p class="fp-note fp-note-bad">${esc(s.stopped[exId])}</p><button type="button" class="fp-textbtn" data-act="unstopEx">Resume this exercise</button>`;
     const logged = s.sets[exId] || [];
     if (isCardio(ex)) {
@@ -1436,12 +1557,50 @@
   }
 
   // ---------------- pain flow ----------------
+  // Chest pain, breathlessness or feeling faint: the same words as the AI coach's urgent reply (ai.js TEXT.urgent)
+  const URGENT = ['Please stop and rest now. Chest pain, trouble breathing, or feeling faint or dizzy during exercise can be serious.', 'If it is severe, or it does not settle quickly with rest, call your local emergency number now.', 'Even if it settles, see a doctor before you train again.'];
+  const URGENT_LABEL = 'Chest pain, dizzy or short of breath';
+  const urgentText = () => `<p>${URGENT[0]}</p><p class="fp-alert">${URGENT[1]}</p><p>${URGENT[2]}</p>`;
+  const DOCTOR = 'See a doctor or physiotherapist if the pain is sharp, does not ease within a few days, spreads down a leg, or comes with numbness, tingling or weakness. Seek urgent care for loss of bladder or bowel control.';
+  const doctorMore = () => `<details class="fp-more"><summary>When to see a doctor</summary><p class="small">${DOCTOR}</p></details>`;
+  /** Why a session was stopped: 'chest' (urgent signs), 'back' (lower-back pain) or 'rest' (chose to rest today). */
+  function stopKind(s) {
+    const p = (Array.isArray(s.pain) ? s.pain : []).filter((x) => x && (x.t || 0) > (s.resumeAt || 0));
+    return p.some((x) => x.where === 'chest') ? 'chest' : p.some((x) => x.where === 'back') || !s.stopAt ? 'back' : 'rest';
+  }
+  const stopLine = (s) => ({ chest: 'Session stopped after chest pain, dizziness or shortness of breath. No more sets today.', back: 'Session stopped after lower-back pain. No more sets today.', rest: 'You chose to rest today. No more sets.' }[stopKind(s)]);
+  /** The last time the person trained ended in a stop ('chest' or 'back'), else ''. Rest days in between do not clear it. */
+  function lastStop() {
+    const t = todayKey(); let rested = false;
+    for (const k of Object.keys(S.sessions).filter((x) => x < t && daysBetween(x, t) <= 30).sort().reverse()) {
+      const s = S.sessions[k]; if (!s) continue;
+      if (s.mode === 'stopped') { const kind = stopKind(s); if (kind !== 'rest') return kind; rested = true; } else if (attended(s)) break;
+    }
+    return rested ? 'back' : '';
+  }
+  function painUrgent(exId) {
+    const s = session(), t = Date.now();
+    stopTimer(true);
+    s.pain.push({ t, where: 'chest', what: 'urgent', ex: exId });
+    s.mode = 'stopped'; s.stopAt = t; logEvent('stop_session', { where: 'chest', what: 'urgent', ex: exId });
+    save(); buzz([200, 100, 200]);
+    painDone(`<h2>Stop now and get help</h2>${urgentText()}<p class="small mute">Today's workout is closed. The sets you logged are saved.</p>`);
+  }
+  // the advice screen: OK, Back and Escape all do the same
+  function painDone(html) {
+    modal(html + '<button class="btn pri block" style="margin-top:10px" id="pok">OK</button>', (m) => {
+      m.dataset.sticky = '1';
+      const ok = () => { closeModal(); resumeTimer(); route(); };
+      m.fpBack = ok; $('#pok', m).onclick = ok;
+      const u = $('[data-x=urgent]', m); if (u) u.onclick = () => painUrgent(goEx || (exCtx && location.hash.startsWith('#/ex/') ? exCtx.exId : null));
+    });
+  }
   function painFlow() {
     // the exercise on screen: the exercise page, or the set screen of the guided workout
     let exId = location.hash.startsWith('#/ex/') ? decodeURIComponent(location.hash.split('/')[2]) : location.hash.startsWith('#/go') ? goEx : null;
     if (exId && !X[exId]) exId = null;
     pauseTimer();
-    modal(`<h2>Something hurts</h2><div class="small mute" style="margin-bottom:10px">${exId ? 'During: <b>' + esc(X[exId].name) + '</b>' : 'Tell me where and what it feels like.'}</div>
+    modal(`<h2>Something hurts</h2><button type="button" class="fp-urgent" data-x="urgent"><b>${URGENT_LABEL}</b><span>Stop and see what to do now</span></button><div class="small mute" style="margin:14px 0 10px">${exId ? 'During: <b>' + esc(X[exId].name) + '</b>' : 'Tell me where and what it feels like.'}</div>
       <h3>Where?</h3><div class="grid2" id="pwhere">${[['back', 'Lower back'], ['joint', 'A joint (knee, shoulder, elbow, wrist, hip)'], ['neck', 'Neck'], ['muscle', 'In the muscle I’m training']].map(([v, l]) => `<button class="opt" data-w="${v}"><b>${l}</b></button>`).join('')}</div>
       <h3 style="margin-top:12px">What does it feel like?</h3><div class="grid2" id="pwhat">${[['sharp', 'Sharp / stabbing'], ['numb', 'Numbness or tingling'], ['dull', 'Dull ache or tight'], ['burn', 'Muscle burn']].map(([v, l]) => `<button class="opt" data-k="${v}"><b>${l}</b></button>`).join('')}</div>
       <div class="row" style="margin-top:14px"><button class="btn ghost grow" data-x="cancel">Cancel</button><button class="btn pri grow" data-x="go" disabled>Get advice</button></div>`, (m) => {
@@ -1450,7 +1609,9 @@
       const upd = () => { $$('[data-w]', m).forEach((b) => b.classList.toggle('badopt', b.dataset.w === where)); $$('[data-k]', m).forEach((b) => b.classList.toggle('badopt', b.dataset.k === what)); $('[data-x=go]', m).disabled = !(where && what); };
       $$('[data-w]', m).forEach((b) => (b.onclick = () => { where = b.dataset.w; upd(); }));
       $$('[data-k]', m).forEach((b) => (b.onclick = () => { what = b.dataset.k; upd(); }));
-      $('[data-x=cancel]', m).onclick = () => { closeModal(); resumeTimer(); };
+      const cancel = () => { closeModal(); resumeTimer(); };
+      m.fpBack = cancel; $('[data-x=cancel]', m).onclick = cancel;
+      $('[data-x=urgent]', m).onclick = () => painUrgent(exId);
       $('[data-x=go]', m).onclick = () => painResult(where, what, exId);
     });
   }
@@ -1471,10 +1632,10 @@
       buzz([200, 100, 200]); speak('pain');
       html = `<h2>Stop this exercise</h2><p>${what === 'numb' ? 'Numbness or tingling can mean a nerve is irritated.' : 'Sharp or joint pain is a signal to stop, not a challenge.'} ${exId ? `<b>${esc(X[exId].name)}</b> is done for today.` : 'Stop what you were doing.'} You can carry on with other exercises only if they are completely pain-free.</p>${doctor}`;
     } else {
-      html = `<h2>That sounds like normal training</h2><p>A muscle burn or mild ache in the muscle you're working is expected. Keep going carefully:</p><ul><li>Drop the weight about 10–20%.</li><li>Keep 2–3 reps in reserve.</li><li>If it turns sharp, spreads, or you feel numbness, press this button again.</li></ul>`;
+      html = `<h2>That sounds like normal training</h2><p>A muscle burn or mild ache in the muscle you're working is expected. Keep going carefully:</p><ul><li>Drop the weight about 10–20%.</li><li>Keep 2–3 reps in reserve.</li><li>If it turns sharp, spreads, or you feel numbness, press this button again.</li></ul><p>Tight or painful chest, dizzy, or short of breath? That is not normal training. Stop now.</p><button type="button" class="fp-urgent" data-x="urgent"><b>${URGENT_LABEL}</b><span>Stop and see what to do now</span></button>`;
     }
     save();
-    modal(html + `<button class="btn pri block" style="margin-top:10px" id="pok">OK</button>`, (m) => { m.dataset.sticky = '1'; $('#pok', m).onclick = () => { closeModal(); resumeTimer(); route(); }; });
+    painDone(html);
   }
 
   // ---------------- mount: wire events ----------------
@@ -1551,7 +1712,7 @@
     return list.length;
   }
   function failureModal(after) {
-    modal(`<h2>Failure flagged</h2><p>Your plan says <b>never train to failure</b>. Stop every set with about 2 reps left. Going to failure is what leaves you too sore to train for days.</p><ul><li>Next set: drop the weight about 10%, or stop 2 reps earlier.</li><li>If anything hurts sharply, use the “Something hurts” button.</li></ul><button class="btn pri block" id="fok">Got it</button>`, (m) => { m.dataset.sticky = '1'; $('#fok', m).onclick = () => { closeModal(); if (after) after(); }; });
+    modal(`<h2>Failure flagged</h2><p>Your plan says <b>never train to failure</b>. Stop every set with about 2 reps left. Going to failure is what leaves you too sore to train for days.</p><ul><li>Next set: drop the weight about 10%, or stop 2 reps earlier.</li><li>If anything hurts sharply, use the “Something hurts” button.</li></ul><button class="btn pri block" id="fok">Got it</button>`, (m) => { m.dataset.sticky = '1'; const ok = () => { closeModal(); if (after) after(); }; m.fpBack = ok; $('#fok', m).onclick = ok; });
   }
   function mountLog(exId, item) {
     const ex = X[exId], root = $('.fp-exlog'); if (!ex || !root) return;
@@ -1578,18 +1739,35 @@
     const cap = capFor(ex);
     if (cap !== null && cap !== undefined && w > cap) { w = cap; toast(`Capped at ${capText(cap)} for safety.`); }
     if (!r) return toast(isCardio(ex) ? 'Enter minutes first' : 'Enter reps first');
-    if (isCardio(ex)) { logCardio(s, exId, r); toast('Cardio logged ✓'); route(); return; }
-    const editing = exEdit && exEdit.exId === exId ? exEdit.t : 0;
-    effortSheet((e) => {
+    if (isCardio(ex)) { checkNumbers(exId, 0, r, () => { logCardio(s, exId, r); toast('Cardio logged ✓'); route(); }); return; }
+    const editing = exEdit && exEdit.exId === exId ? exEdit.t : 0, back = !!(editing && exEdit.back);
+    checkNumbers(exId, w, r, () => effortSheet((e) => {
       const doneN = logSet(s, exId, { w, r, e, t: Date.now() }, editing);
       exEdit = null;
       const n = planSets(ex, item);
+      if (back) { toast('Set changed ✓'); offGuard(() => window.history.back()); return; }
       route();
       if (editing) { toast('Set changed ✓'); return; }
       const rest = () => { if (doneN < n) startTimer(ex.rest || S.settings.rest, 'Rest', { next: `Set ${doneN + 1} of ${n}` }); };
       if (e === 0) failureModal(rest);
       else if (doneN < n) { rest(); speak('rest'); }
       else { toast(`${ex.name} done ✓`); beep(1046, 0.15); setTimeout(() => beep(1318, 0.2), 140); speak('lastset'); }
+    }, ex));
+  }
+  /** Far outside the usual, so probably a slip (9999 kg, 100 for 10.0)? Used by both logging screens. */
+  function oddNumbers(exId, w, r) {
+    const ex = X[exId], max = isCardio(ex) ? 240 : ex.type === 'time' ? 600 : 100;
+    if (r > max || w > 500) return true;
+    const last = history(exId).reduce((a, h) => a.concat(h.sets), []).filter((x) => x && x.w > 0).pop();
+    return !!last && w > last.w * 3 && w - last.w > 5;
+  }
+  function checkNumbers(exId, w, r, ok) {
+    const ex = X[exId];
+    if (!oddNumbers(exId, w, r)) { ok(); return; }
+    const big = (n) => Number(n).toLocaleString();
+    const what = `${w ? `${big(fromKg(w) || 0)} ${units()} × ` : ''}${big(r)}${isCardio(ex) ? ' min' : ex.type === 'time' ? ' s' : ''}`;
+    modal(`<h2>Log ${esc(what)}?</h2><p>That is much more than usual, so it may be a typing slip.</p><div class="grid2"><button type="button" class="btn pri" data-x="no">Change it</button><button type="button" class="btn" data-x="yes">Yes, log it</button></div>`, (m) => {
+      $('[data-x=no]', m).onclick = closeModal; $('[data-x=yes]', m).onclick = () => { closeModal(); ok(); };
     });
   }
   // weight stepper jump in display units: the exercise's kg increment, or a round lb jump
@@ -1597,9 +1775,13 @@
     const inc = ex.inc || 1;
     return units() === 'lb' ? Math.max(1, Math.round((inc * 2.20462) / 2.5) * 2.5) : inc;
   }
-  function effortSheet(cb) {
-    modal(`<h2>How hard was that set?</h2><div class="small mute" style="margin-bottom:10px">Aim for “Just right”: about 2 reps left in the tank.</div>
-      <div class="grid2">${FP.effort.map((e) => `<button class="opt ${e.v === 0 ? 'badopt' : e.v === 2 ? 'fp-aim' : ''}" data-e="${e.v}"><b>${e.label}</b><span>${e.sub}</span></button>`).join('')}</div>`, (m) => {
+  // a hold has no reps left, only time (the saved values stay the same)
+  const HOLD_SUB = { 4: '15 s or more left', 2: '5 to 10 s left', 1: 'A few seconds left', 0: 'could not hold on' };
+  function effortSheet(cb, ex) {
+    const hold = !!ex && ex.type === 'time';
+    modal(`<h2>How hard was that set?</h2><div class="small mute" style="margin-bottom:10px">Aim for “Just right”: about ${hold ? '5 to 10 seconds' : '2 reps'} left in the tank.</div>
+      <div class="grid2">${FP.effort.map((e) => `<button class="opt ${e.v === 0 ? 'badopt' : e.v === 2 ? 'fp-aim' : ''}" data-e="${e.v}"><b>${e.label}</b><span>${hold ? HOLD_SUB[e.v] : e.sub}</span></button>`).join('')}</div><button type="button" class="fp-textbtn fp-mid" data-x="no">Back to set</button>`, (m) => {
+      const x = $('[data-x=no]', m); if (x) x.onclick = closeModal;
       $$('[data-e]', m).forEach((b) => (b.onclick = () => { closeModal(); cb(Number(b.dataset.e)); }));
     });
   }
@@ -1620,7 +1802,7 @@
     $$('[data-sore]', app).forEach((btn) => (btn.onclick = () => {
       const s = session(), v = Number(btn.dataset.sore); s.soreness = v; if (v === 5) { s.mode = 'light'; logEvent('light_day', { soreness: v }); }
       save(); route();
-      if (v === 5) toast('Switched to a recovery day'); else if (v <= 2) toast("Let's go"); keepAwake();
+      if (v === 5) toast('Switched to a recovery day'); keepAwake();
     }));
     $$('[data-rot]', app).forEach((btn) => (btn.onclick = () => { const slot = btn.dataset.rot, next = btn.dataset.next; logEvent('rotation', { slot, from: S.rot[slot] || null, to: next }); S.rot[slot] = next; S.rotStart[slot] = todayKey(); save(); toast('Swapped ✓'); route(); }));
     $$('[data-rotkeep]', app).forEach((btn) => (btn.onclick = () => { const slot = btn.dataset.rotkeep; S.rotStart[slot] = todayKey(); logEvent('rotation_keep', { slot }); save(); toast(`OK, I'll ask again in ${S.settings.rotWeeks} weeks`); route(); }));
@@ -1698,7 +1880,7 @@
     allex() { todayAll = !todayAll; route(); },
     // the exercise screen's "Log set" (or "Save set N" while changing a logged set)
     logset() { exLog(); },
-    exeditx() { exEdit = null; route(); },
+    exeditx() { const back = exEdit && exEdit.back; exEdit = null; if (back) window.history.back(); else route(); },
     // the hold timer for timed exercises on the exercise screen: when it ends the seconds are filled in
     exhold() {
       if (!exCtx || !X[exCtx.exId]) return;
@@ -1728,6 +1910,12 @@
       const secs = Math.max(5, Number(G.r) || 30);
       startTimer(secs, `${ex.name} · hold`, { onDone: (got) => { if (G && G.exId === exId) { G.r = got || secs; toast('Time! How hard was it?'); goDone(); } } });
     },
+    // the short form cues, without leaving the set
+    goform() {
+      if (!G || !X[G.exId]) return;
+      const ex = X[G.exId], cues = (FP.cues && FP.cues[G.exId]) || ex.move.concat(ex.setup).slice(0, 3), care = cautionsFor(ex).slice(0, 2);
+      modal(`<h2>${esc(shortName(ex))}</h2><ul class="fp-cues">${cues.map((c) => `<li>${esc(kgText(c))}</li>`).join('')}</ul><h3>Feel it in</h3><p>${esc(ex.feel)}</p>${care.length ? `<h3>Take care</h3><ul class="fp-care">${care.map((c) => `<li>${esc(c.t)}</li>`).join('')}</ul>` : ''}<button type="button" class="btn pri block" data-x="no">Back to set</button>`, (m) => { $('[data-x=no]', m).onclick = closeModal; });
+    },
     gojump() {
       const m = todayModel(), s = m.s;
       modal(`<h2>Exercises</h2><div class="fp-rows">${m.items.map((it, i) => `<button type="button" class="fp-row${itemDone(s, it) ? ' done' : ''}" data-goi="${i}"><span class="fp-num">${num2(i)}</span><span class="fp-nm">${esc(X[it.ex].name)}</span><span class="fp-meta">${itemDone(s, it) ? I.check + 'Done' : esc(doseText(X[it.ex], it))}</span></button>`).join('')}</div>
@@ -1736,7 +1924,14 @@
         $$('[data-goi]', mm).forEach((b) => (b.onclick = () => { closeModal(); G = null; go('#/go/' + b.dataset.goi); }));
       });
     },
-    unstop() { const s = session(); s.mode = 'normal'; s.resumeAt = Date.now(); save(); route(); },
+    unstop() {
+      const resume = () => { const s = session(); s.mode = 'normal'; s.resumeAt = Date.now(); save(); route(); };
+      if (stopKind(session()) !== 'chest') { resume(); return; }
+      modal(`<h2>Tapped by mistake?</h2><p>Carry on only if you had no chest pain, dizziness or trouble breathing. If you did, do not train today, and see a doctor before you train again.</p><div class="fp-stack"><button type="button" class="btn pri block" data-x="no">Keep it stopped</button><button type="button" class="fp-textbtn" data-x="yes">It was a mistake, resume</button></div>`, (m) => {
+        $('[data-x=no]', m).onclick = closeModal; $('[data-x=yes]', m).onclick = () => { closeModal(); resume(); };
+      });
+    },
+    resttoday() { const s = session(); s.mode = 'stopped'; s.stopAt = Date.now(); logEvent('rest_today', {}); save(); route(); },
     resore() { const s = session(); s.soreness = null; save(); route(); restoreScroll(); },
     undoday() { const s = session(); s.dow = fromKey(todayKey()).getDay(); save(); route(); },
     unlight() { const s = session(); s.mode = 'normal'; s.soreness = 4; save(); route(); },
@@ -1797,28 +1992,66 @@
     }));
     const imp = $('#imp');
     if (imp) imp.onchange = () => {
-      const f = imp.files[0]; if (!f) return;
+      const file = imp.files[0]; if (!file) return;
       const r = new FileReader();
-      r.onload = () => {
-        let d;
-        try { d = JSON.parse(r.result); if (!d || typeof d !== 'object' || !d.sessions || typeof d.sessions !== 'object') throw new Error('bad'); } catch (e) { toast('That file is not a FormPilot backup'); return; }
-        try { const cur = localStorage.getItem(KEY); if (cur) localStorage.setItem(KEY + '.bak', cur); } catch (e) { /* no room for a spare copy */ }
-        // clean the file (no early-user flag from a file, valid dates and numbers only); this phone's own flag stays
-        const keepEarly = S.grandfathered === true;
-        d = tryMod('FPAccount', (A) => A.sanitizeState(d), d);
-        S = Object.assign(defaults(), d);
-        if (keepEarly) S.grandfathered = true;
-        // the restored data replaces this phone's: the next sync combines it with the cloud copy instead of
-        // reading missing sets as deletions
-        tryMod('FPAccount', (A) => A.resetSyncBase(), null);
-        S.settings = Object.assign(defaults().settings, S.settings || {});
-        S.settings.caps = Object.assign(defaults().settings.caps, S.settings.caps || {});
-        tryMod('FPProfile', (P) => P.ensureProfileForExisting(), null);
-        save(); applyTheme(); toast('Backup restored ✓'); route();
-      };
+      r.onload = () => importBackup(r.result);
       r.onerror = () => toast('Could not read that file');
-      r.readAsText(f);
+      r.readAsText(file);
+      imp.value = ''; // the same file can be picked again after Cancel
     };
+  }
+
+  // ---------------- backup import ----------------
+  // what a copy of the data holds, in words: "17 workouts, last on Mon, 21 Dec"
+  const workoutsIn = (st) => Object.keys((st && st.sessions) || {}).filter((k) => attended(st.sessions[k])).sort();
+  function holds(st) {
+    const w = workoutsIn(st), body = (Array.isArray(st.body) ? st.body : []).length;
+    const last = w.length ? fromKey(w[w.length - 1]).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    return `<b>${w.length} workout${w.length === 1 ? '' : 's'}</b><span>${w.length ? `Last on ${esc(last)}` : 'Nothing logged'}${body ? ` · ${body} body entr${body === 1 ? 'y' : 'ies'}` : ''}</span>`;
+  }
+  /** Read a backup file: compare it with this phone, ask, then replace. A phone with nothing on it is not asked. */
+  function importBackup(text) {
+    let d;
+    try { d = JSON.parse(text); if (!d || typeof d !== 'object' || !d.sessions || typeof d.sessions !== 'object') throw new Error('bad'); } catch (e) { toast('That file is not a FormPilot backup'); return; }
+    // clean the file (no early-user flag from a file, valid dates and numbers only)
+    d = tryMod('FPAccount', (A) => A.sanitizeState(d), d);
+    const mine = workoutsIn(S).length, theirs = workoutsIn(d).length;
+    if (!S.onboarded && !mine) { applyImport(d); return; }
+    modal(`<h2>Replace what is on this phone?</h2>
+      <div class="fp-compare"><div><small>This phone</small>${holds(S)}</div><div><small>The file</small>${holds(d)}</div></div>
+      ${theirs < mine ? `<p class="fp-alert">The file has ${theirs ? 'fewer workouts than' : 'no workouts, and'} this phone${theirs ? '' : ` has ${mine}`}.</p>` : ''}
+      <p>The file takes the place of your workouts, plan and settings here. You can undo it afterwards.</p>
+      <div class="grid2"><button type="button" class="btn${theirs < mine ? ' pri' : ''}" data-x="no">Cancel</button><button type="button" class="btn ${theirs < mine ? 'bad' : 'pri'}" data-x="yes">Replace</button></div>`, (m) => {
+      $('[data-x=no]', m).onclick = closeModal; $('[data-x=yes]', m).onclick = () => { closeModal(); applyImport(d); };
+    });
+  }
+  function applyImport(d, noCopy) {
+    // the spare copy is what Undo puts back: without it, ask once more
+    if (!noCopy) {
+      try { const cur = localStorage.getItem(KEY); if (cur) localStorage.setItem(KEY + '.bak', cur); } catch (e) {
+        modal('<h2>This cannot be undone</h2><p>There is no room on this phone for a spare copy of what is here now. Export a backup first if you might want it back.</p><div class="grid2"><button type="button" class="btn pri" data-x="no">Cancel</button><button type="button" class="btn bad" data-x="yes">Replace anyway</button></div>', (m) => {
+          $('[data-x=no]', m).onclick = closeModal; $('[data-x=yes]', m).onclick = () => { closeModal(); applyImport(d, true); };
+        });
+        return;
+      }
+    }
+    const had = workoutsIn(S).length > 0;
+    const keepEarly = S.grandfathered === true; // this phone's own flag stays
+    S = Object.assign(defaults(), d);
+    if (keepEarly) S.grandfathered = true;
+    // the restored data replaces this phone's: the next sync combines it with the cloud copy instead of
+    // reading missing sets as deletions
+    tryMod('FPAccount', (A) => A.resetSyncBase(), null);
+    S.settings = Object.assign(defaults().settings, S.settings || {});
+    S.settings.caps = Object.assign(defaults().settings.caps, S.settings.caps || {});
+    tryMod('FPProfile', (P) => P.ensureProfileForExisting(), null);
+    G = null; exEdit = null;
+    save(); applyTheme(); route();
+    if (!had || noCopy) { toast('Backup restored ✓'); return; }
+    modal(`<h2>Backup restored</h2><p>This phone now has ${workoutsIn(S).length} workout${workoutsIn(S).length === 1 ? '' : 's'}. Not what you expected? Undo puts back what was here before. You can also do it later in Settings.</p><div class="grid2"><button type="button" class="btn" data-x="undo">Undo</button><button type="button" class="btn pri" data-x="ok">Keep it</button></div>`, (m) => {
+      $('[data-x=ok]', m).onclick = closeModal;
+      $('[data-x=undo]', m).onclick = () => { closeModal(); tryMod('FPAccount', (A) => A.restorePrevious(), false); };
+    });
   }
 
   // ---------------- onboarding ----------------
@@ -1871,8 +2104,8 @@
   $('#themebtn').onclick = toggleTheme;
   // Modules read FPApp at call time, so it must exist before the first render.
   window.FPApp = {
-    S: () => S, save, route: () => route(), modal, closeModal, toast, esc, X, todayKey, mountThumbs, audio,
-    planDays, isPro, paywall, painFlow,
+    S: () => S, save, route: () => route(), modal, closeModal, holdBack, toast, esc, X, todayKey, mountThumbs, audio,
+    planDays, isPro, paywall, painFlow, importBackup,
     usesWeight: (e) => { const ex = typeof e === 'string' ? X[e] : e; return !!ex && usesWeight(ex); },
     session: (k) => session(k), week, legacy, capsOn, limits,
     // pure-ish helpers, read by tests (tests/app-prefill.test.mjs)
@@ -1896,5 +2129,8 @@
   // signed in, out or Pro changed: the cached AI status (10 minutes) is out of date
   window.addEventListener('fpaccount:change', () => tryMod('FPAI', (A) => A.refresh(true), null));
   route();
+  if (onGuard()) guard = true; // reloaded with a dialog open: its extra history entry is still there
   onboarding();
+  restoreRest();
+  freeBack();
 })();

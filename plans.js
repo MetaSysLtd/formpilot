@@ -90,7 +90,8 @@
   function confirmBox(o) {
     modal(`<h2>${esc(o.title)}</h2>${o.body ? `<p>${o.body}</p>` : ''}<div class="grid2" style="margin-top:12px"><button type="button" class="btn" data-x="no">${esc(o.cancel || 'Cancel')}</button><button type="button" class="btn ${o.danger ? 'bad' : 'pri'}" data-x="yes">${esc(o.ok)}</button></div>`, (m) => {
       const no = m.querySelector('[data-x=no]'), yes = m.querySelector('[data-x=yes]');
-      if (no) no.onclick = () => { closeModal(); if (o.onCancel) o.onCancel(); };
+      const cancel = () => { closeModal(); if (o.onCancel) o.onCancel(); };
+      m.fpBack = cancel; if (no) no.onclick = cancel;
       if (yes) { yes.onclick = () => { closeModal(); if (o.onOk) o.onOk(); }; try { yes.focus({ preventScroll: true }); } catch (e) { /* old browsers */ } }
     });
   }
@@ -609,9 +610,8 @@
         : stepper('reps', i, r[0] === r[1] ? String(r[0]) : `${r[0]}–${r[1]}`, ex.type === 'time' ? 'seconds' : ex.type === 'perSide' ? 'reps per side' : 'reps', ex.type === 'time' ? 'seconds' : 'reps');
     }
     return `<div class="fpp-item">
-      <div class="fpp-item-h"><div class="fpp-move"><button type="button" class="fpp-ib" data-a="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move ${name} up">${IC.up}</button><button type="button" class="fpp-ib" data-a="down" data-i="${i}" ${i === n - 1 ? 'disabled' : ''} aria-label="Move ${name} down">${IC.down}</button></div>
-        <div class="grow"><div class="nm"><span class="fpp-n">${i + 1}.</span> ${name}</div><div class="small mute">${exText(ex.muscle)}</div>${ex.lumbar ? '<span class="chip back">lower back</span>' : ''}</div>
-        <button type="button" class="fpp-ib fpp-rm" data-a="rm" data-i="${i}" aria-label="Remove ${name}">${IC.x}</button></div>
+      <div class="fpp-item-h"><div class="grow"><div class="nm"><span class="fpp-n">${i + 1}.</span> ${name}</div><div class="small mute">${exText(ex.muscle)}</div>${ex.lumbar ? '<span class="chip back">lower back</span>' : ''}</div>
+        <div class="fpp-move"><button type="button" class="fpp-ib" data-a="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move ${name} up">${IC.up}</button><button type="button" class="fpp-ib" data-a="down" data-i="${i}" ${i === n - 1 ? 'disabled' : ''} aria-label="Move ${name} down">${IC.down}</button><button type="button" class="fpp-ib fpp-rm" data-a="rm" data-i="${i}" aria-label="Remove ${name}">${IC.x}</button></div></div>
       <div class="fpp-item-c">${ctl}</div></div>`;
   }
   function dayEditor(k, fp) {

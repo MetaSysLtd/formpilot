@@ -706,7 +706,8 @@
         <p class="small mute">Workouts on this phone stay here. You can erase them separately in Settings.</p>
         <div class="grid2"><button class="btn" data-fpa-d="no">Keep my account</button><button class="btn bad" data-fpa-d="next">Continue</button></div></div>`, (m) => {
         m.dataset.sticky = '1';
-        m.querySelector('[data-fpa-d=no]').onclick = () => { closeModal(); resolve(false); };
+        m.fpBack = () => { closeModal(); resolve(false); };
+        m.querySelector('[data-fpa-d=no]').onclick = m.fpBack;
         m.querySelector('[data-fpa-d=next]').onclick = () => step2();
       });
       function step2() {
@@ -718,8 +719,11 @@
           const inp = m.querySelector('#fpa-del'), yes = m.querySelector('[data-fpa-d=yes]'), err = m.querySelector('#fpa-del-err');
           inp.oninput = () => { yes.disabled = inp.value.trim().toUpperCase() !== 'DELETE'; };
           try { inp.focus(); } catch (e) { /* ignore */ }
-          m.querySelector('[data-fpa-d=no]').onclick = () => { closeModal(); resolve(false); };
+          let busy = false;
+          m.fpBack = () => { if (busy) return true; closeModal(); resolve(false); }; // Back waits while the server is deleting
+          m.querySelector('[data-fpa-d=no]').onclick = m.fpBack;
           yes.onclick = async () => {
+            busy = true;
             yes.disabled = true; yes.textContent = 'Deleting...';
             const r = await call('DELETE', '/api/account', {}, { timeout: 30000 });
             if (r.status === 401) {
@@ -732,7 +736,7 @@
             }
             if (!r.ok) {
               err.textContent = errText(r, 'Could not delete your account. Nothing was deleted. Try again.'); err.hidden = false;
-              yes.disabled = false; yes.textContent = 'Delete for good';
+              busy = false; yes.disabled = false; yes.textContent = 'Delete for good';
               return;
             }
             const gone = user();

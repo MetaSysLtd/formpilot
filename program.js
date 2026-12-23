@@ -835,7 +835,8 @@
   function confirmBox(o) {
     modal(`<h2>${esc(o.title)}</h2>${o.body ? `<p>${o.body}</p>` : ''}${o.extra || ''}<div class="grid2" style="margin-top:12px"><button type="button" class="btn" data-x="no">${esc(o.cancel || 'Cancel')}</button><button type="button" class="btn pri" data-x="yes">${esc(o.ok)}</button></div>`, (m) => {
       const no = m.querySelector('[data-x=no]'), yes = m.querySelector('[data-x=yes]');
-      if (no) no.onclick = () => { closeModal(); if (o.onCancel) o.onCancel(); };
+      const cancel = () => { closeModal(); if (o.onCancel) o.onCancel(); };
+      m.fpBack = cancel; if (no) no.onclick = cancel;
       if (yes) yes.onclick = () => { closeModal(); if (o.onOk) o.onOk(); };
       m.querySelectorAll('a[href]').forEach((a) => a.addEventListener('click', () => closeModal()));
     });

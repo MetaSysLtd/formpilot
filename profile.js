@@ -465,6 +465,7 @@
       const how = more ? `Train the ${draft.daysPerWeek} days you can.` : fewer ? 'Walk or rest on spare days.' : 'Cut it short on busy days.';
       return `<div class="fpo-fit">${esc(why + ' ' + how)}</div>`;
     };
+    const fits = (t, fw) => !fitLine(t, fw);
     let box = null;
 
     // ---- pieces ----
@@ -529,7 +530,7 @@
           ${fw ? `<div class="fpo-first">
             <div class="fpo-rowh"><span class="fpo-label">First workout</span><span class="fpo-count">${fw.items.length} exercises${fw.day.mins ? ` · ${fw.day.mins} min` : ''}</span></div>
             <ol class="fpo-exlist">${fw.items.slice(0, 3).map((x, i) => `<li><span class="n">${pad(i + 1)}</span><span class="nm">${esc(x.name)}</span><span class="ds">${esc(x.dose)}</span></li>`).join('')}</ol></div>` : ''}
-          ${cta('Start training')}</div>`;
+          ${fits(t, fw) ? cta('Start training') : `<div class="fpo-foot two"><button type="button" class="fpo-cta" data-q="next">Start training</button><button type="button" class="fpo-link" data-q="fit">Make one that fits: ${draft.daysPerWeek} days, ${draft.minutes} min</button></div>`}</div>`;
       },
     };
 
@@ -576,6 +577,8 @@
     function go(step) {
       q.step = Math.max(0, Math.min(QUESTIONS + 1, step));
       q.sheet = null;
+      const A = app();
+      if (q.step > 0 && A && typeof A.holdBack === 'function') A.holdBack();
       if (!render()) return;
       if (box && typeof box.scrollTo === 'function') box.scrollTo(0, 0);
       focusSel('#fpq-title');
@@ -587,6 +590,18 @@
       focusSel(name ? '#fpo-sheet-t' : '#fpq-title');
     }
     const valid = () => q.step !== 5 || q.limitsPicked;
+    // the phone's Back button: close the sheet, then one question back; on the welcome screen it leaves
+    function phoneBack() {
+      if (q.sheet) { sheet(null); return true; }
+      if (q.step > 0) { go(q.step - 1); return true; }
+      return 'leave';
+    }
+    // Back from the welcome screen can land on a screen that opens before the first run: step aside for it
+    function onLeave() {
+      if (!box || !opensBeforeSetup(window.location.hash)) return;
+      closeFlow();
+      watchReturn();
+    }
     function next() {
       if (!valid()) return;
       if (q.step <= QUESTIONS) go(q.step + 1);
@@ -598,6 +613,7 @@
       if (!t || t.disabled) return;
       const a = t.dataset.q, v = t.dataset.v;
       if (a === 'next') return next();
+      if (a === 'fit') { finish(); window.location.hash = '#/program'; return; } // the program builder works from the same answers
       if (a === 'back') return go(q.step - 1);
       if (a === 'sheet') return sheet(v);
       if (a === 'close') return sheet(null);
@@ -638,7 +654,7 @@
     // "I already use FormPilot": leave the first run for a screen of the app, and come back to it if this
     // phone is still not set up when the person moves on (a backup or the cloud copy usually sets it up).
     function closeFlow() {
-      try { window.removeEventListener('fpaccount:merged', onMerged); } catch (e) { /* no window events */ }
+      try { window.removeEventListener('fpaccount:merged', onMerged); window.removeEventListener('hashchange', onLeave); } catch (e) { /* no window events */ }
       closeModal(); box = null;
     }
     // The phone's storage was cleared but the sign-in is still there (Safari does this after a week without a
@@ -718,6 +734,7 @@
 
     openModal('<div class="fpq fpo"></div>', (m) => {
       m.dataset.sticky = '1';
+      m.fpBack = phoneBack;
       box = (m.querySelector && m.querySelector('.box')) || m;
       if (box.classList) box.classList.add('fpo-box');
       if (box.setAttribute) { box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'fpq-title'); }
@@ -725,7 +742,7 @@
       box.onkeydown = onKey;
       go(0);
     });
-    try { window.addEventListener('fpaccount:merged', onMerged); } catch (e) { /* no window events */ }
+    try { window.addEventListener('fpaccount:merged', onMerged); window.addEventListener('hashchange', onLeave); } catch (e) { /* no window events */ }
     return true;
   }
 
