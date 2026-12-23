@@ -753,7 +753,7 @@
   // the slim bar: what is running, the time left, and one tap back to it
   function renderSlim(left) {
     const sh = $('#sheet'), t = timer, ph = t.phases && t.phases[t.pi], all = left + (ph ? t.phases.slice(t.pi + 1).reduce((a, p) => a + p.secs, 0) : 0);
-    const time = `${Math.floor(all / 60)}:${pad(all % 60)}`, what = t.cardio ? shortName(X[t.cardio.ex]) : t.title, sub = ph && ph.round ? `Round ${ph.round} of ${ph.rounds}` : t.next ? `Next: ${t.next}` : 'Timer running';
+    const time = `${Math.floor(all / 60)}:${pad(all % 60)}`, what = t.cardio ? shortName(X[t.cardio.ex]) : t.title, sub = ph && ph.round ? `Round ${ph.round} of ${ph.rounds}` : ph ? ph.name : t.next ? `Next: ${t.next}` : 'Timer running';
     const key = `slim/${t.pi}`;
     if (t.drawn === key) { const b = sh.querySelector('.fp-slim-t'); if (b) b.textContent = time; return; }
     t.drawn = key;
