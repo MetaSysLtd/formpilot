@@ -354,6 +354,9 @@ body.sheet-open #hurt { display: none; }
 select, input[type=date], input[type=number], input[type=text], input[type=search] { width: 100%; min-height: 50px; border-radius: var(--radius-md); border: 1px solid var(--line2); background: var(--field); color: var(--text); font-family: inherit; font-size: 16px; padding: 0 14px; box-shadow: inset 0 1px 3px rgba(2, 9, 13, 0.08); }
 select { appearance: none; -webkit-appearance: none; padding-right: 44px; text-overflow: ellipsis; background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237F939D' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 14px center / 20px no-repeat; }
 .fp-libq { margin: 14px 0 4px; border-radius: var(--radius-pill) !important; padding: 0 20px !important; }
+.fp-libf { display: flex; gap: 8px; margin: 10px 0 14px; }
+.fp-libf select { flex: 1 1 40%; min-width: 0; width: auto; margin: 0; }
+.fp-libf .fpf-chip { flex: 0 1 auto; min-height: 48px; }
 select option { background: var(--bg2); color: var(--text); }
 ::placeholder { color: var(--mute); opacity: .8; }
 select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
@@ -565,7 +568,7 @@ details > summary::-webkit-details-marker { display: none; }
 .fpp-cardio .fpp-step { height: 48px; }
 .fpp-note { width: 100%; min-height: 64px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg2); color: var(--text); font-family: inherit; font-size: 16px; padding: 10px 12px; resize: vertical; }
 .fpp-savebar { position: sticky; bottom: calc(84px + var(--safe-b)); z-index: 5; display: flex; gap: 8px; margin-top: 16px; padding: 10px; border-radius: 18px; background: color-mix(in srgb, var(--bg2) 88%, transparent); border: 1px solid var(--line); box-shadow: var(--shadow); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
-.fpp-savebar .btn { min-height: 50px; }
+.fpp-savebar .btn { min-height: 50px; padding: 0 14px; white-space: nowrap; }
 .fpp-del { color: var(--bad); }
 /* style.css has a bare .ghost rule (opacity .1) meant for SVG figures; keep ghost buttons readable here */
 .fpp .btn.ghost, #modal .fpp-picker .btn.ghost { opacity: 1; }

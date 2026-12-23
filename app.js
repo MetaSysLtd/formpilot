@@ -658,7 +658,7 @@
     // On the workout screens the "Something hurts" pill moves in here, above the buttons and within thumb reach.
     const ph = timer.phases && timer.phases[timer.pi], after = ph && timer.phases[timer.pi + 1];
     const lab = ph ? (ph.round ? `Round ${ph.round} of ${ph.rounds}` : timer.title) : timer.sides > 1 ? `Side ${timer.side} of 2` : timer.title === 'Rest' ? 'Rest' : 'Timer';
-    const phName = (p) => (p.move ? `${p.name}: ${p.move}` : p.name);
+    const phName = (p) => (p.move ? (/^(move|work)$/i.test(p.name) ? p.move : `${p.name}: ${p.move}`) : p.name);
     const about = ph ? `<h3 class="fp-tphase">${esc(phName(ph))}</h3>${after ? `<div class="fp-tnext">Next: ${esc(phName(after))}</div>` : ''}<div class="fp-tnext fp-tleft">${totalLeft()}</div>`
       : `${timer.title !== 'Rest' ? `<h3>${esc(timer.title)}</h3>` : ''}${timer.next ? `<div class="fp-tnext">Next: ${esc(timer.next)}</div>` : ''}`;
     const hurt = !$('#hurt').hidden;
@@ -1403,7 +1403,7 @@
     const wire = (cur) => { cur.onStep = (step) => { if (coachOn() && step.label) { beep(step.kind === 'up' ? 880 : step.kind === 'down' ? 520 : step.kind === 'hold' ? 700 : 400, 0.12); speak(cueFor(step), null, true); } }; };
     const drawn = () => {
       const an = ex.altAnims ? Object.values(ex.altAnims)[0] : ex.anim, v = an && (an.side || an.front);
-      if (v && window.FPAnim) { try { el.innerHTML = ''; const a = new FPAnim.Animator(el, v, { tempo: ex.tempo }); anims.push(a); wire(a); return; } catch (e) { /* fall through */ } }
+      if (v && window.FPAnim) { try { el.innerHTML = ''; const a = new FPAnim.Animator(el, v, { tempo: ex.tempo, quiet: true }); anims.push(a); wire(a); return; } catch (e) { /* fall through */ } }
       el.innerHTML = motionSvg(180, 172);
     };
     const vd = VIDS[exId];
@@ -1748,20 +1748,26 @@
     else if (!D.rest && (!s || s.dow !== d || ownDay())) h += `<button class="btn pri block" style="margin-top:14px" data-doday="${d}">Do this workout today instead</button>`;
     return h;
   }
+  let libArea = '', libFit = false; // the two filters under it, kept the same way
+  const LIB_AREAS = [['', 'All areas'], ['chest', 'Chest'], ['back', 'Back'], ['shoulders', 'Shoulders'], ['arms', 'Arms'], ['legs', 'Legs'], ['glutes', 'Glutes'], ['core', 'Belly and core'], ['cardio', 'Cardio'], ['mobility', 'Mobility']];
   let libQ = ''; // the library search, kept while you look at an exercise and come back
   function mountLibrary() {
     const q = $('#libq'); if (!q) return;
+    const area = $('#libarea'), fit = $('#libfit');
     const run = () => {
-      libQ = q.value; const w = libQ.trim().toLowerCase(); let n = 0;
-      $$('.fp-list .ex').forEach((a) => { const hit = !w || a.textContent.toLowerCase().indexOf(w) >= 0; a.hidden = !hit; if (hit) n++; });
+      libQ = q.value; if (area) libArea = area.value; if (fit) fit.setAttribute('aria-pressed', String(libFit)); const w = libQ.trim().toLowerCase(); let n = 0;
+      $$('.fp-list .ex').forEach((a) => { const hit = (!w || a.textContent.toLowerCase().indexOf(w) >= 0) && (!libArea || a.dataset.g === libArea) && (!libFit || a.dataset.fit === '1'); a.hidden = !hit; if (hit) n++; });
       const no = $('#libnone'); if (no) no.hidden = n > 0;
     };
+    if (area) area.onchange = run;
+    if (fit) fit.onclick = () => { libFit = !libFit; fit.classList.toggle('on', libFit); run(); };
     q.oninput = run; run();
   }
   function viewLibrary() {
     return `<div class="top"><a class="back" href="#/plan">Plan</a></div><h1>Exercise library</h1><div class="mute">Tap an exercise for its demo and form guide.</div>
-      <input type="search" id="libq" class="fp-libq" placeholder="Search, for example chest" aria-label="Search exercises" autocomplete="off" value="${esc(libQ)}">` +
-      '<div class="fp-list">' + Object.entries(X).map(([id, ex]) => `<a class="ex" href="#/ex/${id}/v"><div class="thumb" data-thumb="${id}"></div><div class="grow"><div class="nm">${esc(ex.name)}</div><div class="meta">${esc(ex.muscle)}</div>${ex.lumbar ? lumbarChip() : ''}</div><span class="chev" aria-hidden="true"></span></a>`).join('') + '<p class="mute small" id="libnone" hidden>No exercise matches. Try a muscle, like back or legs.</p></div>' + adSlot('library');
+      <input type="search" id="libq" class="fp-libq" placeholder="Search, for example chest" aria-label="Search exercises" autocomplete="off" value="${esc(libQ)}">
+      <div class="fp-libf"><select id="libarea" aria-label="Body area">${LIB_AREAS.map(([k, l]) => `<option value="${k}"${k === libArea ? ' selected' : ''}>${l}</option>`).join('')}</select><button type="button" class="fpf-chip${libFit ? ' on' : ''}" id="libfit" aria-pressed="${libFit}">Fits my kit and limits</button></div>` +
+      '<div class="fp-list">' + Object.entries(X).map(([id, ex]) => `<a class="ex" href="#/ex/${id}/v" data-g="${tryMod('FPPlans', (P) => P.muscleOf(id), '')}" data-fit="${fits(id) ? 1 : 0}"><div class="thumb" data-thumb="${id}"></div><div class="grow"><div class="nm">${esc(ex.name)}</div><div class="meta">${esc(ex.muscle)}</div>${ex.lumbar ? lumbarChip() : ''}</div><span class="chev" aria-hidden="true"></span></a>`).join('') + '<p class="mute small" id="libnone" hidden>No exercise matches. Try a muscle, like back or legs, or fewer filters.</p></div>' + adSlot('library');
   }
 
   // ---------------- PROGRESS ----------------
@@ -2237,7 +2243,7 @@
     return units() === 'lb' ? Math.max(1, Math.round((inc * 2.20462) / 2.5) * 2.5) : inc;
   }
   // a hold has no reps left, only time (the saved values stay the same)
-  const HOLD_SUB = { 4: '15 s or more left', 2: '5 to 10 s left', 1: 'A few seconds left', 0: 'could not hold on' };
+  const HOLD_SUB = { 4: '15 s or more left', 2: '5 to 10 s left', 1: 'A few seconds left', 0: 'Could not hold on' };
   function effortSheet(cb, ex) {
     const hold = !!ex && ex.type === 'time';
     modal(`<h2>How hard was that set?</h2><div class="small mute" style="margin-bottom:10px">Aim for “Just right”: about ${hold ? '5 to 10 seconds' : '2 reps'} left in the tank.</div>

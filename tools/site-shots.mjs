@@ -54,10 +54,11 @@ async function shots(theme) {
     writeFileSync(`${ROOT}img/app-${name}-${theme}.webp`, await encode(png, 'image/webp', 0.84));
     console.log(`img/app-${name}-${theme}.webp`);
   };
-  // the real first run: six questions
-  const pick = (v) => tap(page, `[data-q=pick][data-v="${v}"]`), next = () => tap(page, '[data-q=next]');
-  await next(); await pick('strength'); await next(); await pick('new'); await next(); await pick('4'); await pick('45'); await next();
-  await pick('gym'); await next(); await tap(page, '[data-q=limit][data-v=back]'); await next(); await next();
+  // the real first run, one question at a time
+  const pick = (k, ...list) => list.reduce((p, v) => p.then(() => tap(page, `[data-q=pick][data-k="${k}"][data-v="${v}"]`)), Promise.resolve()), next = () => tap(page, '[data-q=next]');
+  await next(); await pick('goals', 'muscle', 'strength'); await next(); await pick('styles', 'weights', 'calisthenics'); await next();
+  await pick('places', 'gym', 'home'); await pick('kit', 'dumbbells'); await next(); await pick('focus', 'back'); await next(); await pick('level', 'returning'); await next();
+  await pick('trainDays', 2, 4, 5, 3); await pick('gymDays', 4); await next(); await tap(page, '[data-q=limit][data-v=back]'); await next();
   await save('plan');
   await next();
   await page.waitForTimeout(400);
@@ -106,12 +107,12 @@ async function shareCard() {
       background:radial-gradient(620px 520px at 72% 18%,#fff,transparent 70%),radial-gradient(700px 500px at 100% 100%,#9fd9d6,transparent 72%),linear-gradient(160deg,#dcebf0,#c4dfe4)}
     .t{position:absolute;left:72px;top:72px;width:590px;height:486px;display:flex;flex-direction:column}
     .b{display:flex;align-items:center;gap:12px;font:800 34px Manrope;letter-spacing:-.045em}.b img{width:46px}
-    h1{font:800 72px/1.03 Manrope;letter-spacing:-.045em;margin-top:auto}
+    h1{font:800 64px/1.05 Manrope;letter-spacing:-.045em;margin-top:auto}
     p{font-size:28px;line-height:1.4;font-weight:500;color:#33505d;margin-top:24px}
     .p{position:absolute;width:292px;padding:9px;border-radius:46px;background:linear-gradient(160deg,#33424b,#10181d);box-shadow:0 40px 70px -24px rgba(10,50,62,.55),inset 0 1px 0 rgba(255,255,255,.35)}
     .p img{display:block;width:100%;border-radius:37px}.p1{left:680px;top:64px}.p2{left:930px;top:150px}</style>
     <div class="t"><div class="b"><img src="${uri('icons/formpilot-mark.svg', 'image/svg+xml')}">formpilot</div>
-    <h1>Know exactly what to do at the&nbsp;gym</h1><p>Guided workouts, form demos and safety limits, on your phone.</p></div>
+    <h1>Know exactly what to do, wherever you&nbsp;train</h1><p>Home, gym or outdoors. Guided workouts, form demos and safety limits.</p></div>
     <div class="p p2"><img src="${uri('img/app-set-dark.webp', 'image/webp')}"></div><div class="p p1"><img src="${uri('img/app-today-light.webp', 'image/webp')}"></div>`);
   await page.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode())]));
   writeFileSync(ROOT + 'img/share.jpg', await encode(await page.screenshot(), 'image/jpeg', 0.86));

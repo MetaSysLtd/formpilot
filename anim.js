@@ -150,6 +150,7 @@
   }
   let VB = { x: 0, y: 0, w: 300, h: 260 };
   function pill(x, y, text, cls) {
+    text = String(text).replace(/\s*\u2014\s*/g, ', ');
     const w = text.length * 5.6 + 12;
     x = Math.max(VB.x + w / 2 + 2, Math.min(VB.x + VB.w - w / 2 - 2, x));
     y = Math.max(VB.y + VB.h * 0.2, Math.min(VB.y + VB.h - 10, y));
@@ -349,7 +350,7 @@
         const d = ang(from, J.head);
         const end = add(J.head, d, 16), start = g.from === 'ankle' ? from : add(J.hip, d, -6);
         s += `<line class="gspine" x1="${f1(start[0])}" y1="${f1(start[1])}" x2="${f1(end[0])}" y2="${f1(end[1])}"/>`;
-        if (g.label) s += pill(end[0], end[1] - 12, g.label, 'ok');
+        if (g.label && !view.quietLabels) s += pill(end[0], end[1] - 12, g.label, 'ok');
       } else if (g.t === 'angle' || g.t === 'fangle') {
         let a, j, b;
         if (g.t === 'fangle') {
@@ -364,10 +365,10 @@
         s += pill(A2.label[0], A2.label[1], Math.round(v) + '°', ok && g.target !== undefined ? 'ok' : 'warn');
       } else if (g.t === 'line') {
         s += `<line class="gline" x1="${g.a[0]}" y1="${g.a[1]}" x2="${g.b[0]}" y2="${g.b[1]}"/>`;
-        if (g.label) s += pill((g.a[0] + g.b[0]) / 2, Math.min(g.a[1], g.b[1]) - 10, g.label, 'info');
+        if (g.label && !view.quietLabels) s += pill((g.a[0] + g.b[0]) / 2, Math.min(g.a[1], g.b[1]) - 10, g.label, 'info');
       } else if (g.t === 'path' && pathPts && pathPts[g.j]) {
         s += `<polyline class="gpath" points="${pathPts[g.j].map(P).join(' ')}"/>`;
-      } else if (g.t === 'text') {
+      } else if (g.t === 'text' && !view.quietLabels) {
         s += pill(VB.x + VB.w / 2, VB.y + VB.h * 0.2, g.label, 'info');
       }
     });
@@ -382,10 +383,12 @@
   const live = new Set();
   let rafOn = false;
   function loop(now) {
-    live.forEach((a) => { if (!a.el.isConnected) live.delete(a); else a.frame(now); });
+    live.forEach((a) => { if (!a.el.isConnected) live.delete(a); else if (!a.off) a.frame(now); else a.last = now; });
     if (live.size) requestAnimationFrame(loop); else rafOn = false;
   }
 
+  // the small pictures of a long list (the library has 117) are only drawn while they are near the screen
+  const near = typeof IntersectionObserver === 'function' ? new IntersectionObserver((es) => es.forEach((e) => { const a = e.target.fpAnim; if (a) a.off = !e.isIntersecting; }), { rootMargin: '150px' }) : null;
   class Animator {
     constructor(el, view, opts) {
       this.el = el; this.view = view; this.opts = opts || {};
@@ -417,12 +420,13 @@
       if (w > 300) { x0 = 0; y0 = 0; w = 300; h = 260; }
       this.vb = this.mini ? { x: x0 + w * 0.04, y: y0, w: w * 0.92, h } : { x: x0, y: y0, w, h };
       el.innerHTML = '';
+      if (this.mini && near) { el.fpAnim = this; this.off = true; near.observe(el); }
       live.add(this);
       if (!rafOn) { rafOn = true; requestAnimationFrame(loop); }
     }
     setSpeed(s) { this.speed = s; }
     toggle() { this.playing = !this.playing; return this.playing; }
-    destroy() { live.delete(this); }
+    destroy() { live.delete(this); if (this.mini && near) near.unobserve(this.el); }
     frame(now) {
       const dt = (now - this.last) / 1000; this.last = now;
       if (this.playing) this.acc += dt * this.speed;
@@ -437,7 +441,7 @@
       s += props(this.view.scene || [], J, this.front, 'front');
       s += `<g filter="url(#glow)">${hotZones(J, this.view.hot || [], this.front, pulse)}</g>`;
       VB = this.vb;
-      if (!this.mini) s += guides(this.view, J, this.front, this.paths);
+      if (!this.mini) s += guides(this.opts.quiet ? Object.assign({}, this.view, { quietLabels: true }) : this.view, J, this.front, this.paths);
       const v = this.vb;
       this.el.innerHTML = `<svg viewBox="${f1(v.x)} ${f1(v.y)} ${f1(v.w)} ${f1(v.h)}" preserveAspectRatio="xMidYMid meet">${s}</svg>`;
       if (st.stepIdx !== this.lastStep) { this.lastStep = st.stepIdx; if (this.onStep) this.onStep(st.step, this.tl.steps, st.stepIdx); }

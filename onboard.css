@@ -280,8 +280,10 @@
 .fpn .fpf-chips { margin-top: 0; }
 .fpn-days { display: grid !important; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px !important; }
 .fpn-days .fpf-chip { padding: 0; min-width: 0; font-size: 13px; }
+@media (min-width: 351px) and (max-width: 430px) { .fpn-days { margin: 0 -15px; gap: 2px !important; } }
 .fpn-own input { width: 100%; min-width: 0; box-sizing: border-box; }
 .fpn input[type=date] { min-height: 48px; border-radius: var(--radius-md); border: 1px solid var(--line2); background: var(--field); color: var(--text); font-family: inherit; font-size: 16px; padding: 0 12px; -webkit-appearance: none; appearance: none; color-scheme: light dark; }
 @media (max-width: 430px) { .fpn-own { grid-template-columns: 1fr; gap: 0; } }
 @media (max-width: 350px) { .fpn-days { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.fpn-update { position: sticky; bottom: calc(60px + var(--safe-b)); z-index: 5; padding: 14px 0; background: linear-gradient(to top, var(--page) 70%, transparent); }
+.fpn-update { position: sticky; bottom: calc(88px + var(--safe-b)); z-index: 19; margin-top: 16px; padding: 8px; border-radius: 34px; background: var(--glass); box-shadow: var(--rim), var(--shadow-2); -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .fpn-update { background: var(--glass-solid); } }

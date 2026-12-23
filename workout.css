@@ -25,7 +25,7 @@
 .fp-note { margin: 10px 0 0; font-size: var(--fs-small); color: var(--mute); line-height: 1.45; }
 .fp-note-bad { color: var(--text); background: color-mix(in srgb, var(--bad) 12%, var(--panel)); border-radius: 18px; padding: 13px 16px; }
 .fp-bad { color: var(--bad); }
-.fp-link { appearance: none; background: none; border: 0; padding: 0; font: inherit; font-size: var(--fs-small); font-weight: 600; color: var(--acc); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; cursor: pointer; }
+.fp-link { appearance: none; background: none; border: 0; padding: 0; font: inherit; font-size: var(--fs-small); font-weight: 600; color: var(--acc); text-decoration: none; min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; cursor: pointer; }
 .fp-textbtn { appearance: none; background: none; border: 0; padding: 0 12px; font: inherit; font-size: 15px; font-weight: 600; color: var(--mute); text-decoration: none; min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 /* quiet text actions under Today's rows, lined up with the page edge */
 .fp-after { display: flex; flex-direction: column; align-items: flex-start; margin: 8px 0 0 -12px; }
@@ -86,18 +86,22 @@ a.fp-row > .fp-meta { max-width: 44%; white-space: normal; text-align: right; li
 .fp-quiet em.fp-due { font-style: normal; font-weight: 600; color: var(--acc); }
 .fp-rows + .fp-quiet, .fp-gap + .fp-quiet { margin-top: 14px; }
 /* "Train something else today": the same quiet row as a button, right under the first one */
-.fp-mixrow { appearance: none; width: 100%; background: none; border-left: 0; border-right: 0; font: inherit; text-align: left; cursor: pointer; }
-.fp-quiet + .fp-mixrow { margin-top: 0; border-top: 0; }
+.fp-mixrow { appearance: none; width: 100%; border: 0; font: inherit; text-align: left; cursor: pointer; }
+.fp-quiet + .fp-mixrow { margin-top: 10px; }
 .fp-goal { margin-top: 14px; }
 .fp-goal + .fp-textbtn { margin-left: -12px; }
 #modal .box .fpf-chips + h3, #modal .box .small + h3 { margin-top: 18px; }
 /* the sheet: title with an X, the answers, and the workout with its Start button pinned at the bottom */
 .fp-mixtop { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .fp-mixtop .fp-ic { margin: -10px -12px 0 0; }
+.fp-mixkit .fp-link { min-width: 44px; justify-content: flex-end; }
 .fp-mixkit { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-top: 8px; font-size: 15px; }
 [data-mx-chips] { padding-bottom: 4px; }
 [data-mx-notes] .fp-note { margin-top: 12px; }
-.fp-mixfoot { position: sticky; bottom: -24px; z-index: 2; margin: 18px -24px -24px; padding: 14px 24px 20px; background: var(--bg2); border-top: 1px solid var(--line); }
+.fp-mixfoot { position: sticky; bottom: -20px; z-index: 2; margin: 18px -20px -20px; padding: 14px 20px 20px; background: var(--glass-solid); box-shadow: 0 -1px 0 var(--line); }
+.fp-mixfoot .fp-label { color: var(--text); }
+/* a short phone keeps room for the answers: the list of moves folds to two lines */
+@media (max-height: 700px) { .fp-mixfoot .fp-note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } }
 .fp-mixfoot .fp-note { margin: 4px 0 0; }
 .fp-mixfoot .fp-mixline { color: var(--text); }
 .fp-mixfoot .btn { margin-top: 10px; }
@@ -371,7 +375,7 @@ body.fp-exmode .fp-exlog + .fp-exfoot, body.fp-exmode .fp-more + .fp-exfoot { ma
 .fp-chip .ico { width: 15px; height: 15px; color: var(--acc); }
 .fp-chip:active { transform: scale(.95); }
 .fp-chip:focus-visible, .fp-formbtn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
-.fp-formbtn { position: absolute; right: 12px; top: 12px; min-height: 44px; padding: 0 15px 0 12px; display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: var(--radius-pill); font: inherit; font-size: 14px; font-weight: 600; color: #F5F8F9; background: rgba(15, 20, 24, 0.55); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); cursor: pointer; }
+.fp-formbtn { position: absolute; right: 12px; bottom: 12px; min-height: 44px; padding: 0 15px 0 12px; display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: var(--radius-pill); font: inherit; font-size: 14px; font-weight: 600; color: #F5F8F9; background: rgba(15, 20, 24, 0.55); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); cursor: pointer; }
 .fp-formbtn .ico { width: 18px; height: 18px; }
 #modal .fp-cues + h3 { margin-top: 18px; }
 #modal .fp-cues ~ h3 + p { margin-top: 4px; }
