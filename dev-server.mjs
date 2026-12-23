@@ -149,7 +149,8 @@ function serveStatic(req, res, pathname) {
 }
 
 const server = createServer(async (req, res) => {
-  const url = new URL(req.url || '/', 'http://localhost');
+  let url;
+  try { url = new URL(req.url || '/', 'http://localhost'); } catch { return sendText(res, 400, 'Bad address'); } // for example '//'
   const started = Date.now();
   if (Object.hasOwn(API_REWRITES, url.pathname)) {
     url.pathname = API_REWRITES[url.pathname];

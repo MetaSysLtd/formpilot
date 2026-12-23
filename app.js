@@ -1412,12 +1412,12 @@
       ${Object.entries(FP.caps).map(([k, c]) => { const [nm, more] = String(c.label).split(' ('); return `<div class="fp-set"><label for="cap-${k}">${esc(nm)}${more ? `<small>${esc(more.replace(')', '').replace('=', 'means'))}</small>` : ''}</label><span class="fp-capin"><input type="number" inputmode="decimal" step="${u === 'lb' ? 5 : 2.5}" id="cap-${k}" data-cap="${k}" value="${esc(fromKg(st.caps[k]) || 0)}">${u} max</span></div>`; }).join('')}
       </div>
       ${sLabel('Your data', 'data')}
-      <div class="grid2"><button type="button" class="btn" data-act="export">Export</button><label class="btn" style="cursor:pointer">Import<input type="file" accept="application/json,.json" id="imp" hidden></label></div>
+      <div class="grid2"><button type="button" class="btn" data-act="export">Export backup</button><label class="btn" style="cursor:pointer">Import<input type="file" accept="application/json,.json" id="imp" hidden></label></div>
       ${tryMod('FPAccount', (A) => A.hasPreviousData(), false) ? '<button class="btn sm block" style="margin-top:8px" data-act="restorePrev">Go back to the data from before the last import</button>' : ''}
       ${staticEdition() ? '' : `<label class="f" for="movecode">Moving from the old FormPilot address? Paste your move code</label>
       <div class="row" style="gap:6px"><input type="text" id="movecode" class="grow" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="128" placeholder="Move code"><button class="btn sm" data-act="movecode">Bring over</button></div>`}
       <button type="button" class="fp-textbtn fp-danger" data-act="reset">Erase all data on this phone</button>
-      ${tryMod('FPPlay', (P) => P.isTwa(), false) ? '' : `<details class="fp-more"><summary>Install on iPhone</summary><ol class="small" style="padding-left:18px;margin:0 0 8px"><li>Open this page in <b>Safari</b>.</li><li>Tap <b>Share</b>.</li><li>Choose <b>Add to Home Screen</b>.</li></ol></details>`}
+      ${tryMod('FPPlay', (P) => P.isTwa(), false) ? '' : `<details class="fp-more"><summary>Install on iPhone</summary><ol class="small" style="padding-left:18px;margin:0 0 8px"><li>Open this page in <b>Safari</b>.</li><li>Tap <b>Share</b>.</li><li>Choose <b>Add to Home Screen</b>.</li></ol><p class="small" style="margin:0 0 8px">Do this before you start training. The home screen app keeps its own data. Already logged workouts in Safari? Tap <b>Export backup</b> here first, then open the home screen app, tap <b>I already use FormPilot</b> and restore that file.</p></details>`}
       <p class="small mute fp-foot-links">Not medical advice. FormPilot by MetaSys Solutions LLC<br><a href="#/support">Help</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p>`;
   }
   // The Admin tile shows only when the server confirms this account is an admin (checked once per account
@@ -1826,9 +1826,10 @@
   let onboardWaited = false;
   function onboarding() {
     if (S.onboarded) { tryMod('FPProfile', (P) => P.ensureProfileForExisting(), null); return; }
-    // Bringing workouts over or signing in: do not cover that screen with the quiz. Ask again once
-    // the person leaves it (an import reloads the app with the imported data anyway).
-    const busyScreen = () => /^#\/(import|account)\b/.test(location.hash || '');
+    // Some screens must open for a first-time visitor without the quiz on top: help, prices, sign-in, import,
+    // settings and the exercise library (the public pages link to them). Ask again once the person goes to a
+    // screen that needs a plan, such as Today or Plan.
+    const busyScreen = () => tryMod('FPProfile', (P) => P.opensBeforeSetup(location.hash), false);
     if (busyScreen()) {
       const again = () => { if (busyScreen()) return; window.removeEventListener('hashchange', again); onboarding(); };
       window.addEventListener('hashchange', again);

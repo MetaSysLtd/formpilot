@@ -729,6 +729,10 @@
     return true;
   }
 
+  /** Screens a person can open before the first run: help, prices, sign-in, import, settings, and the exercise
+   * library with its previews. Everything else needs the plan the first run makes. */
+  const opensBeforeSetup = (hash) => /^#\/((import|account|support|pro|settings|lib)\b|ex\/[^/]+\/v(\?|$))/.test(hash || '');
+
   // Back from "I already use FormPilot" without a backup or the cloud copy: show the first run again once the
   // person leaves the sign-in, import or settings screen.
   function stopWatch() {
@@ -741,7 +745,7 @@
     const check = () => {
       const S = state();
       if (!S || S.onboarded === true) { stopWatch(); return; }
-      if (/^#\/(import|account|settings)\b/.test(window.location.hash || '')) return;
+      if (opensBeforeSetup(window.location.hash)) return;
       const A = accountMod();
       let signedIn = false;
       try { signedIn = !!(A && typeof A.user === 'function' && A.user()); } catch (e) { signedIn = false; }
@@ -769,6 +773,7 @@
     if (!lsSet(HOME_SHEET_KEY, '1')) return false;
     openModal(`<div class="fpo fpo-hs"><div class="fpo-grab" aria-hidden="true"></div><h2 id="fpo-hs-t">Keep FormPilot handy</h2>
       <div class="fpo-hs-steps"><div><span class="fpo-sic">${svg('share')}</span><span>Tap Share</span></div><div><span class="fpo-sic">${svg('plusSq')}</span><span>Add to Home Screen</span></div></div>
+      <p class="fpo-hs-note">The home screen app keeps its own data. Add it before your first workout and set it up there. To move workouts later, use Export backup in Settings.</p>
       <button type="button" class="fpo-cta" data-hs="ok">Got it</button></div>`, (mm) => {
       const b = (mm.querySelector && mm.querySelector('.box')) || mm;
       if (b.classList) b.classList.add('fpo-hs-box');
@@ -1034,7 +1039,7 @@
   window.FPProfile = {
     get, set, limits, units, fmtW, fromKg, toKg, capsActive,
     recommend, recommendWhy, templateInfo,
-    onboardingQuiz, ensureProfileForExisting, maybeHomeSheet,
+    onboardingQuiz, opensBeforeSetup, ensureProfileForExisting, maybeHomeSheet,
     viewProfile, mountProfile,
     sanitize, fmtHeight, toCm,
     LIMITS: LIMITS.map(([key, label, info]) => ({ key, label, info })),

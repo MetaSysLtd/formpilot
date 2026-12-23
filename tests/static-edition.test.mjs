@@ -37,14 +37,14 @@ function stub() {
 }
 
 /** Load the whole app like index.html does. Returns the window, the fetch log and helpers. */
-function boot({ host = LEGACY, state = null, newHomeLive, ls = {} } = {}) {
+function boot({ host = LEGACY, state = null, newHomeLive, ls = {}, hash = '#/' } = {}) {
   const store = new Map(Object.entries(ls));
   if (state) store.set('formpilot.v1', JSON.stringify(state));
   const fetches = [];
   const els = new Map();
   // the demo stage draws on a real canvas or video element: leave it out, like a page without one
   const el = (sel) => { if (sel === '#stage') return null; if (!els.has(sel)) els.set(sel, stub()); return els.get(sel); };
-  const clicks = [];
+  const clicks = [], hashFns = new Set();
   const document = {
     querySelector: (sel) => el(sel),
     querySelectorAll: () => [],
@@ -55,7 +55,7 @@ function boot({ host = LEGACY, state = null, newHomeLive, ls = {} } = {}) {
     documentElement: stub(), body: stub(), head: stub(), referrer: '', activeElement: null, visibilityState: 'visible',
   };
   const location = {
-    hostname: host, protocol: 'https:', search: '', pathname: host === LEGACY ? '/formpilot/' : '/', hash: '#/', href: `https://${host}/`,
+    hostname: host, protocol: 'https:', search: '', pathname: host === LEGACY ? '/formpilot/' : '/', hash, href: `https://${host}/`,
     reload() {}, assign(u) { this.href = u; }, replace() {},
   };
   const window = {
@@ -64,7 +64,7 @@ function boot({ host = LEGACY, state = null, newHomeLive, ls = {} } = {}) {
     navigator: { onLine: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', standalone: true },
     location, document, history: { length: 1, replaceState() {}, back() {} },
     matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }),
-    addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, scrollTo() {}, scrollY: 0,
+    addEventListener(type, fn) { if (type === 'hashchange') hashFns.add(fn); }, removeEventListener(type, fn) { hashFns.delete(fn); }, dispatchEvent() {}, scrollTo() {}, scrollY: 0,
     requestAnimationFrame: () => 0, cancelAnimationFrame() {}, performance: { now: () => Date.now() },
     fetch: async (url, init) => {
       fetches.push({ url: String(url), method: (init && init.method) || 'GET' });
@@ -81,9 +81,10 @@ function boot({ host = LEGACY, state = null, newHomeLive, ls = {} } = {}) {
     if (f === 'config.js' && newHomeLive !== undefined) window.FP_CONFIG.newHomeLive = newHomeLive;
   }
   const render = (hash) => { location.hash = hash; window.FPApp.route(); return String(el('#app').innerHTML); };
+  const visit = (h) => { location.hash = h; [...hashFns].forEach((fn) => fn()); return String(el('#app').innerHTML); };
   const click = (target) => clicks.forEach((fn) => fn({ target: { closest: (s) => (s === '[data-fpa="migrate"]' ? target : null) }, preventDefault() {} }));
   const modalHtml = () => String(el('#modal').innerHTML) + String(el('#modal').querySelector('.box').innerHTML);
-  return { window, fetches, render, modalHtml, click, store };
+  return { window, fetches, render, visit, modalHtml, click, store };
 }
 const settle = () => new Promise((r) => setTimeout(r, 30));
 
@@ -300,5 +301,26 @@ describe('public pages (welcome, privacy, terms, delete-account)', () => {
       assert.deepEqual(page({ ...opts, file: 'welcome.html' }).replaced, []);
       assert.equal(p.session.get('formpilot.twa'), undefined);
     }
+  });
+});
+
+describe('a first-time visitor opens a link from the public pages', () => {
+  const FIRST_RUN = /fpo-welcome/;
+  const LINKS = { '#/support': /Help and support/, '#/pro': /Pro/, '#/lib': /Exercise library/, '#/ex/goblet_squat/v': /Goblet squat/i, '#/settings': /Settings/, '#/account': /account/i };
+  for (const host of [LEGACY, 'formpilot.metasysltd.com']) {
+    for (const [hash, shows] of Object.entries(LINKS)) {
+      test(`${host} ${hash}: the screen shows, and the first run waits for Today`, () => {
+        const a = boot({ host, hash });
+        assert.match(a.visit(hash), shows);
+        assert.doesNotMatch(a.modalHtml(), FIRST_RUN);
+        a.visit('#/settings'); // the Back button of these screens
+        assert.doesNotMatch(a.modalHtml(), FIRST_RUN);
+        a.visit('#/');
+        assert.match(a.modalHtml(), FIRST_RUN);
+      });
+    }
+  }
+  test('Today and Plan still start with the first run', () => {
+    for (const hash of ['', '#/', '#/plan', '#/go']) assert.match(boot({ hash }).modalHtml(), FIRST_RUN, hash);
   });
 });
