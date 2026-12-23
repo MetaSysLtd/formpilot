@@ -100,6 +100,7 @@ a.fp-row > .fp-meta { max-width: 44%; white-space: normal; text-align: right; li
 [data-mx-notes] .fp-note { margin-top: 12px; }
 .fp-mixfoot { position: sticky; bottom: -20px; z-index: 2; margin: 18px -20px -20px; padding: 14px 20px 20px; background: var(--glass-solid); box-shadow: 0 -1px 0 var(--line); }
 .fp-mixfoot .fp-label { color: var(--text); }
+@media (max-height: 480px) { .fp-mixfoot { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 16px; padding: 10px 20px 14px; } .fp-mixfoot .fp-note { display: none !important; } .fp-mixfoot .btn { grid-column: 2; grid-row: 1 / span 2; width: auto; margin: 0; } .fp-mixfoot .btn:nth-last-child(1):nth-child(3) { min-width: 220px; } }
 /* a short phone keeps room for the answers: the list of moves folds to two lines */
 @media (max-height: 700px) { .fp-mixfoot .fp-note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } }
 .fp-mixfoot .fp-note { margin: 4px 0 0; }
