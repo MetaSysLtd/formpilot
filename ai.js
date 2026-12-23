@@ -550,7 +550,7 @@
       const x = XX[id], e = names[id];
       const inc = numIn(x.inc, 0.5, 20);
       const capV = capsOn && x.cap && Number.isFinite(Number(capVals[x.cap])) ? Math.min(1000, Math.max(0, Number(capVals[x.cap]))) : null;
-      return { id, name: e.name, group: e.group, ok: e.ok, inc: inc === null ? 2.5 : inc, cap: capV, fixedSets: !!x.fixedSets, usesWeight: x.start !== null && x.start !== undefined };
+      return { id, name: e.name, group: e.group, ok: e.ok, inc: inc === null ? 2.5 : inc, cap: capV, fixedSets: !!x.fixedSets, usesWeight: x.start !== null && x.start !== undefined, timed: x.type === 'time' };
     });
     const known = {}; ex.forEach((e) => { known[e.id] = 1; });
     plan.forEach((d) => { d.items = d.items.filter((it) => known[it.ex]); if (!d.items.length) d.rest = true; });

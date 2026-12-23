@@ -310,7 +310,7 @@
   function buzz(p) { if (navigator.vibrate) navigator.vibrate(p || 60); }
 
   // ---------------- toast / modal / sheet ----------------
-  let toastT, toastAt = 0;
+  let toastT;
   // One place for every message: just above whatever is at the bottom (tab bar, Done button, rest timer, dialog).
   // style.css knows the bars; a sheet or dialog has its own height, so that is measured here.
   function placeToast() {
@@ -318,13 +318,21 @@
     const over = timer ? $('#sheet') : modalOpen() ? $('#modal .box') : null;
     if (over && over.matches && over.matches('.fpo-box')) { el.style.bottom = '118px'; return; }
     const h = over ? Number(over.offsetHeight) || 0 : 0;
-    if (!h) { el.style.bottom = ''; return; }
+    if (!h) {
+      // the set screen: over the lower edge of the demo picture, never on the numbers it may be about
+      const pic = $('.fp-go-set .fp-go-panel'), at = pic && pic.getBoundingClientRect ? Number(pic.getBoundingClientRect().bottom) || 0 : 0;
+      el.style.bottom = at > 90 && at < window.innerHeight - 90 ? `${Math.round(window.innerHeight - at + 8)}px` : '';
+      return;
+    }
     const room = window.innerHeight - h, low = timer || window.innerWidth < 680 ? h + 20 : room / 2 + h + 10;
     el.style.bottom = `${Math.max(12, Math.min(low, window.innerHeight - 76))}px`;
   }
-  // a message about the last screen does not follow to the next one (one shown just before the change belongs to it)
-  function clearToast() { if (Date.now() - toastAt > 700) { clearTimeout(toastT); $('#toast').hidden = true; } }
-  function toast(t) { placeToast(); toastAt = Date.now(); const el = $('#toast'), ok = / ✓$/.test(t); el.textContent = ok ? t.slice(0, -2) : t; if (el.classList) el.classList.toggle('ok', ok); el.hidden = true; void el.offsetWidth; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (el.hidden = true), 2600); }
+  // A message about the last screen does not follow to the next one. One raised by the same tap that changes the
+  // screen ("Workout saved") belongs to the next: by the end of that tap the address is already the new one.
+  let toastHash = null, toastTravels = false;
+  function clearToast() { const keep = toastTravels || toastHash === null || toastHash === location.hash; toastTravels = false; if (!keep) { clearTimeout(toastT); $('#toast').hidden = true; } }
+  /** travels: the screen change this message belongs to comes a moment later (history.back). */
+  function toast(t, travels) { placeToast(); toastHash = null; toastTravels = travels === true; Promise.resolve().then(() => { toastHash = location.hash; }); const el = $('#toast'), ok = / ✓$/.test(t); el.textContent = ok ? t.slice(0, -2) : t; if (el.classList) el.classList.toggle('ok', ok); el.hidden = true; void el.offsetWidth; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (el.hidden = true), 2600); }
   // A double tap must not answer a sheet the person has not read yet: Done, then "Hard" as the sheet slides in under
   // the finger. For a moment after a dialog or the timer sheet opens, taps on it do nothing (on the backdrop a little
   // longer, since a tap there closes it). Event times count, so a slow phone is covered too.
@@ -1012,7 +1020,7 @@
     const timed = ex.type === 'time' || cardio;
     const tsecs = cardio ? Number(G.r) * 60 : Number(G.r);
     h += `<div class="fp-go-panel"><div class="fp-go-stage" id="gstage"></div><span class="fp-clock" id="gclock">0:00</span>
-      ${timed && !complete ? `<button type="button" class="fp-panel-btn" data-act="gotimer" aria-label="Start the ${cardio ? 'cardio' : 'hold'} timer">${I.play}${cardio ? `${esc(G.r)} min` : `${esc(G.r)} s`}</button>` : ''}<button type="button" class="fp-formbtn" data-act="goform">${I.info}Form</button></div>`;
+      ${timed && !complete ? `<button type="button" class="fp-panel-btn" data-act="gotimer" aria-label="Start the ${cardio ? 'cardio' : 'hold'} timer">${I.play}<span id="gsecs">${esc(G.r)}</span> ${cardio ? 'min' : 's'}</button>` : ''}<button type="button" class="fp-formbtn" data-act="goform">${I.info}Form</button></div>`;
     const title = stopped ? 'Stopped' : complete ? 'All sets done' : cardio ? 'Cardio' : `Set ${logged + 1} of ${n}`;
     h += `<div class="fp-go-meta"><span class="fp-go-set-t">${title}${nameNote(ex) ? `<small>${esc(nameNote(ex).charAt(0).toUpperCase() + nameNote(ex).slice(1))}</small>` : ''}</span><button type="button" class="fp-go-exn" data-act="gojump">Exercise ${i + 1} of ${m.items.length}</button></div>`;
     // filled: logged. Outlined: the set you are on.
@@ -1073,7 +1081,7 @@
     let h = `<div class="fp-go fp-go-end">${goTop(m.light ? 'Recovery day' : m.D.name)}<div class="fp-end-mark">${I.check}</div>
       <h1 class="fp-h1">${s.done ? (lifts ? 'Workout done' : 'Day done') : lifts && all ? 'Nice work' : 'Finish for today?'}</h1>
       ${lifts ? `<p class="fp-note">${doneN} of ${m.items.length} exercises done</p>` : ''}
-      <div class="tiles fp-end-tiles">${lifts ? `<div class="tile"><b>${setsLogged(s)}</b><span>sets logged</span></div>${volumeOf(s) ? `<div class="tile"><b>${Math.round(wv(volumeOf(s))).toLocaleString()}</b><span>${units()} moved</span></div>` : ''}` : ''}
+      <div class="tiles fp-end-tiles">${lifts ? `<div class="tile"><b>${setsLogged(s)}</b><span>${setsLogged(s) === 1 ? 'set' : 'sets'} logged</span></div>${volumeOf(s) ? `<div class="tile"><b>${Math.round(wv(volumeOf(s))).toLocaleString()}</b><span>${units()} moved</span></div>` : ''}` : ''}
       <div class="tile"><b>${streak()}</b><span>day streak</span></div>${lifts ? (mins ? `<div class="tile"><b>${mins} min</b><span>first to last set</span></div>` : '') : `<div class="tile"><b>${Math.round(progressOf(m) * 100)}%</b><span>of today's plan</span></div>`}</div>`;
     const coolLeft = m.cool && m.cool.items.some((_, i) => !s.checks['k' + i]);
     if ((m.cardio && !s.checks.cardio) || coolLeft) h += `<a class="fp-quiet" href="#/extras"><span class="grow"><b>${m.cardio && !s.checks.cardio ? 'Cardio and cool-down' : 'Cool-down'}</b><span>${m.cardio && !s.checks.cardio ? `${esc(X[m.cardio.ex].name)} · ${m.cardio.minutes} min` : `${esc(m.cool.name)}${m.cool.mins ? ` · ${m.cool.mins} min` : ''}`}</span></span>${I.chev}</a>`;
@@ -1111,7 +1119,7 @@
     const tick = () => { const sec = Math.max(0, Math.floor((Date.now() - t0) / 1000)); if (clock) clock.textContent = `${Math.floor(sec / 60)}:${pad(sec % 60)}`; };
     tick(); const iv = setInterval(tick, 1000); anims.push({ destroy() { clearInterval(iv); } });
     // the number keeps its own width (a hidden twin sizes the box), so the unit sits right next to it
-    const fit = (inp) => { const tw = inp && inp.previousElementSibling; if (tw) tw.textContent = String(inp.value || '') || '0'; };
+    const fit = (inp) => { const tw = inp && inp.previousElementSibling; if (tw) tw.textContent = String(inp.value || '') || '0'; if (inp && inp.dataset.gf === 'r') timerLabel(inp.value); };
     $$('[data-gf]').forEach((inp) => { fit(inp); inp.oninput = () => { if (inp.dataset.gf === 'w') G.wd = inp.value; else G.r = inp.value; fit(inp); }; });
     $$('[data-gstep]').forEach((b) => (b.onclick = () => { goStep(b.dataset.gstep, Number(b.dataset.d)); const inp = $(`[data-gf=${b.dataset.gstep}]`); if (inp) { inp.value = b.dataset.gstep === 'w' ? G.wd : G.r; fit(inp); } }));
   }
@@ -1126,12 +1134,13 @@
   function goDone(presetE) {
     if (!G) return;
     const exId = G.exId, ex = X[exId], i = G.i, s = session();
+    if (noWeight(ex, G.wd)) return askNumber('w', 'Enter the weight, or 0 for none');
     const m = todayModel(), item = m.items[i] && m.items[i].ex === exId ? m.items[i] : m.items.find((x) => x.ex === exId) || null;
     let w = usesWeight(ex) && !isCardio(ex) ? Math.max(0, toKg(G.wd || 0) || 0) : 0;
     const r = Math.max(0, Number(String(G.r || 0).replace(',', '.')) || 0);
     const cap = capFor(ex);
-    if (cap !== null && cap !== undefined && w > cap) { w = cap; toast(`Capped at ${capText(cap)} for safety.`); }
-    if (!r) return toast(isCardio(ex) ? 'Enter minutes first' : 'Enter reps first');
+    if (cap !== null && cap !== undefined && w > cap) { w = cap; G.wd = fromKg(cap) || 0; showNumber('w', G.wd); toast(`Capped at ${capText(cap)} for safety.`); }
+    if (!r) return askNumber('r', isCardio(ex) ? 'Enter minutes first' : ex.type === 'time' ? 'Enter seconds first' : 'Enter reps first');
     if (isCardio(ex)) { checkNumbers(exId, 0, r, () => { logCardio(s, exId, r); toast('Cardio logged ✓'); goAfterExercise(m, i, ex, false); }); return; }
     const commit = (e) => {
       logSet(s, exId, { w, r, e, t: Date.now() }, 0);
@@ -1435,9 +1444,15 @@
   }
 
   // ---------------- PROGRESS ----------------
+  // Charts are drawn at the width they are shown at, so their labels stay the size of the text around them.
+  // Turning the phone does not redraw the page, so a chart never grows far past the width it was drawn for.
+  function chartW(half) {
+    const w = Math.min(640, Number(window.innerWidth) || 390) - 72; // page and panel padding
+    return Math.max(248, half && w >= 540 ? Math.floor((w - 20) / 2) : w);
+  }
   function lineChart(pts, opts) {
     opts = opts || {};
-    const W = 320, H = opts.h || 150, P = { l: 30, r: 10, t: 12, b: 22 };
+    const W = chartW(opts.half), H = opts.h || 150, P = { l: 34, r: 10, t: 12, b: 22 };
     if (!pts.length) return `<div class="mute small">No data yet.</div>`;
     const ys = pts.map((p) => p.y);
     let lo = Math.min(...ys), hi = Math.max(...ys); if (lo === hi) { lo -= 1; hi += 1; }
@@ -1446,15 +1461,15 @@
     const Y = (v) => P.t + (1 - (v - lo) / (hi - lo)) * (H - P.t - P.b);
     const path = pts.map((p, i) => `${i ? 'L' : 'M'}${X2(i).toFixed(1)},${Y(p.y).toFixed(1)}`).join('');
     const ticks = [lo + pad2, (lo + hi) / 2, hi - pad2];
-    return `<div class="chart"><svg viewBox="0 0 ${W} ${H}">${ticks.map((t) => `<line class="ax" x1="${P.l}" x2="${W - P.r}" y1="${Y(t)}" y2="${Y(t)}"/><text x="2" y="${Y(t) + 3}">${Math.round(t * 10) / 10}</text>`).join('')}
+    return `<div class="chart"><svg style="max-width:${Math.round(W * 1.2)}px" viewBox="0 0 ${W} ${H}">${ticks.map((t) => `<line class="ax" x1="${P.l}" x2="${W - P.r}" y1="${Y(t)}" y2="${Y(t)}"/><text x="2" y="${Y(t) + 3}">${Math.round(t * 10) / 10}</text>`).join('')}
       <path class="ln" d="${path}"/>${pts.map((p, i) => `<circle class="dot" cx="${X2(i)}" cy="${Y(p.y)}" r="3"/>`).join('')}
       ${pts.length > 1 ? `<text x="${P.l}" y="${H - 6}">${esc(pts[0].x)}</text><text x="${W - P.r}" y="${H - 6}" text-anchor="end">${esc(pts[pts.length - 1].x)}</text>` : `<text x="${X2(0)}" y="${H - 6}" text-anchor="middle">${esc(pts[0].x)}</text>`}</svg></div>`;
   }
   function barChart(pts) {
-    const W = 320, H = 140, P = { l: 6, r: 6, t: 14, b: 22 };
+    const W = chartW(), H = 140, P = { l: 6, r: 6, t: 14, b: 22 };
     const hi = Math.max(1, ...pts.map((p) => p.y));
-    const bw = (W - P.l - P.r) / pts.length;
-    return `<div class="chart"><svg viewBox="0 0 ${W} ${H}">${pts.map((p, i) => { const h = (p.y / hi) * (H - P.t - P.b); return `<rect class="bar" x="${P.l + i * bw + 4}" y="${H - P.b - h}" width="${bw - 8}" height="${Math.max(h, 1)}" rx="4" opacity="${i === pts.length - 1 ? 1 : 0.55}"/><text x="${P.l + i * bw + bw / 2}" y="${H - 8}" text-anchor="middle">${esc(p.x)}</text>${p.y ? `<text x="${P.l + i * bw + bw / 2}" y="${H - P.b - h - 3}" text-anchor="middle">${p.y >= 1000 ? (p.y / 1000).toFixed(1) + 'k' : Math.round(p.y)}</text>` : ''}`; }).join('')}</svg></div>`;
+    const bw = (W - P.l - P.r) / pts.length, bar = Math.min(bw - 8, 44);
+    return `<div class="chart"><svg style="max-width:${Math.round(W * 1.2)}px" viewBox="0 0 ${W} ${H}">${pts.map((p, i) => { const h = (p.y / hi) * (H - P.t - P.b); return `<rect class="bar" x="${P.l + i * bw + (bw - bar) / 2}" y="${H - P.b - h}" width="${bar}" height="${Math.max(h, 1)}" rx="4" opacity="${i === pts.length - 1 ? 1 : 0.55}"/><text x="${P.l + i * bw + bw / 2}" y="${H - 8}" text-anchor="middle">${esc(p.x)}</text>${p.y ? `<text x="${P.l + i * bw + bw / 2}" y="${H - P.b - h - 3}" text-anchor="middle">${p.y >= 1000 ? (p.y / 1000).toFixed(1) + 'k' : Math.round(p.y)}</text>` : ''}`; }).join('')}</svg></div>`;
   }
   // rest days of the active plan never break the streak; training on one still counts
   function streak() {
@@ -1470,7 +1485,9 @@
     }
     return n;
   }
-  function volumeOf(s) { let v = 0; Object.entries(s.sets || {}).forEach(([id, arr]) => { if (X[id] && !isCardio(X[id])) arr.forEach((x) => (v += (x.w || 0) * (x.r || 0) * (X[id].each ? 2 : 1))); }); return v; }
+  /** Weight times reps, both hands counted. Holds, carries and cardio log time, not reps, so they add nothing. */
+  const exVolume = (ex, sets) => (isCardio(ex) || ex.type === 'time' ? 0 : sets.reduce((a, x) => a + (x.w || 0) * (x.r || 0) * (ex.each ? 2 : 1), 0));
+  function volumeOf(s) { let v = 0; Object.entries(s.sets || {}).forEach(([id, arr]) => { if (X[id]) v += exVolume(X[id], arr); }); return v; }
   // ---- body measurements ----
   const BODY_F = ['weight', 'waist', 'chest', 'arm'];
   const BODY_L = { weight: 'Bodyweight', waist: 'Waist', chest: 'Chest', arm: 'Arm' };
@@ -1544,7 +1561,8 @@
       else {
         exChart = `<div class="small mute">${usesWeight(ex) ? `Heaviest set each workout, ${units()}` : ex.type === 'time' ? 'Longest hold each workout, seconds' : 'Most reps in a set, each workout'}</div>` +
           lineChart(hist.map((hh) => ({ x: shortDate(hh.date), y: usesWeight(ex) ? fromKg(Math.max(...hh.sets.map((x) => x.w || 0))) || 0 : Math.max(...hh.sets.map((x) => x.r || 0)) })));
-        exChart += `<table style="margin-top:8px"><tr><th>Date</th><th>Sets</th><th>Volume (${units()})</th></tr>${hist.slice(-6).reverse().map((hh) => `<tr><td>${niceDate(hh.date)}</td><td>${hh.sets.map((x) => esc((x.w ? fmtW(x.w, { unit: false }) + '×' : '') + x.r) + (x.e === 0 ? '⚠' : '')).join(', ')}</td><td>${Math.round(wv(hh.sets.reduce((a, x) => a + (x.w || 0) * (x.r || 0) * (ex.each ? 2 : 1), 0)))}</td></tr>`).join('')}</table>`;
+        const vol = usesWeight(ex) && ex.type !== 'time';
+        exChart += `<table style="margin-top:8px"><tr><th>Date</th><th>${ex.type === 'time' ? 'Sets (seconds)' : 'Sets'}</th>${vol ? `<th>Volume (${units()})</th>` : ''}</tr>${hist.slice(-6).reverse().map((hh) => `<tr><td>${niceDate(hh.date)}</td><td>${hh.sets.map((x) => esc((x.w ? fmtW(x.w, { unit: false }) + '×' : '') + x.r) + (x.e === 0 ? '⚠' : '')).join(', ')}</td>${vol ? `<td>${Math.round(wv(exVolume(ex, hh.sets))).toLocaleString()}</td>` : ''}</tr>`).join('')}</table>`;
       }
     }
     const older = !pro && keys.some((k) => k < from && attended(S.sessions[k]));
@@ -1566,8 +1584,8 @@
       h += `<div class="card"><div class="grid2"><div><label class="f" for="bw">Bodyweight (${u})</label><input type="number" inputmode="decimal" id="bw" step="0.1"></div><div><label class="f" for="bwaist">Waist (cm)</label><input type="number" inputmode="decimal" id="bwaist" step="0.5"></div>
       <div><label class="f" for="bchest">Chest (cm)</label><input type="number" inputmode="decimal" id="bchest" step="0.5"></div><div><label class="f" for="barm">Arm (cm)</label><input type="number" inputmode="decimal" id="barm" step="0.5"></div></div>
       <button class="btn pri block" style="margin-top:10px" data-act="body">Save today's measurements</button>
-      ${body.length ? `<div style="margin-top:12px" class="small mute">Bodyweight</div>${lineChart(body.filter((b) => b.weight).map((b) => ({ x: shortDate(b.date), y: fromKg(b.weight) || 0 })))}
-      ${body.some((b) => b.waist) ? `<div class="small mute">Waist</div>${lineChart(body.filter((b) => b.waist).map((b) => ({ x: shortDate(b.date), y: b.waist })))}` : ''}
+      ${body.length ? `<div class="fp-charts">${body.some((b) => b.weight) ? `<div><div class="small mute">Bodyweight, ${u}</div>${lineChart(body.filter((b) => b.weight).map((b) => ({ x: shortDate(b.date), y: fromKg(b.weight) || 0 })), { half: true })}</div>` : ''}
+      ${body.some((b) => b.waist) ? `<div><div class="small mute">Waist, cm</div>${lineChart(body.filter((b) => b.waist).map((b) => ({ x: shortDate(b.date), y: b.waist })), { half: true })}</div>` : ''}</div>
       <table class="fp-btable"><tr><th>Date</th><th>${u}</th><th>Waist</th><th>Chest</th><th>Arm</th></tr>${body.slice(-8).reverse().map((b) => `<tr><td><button type="button" class="fp-link" data-bodyrow="${esc(b.date)}" aria-label="Change or delete ${esc(niceDate(b.date))}">${niceDate(b.date)}</button></td><td>${b.weight ? esc(fmtW(b.weight, { unit: false })) : ''}</td><td>${esc(b.waist || '')}</td><td>${esc(b.chest || '')}</td><td>${esc(b.arm || '')}</td></tr>`).join('')}</table><p class="small mute">Tap a date to change or delete it.</p>` : ''}</div>`;
     }
     return h + adSlot('progress');
@@ -1802,6 +1820,19 @@
     if (cap !== null && cap !== undefined && (toKg(v) || 0) > cap + 1e-6) { v = fromKg(cap) || 0; toast(`Safety cap: ${capText(cap)}. Raise it in Settings when ready.`); }
     return v;
   }
+  /** The weight box was cleared: not the same as 0, which means "no weight" and is fine. */
+  const noWeight = (ex, v) => usesWeight(ex) && !isCardio(ex) && typeof v === 'string' && !/\d/.test(v);
+  // a number box on the set screen (data-gf) or the exercise screen (data-mi)
+  const numberBox = (f) => $(`[data-gf=${f}]`) || $(`[data-mi=${f}]`);
+  function askNumber(f, text) { const inp = numberBox(f); if (inp && inp.focus) inp.focus(); toast(text); }
+  /** Show a number the app changed itself, so the screen and the saved set always say the same. */
+  function showNumber(f, v) {
+    const inp = $(`[data-gf=${f}]`); if (!inp) return;
+    inp.value = v; const twin = inp.previousElementSibling; if (twin) twin.textContent = String(v);
+    if (f === 'r') timerLabel(v);
+  }
+  // the timer button on the demo picture counts what the steppers say
+  function timerLabel(v) { const el = $('#gsecs'); if (el) el.textContent = String(Number(v) || 0); }
   /** Save one set into the held session: edit the set with time oldT (found by its time, not its position:
    * a sync may have added sets from the other phone since the screen was drawn), or add a new one. */
   function logSet(s, exId, entry, oldT) {
@@ -1834,18 +1865,19 @@
     if (!exCtx || !X[exCtx.exId]) return;
     const exId = exCtx.exId, item = exCtx.item, ex = X[exId], s = session();
     const wIn = $('[data-mi=w]'), rIn = $('[data-mi=r]');
+    if (wIn && noWeight(ex, wIn.value)) return askNumber('w', 'Enter the weight, or 0 for none');
     let w = wIn && usesWeight(ex) && !isCardio(ex) ? Math.max(0, toKg(wIn.value || 0) || 0) : 0;
     const r = Math.max(0, Number(String((rIn && rIn.value) || 0).replace(',', '.')) || 0);
     const cap = capFor(ex);
-    if (cap !== null && cap !== undefined && w > cap) { w = cap; toast(`Capped at ${capText(cap)} for safety.`); }
-    if (!r) return toast(isCardio(ex) ? 'Enter minutes first' : 'Enter reps first');
+    if (cap !== null && cap !== undefined && w > cap) { w = cap; wIn.value = fromKg(cap) || 0; toast(`Capped at ${capText(cap)} for safety.`); }
+    if (!r) return askNumber('r', isCardio(ex) ? 'Enter minutes first' : ex.type === 'time' ? 'Enter seconds first' : 'Enter reps first');
     if (isCardio(ex)) { checkNumbers(exId, 0, r, () => { logCardio(s, exId, r); toast('Cardio logged ✓'); route(); }); return; }
     const editing = exEdit && exEdit.exId === exId ? exEdit.t : 0, back = !!(editing && exEdit.back);
     checkNumbers(exId, w, r, () => effortSheet((e) => {
       const doneN = logSet(s, exId, { w, r, e, t: Date.now() }, editing);
       exEdit = null;
       const n = planSets(ex, item);
-      if (back) { toast('Set changed ✓'); offGuard(() => window.history.back()); return; }
+      if (back) { toast('Set changed ✓', true); offGuard(() => window.history.back()); return; }
       route();
       if (editing) { toast('Set changed ✓'); return; }
       const rest = () => { if (doneN < n) startTimer(ex.rest || S.settings.rest, 'Rest', { next: `Set ${doneN + 1} of ${n}` }); };
@@ -2008,7 +2040,7 @@
         return;
       }
       const secs = Math.max(5, Number(G.r) || 30);
-      startTimer(secs, `${ex.name} · hold`, { onDone: (got) => { if (G && G.exId === exId) { G.r = got || secs; toast('Time! How hard was it?'); goDone(); } } });
+      startTimer(secs, `${ex.name} · hold`, { onDone: (got) => { if (G && G.exId === exId) { G.r = got || secs; showNumber('r', G.r); toast('Time! How hard was it?'); goDone(); } } });
     },
     // the short form cues, without leaving the set
     goform() {

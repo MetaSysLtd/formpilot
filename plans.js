@@ -330,7 +330,7 @@
       gen: { v: 1, at: now, variant: Math.max(0, toInt(meta.variant)) },
     };
     if (draft && draft.id === key) clearDraft();
-    persist();
+    if (!opts.quiet) persist(); // quiet: the first run saves everything itself, without edit times
     return { ok: true, id: 'custom:' + key, key };
   }
 

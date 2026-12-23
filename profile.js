@@ -292,6 +292,31 @@
     return why;
   }
 
+  /** Is this ready-made plan more than 5 minutes longer than asked, or a different number of days? */
+  function offAnswers(p, t) {
+    if (!t) return false;
+    const mins = Object.keys(t.days || {}).map((k) => t.days[k]).filter((d) => d && !d.rest && d.mins).map((d) => d.mins);
+    return !!(t.daysPerWeek && t.daysPerWeek !== p.daysPerWeek) || (mins.length > 0 && Math.max(...mins) > p.minutes + 5);
+  }
+  /** The program builder's own plan for these answers, when no ready-made plan matches the days and minutes.
+   * null when one does, or for 5 and 6 days (made plans are free up to 4). Same shape as a template. */
+  const FIT = 'fit', FIT_DAYS = 4;
+  let fitMemo = { sig: '', plan: null };
+  function fitPlan(profile, week) {
+    const p = sanitize(profile), G = window.FPProgram;
+    if (!G || typeof G.generate !== 'function' || p.daysPerWeek > FIT_DAYS || !offAnswers(p, templateInfo(recommend(p)))) return null;
+    const sig = JSON.stringify([p, week || 0]);
+    if (fitMemo.sig !== sig) {
+      let plan = null;
+      try {
+        const r = G.generate(p, { week });
+        plan = { id: FIT, name: r.name, days: r.days, daysPerWeek: p.daysPerWeek, equipment: p.equipment, result: r };
+      } catch (e) { if (window.console) console.error('FPProfile fitPlan failed', e); }
+      fitMemo = { sig, plan };
+    }
+    return fitMemo.plan;
+  }
+
   function planChips(t) {
     if (!t) return '';
     const eq = t.equipment === 'dumbbells' ? 'dumbbells' : t.equipment === 'gym' ? 'full gym' : t.equipment;
@@ -407,9 +432,9 @@
     return `${n} × ${reps}${ex.type === 'time' ? ' s' : ex.type === 'perSide' ? ' each side' : ''}`;
   }
   /** The first training day of a template: today's when today is a training day and fromToday is set, else the
-   * first one from Monday. { dow, day, items: [{ name, dose }] } or null. */
+   * first one from Monday (id: a template id, or a plan object). { dow, day, items: [{ name, dose }] } or null. */
   function firstWorkout(id, fromToday) {
-    const t = templateInfo(id);
+    const t = id && typeof id === 'object' ? id : templateInfo(id);
     const X = (window.FP && window.FP.exercises) || {};
     const days = t && t.days;
     if (!days) return null;
@@ -454,10 +479,15 @@
       ['next', 'Next Monday', addDays(mon, 7)],
       ['last', 'Last week', addDays(mon, -7)],
     ];
-    const chosenPlan = () => q.plan || recommend(draft);
+    // the plan made for these answers when the ready-made one has other days or longer sessions
+    const fitted = () => fitPlan(draft, q.start === 'last' ? 2 : 1);
+    const defaultPlan = () => (fitted() ? FIT : recommend(draft));
+    const chosenPlan = () => (q.plan === FIT && !fitted() ? recommend(draft) : q.plan || defaultPlan());
+    const planOf = (id) => (id === FIT ? fitted() : templateInfo(id));
     // the plan can have more days or longer sessions than the answers: say why in one short line
     const fitLine = (t, fw) => {
       if (!t) return '';
+      if (t.id === FIT) return `<div class="fpo-fit">Made for your answers. <button type="button" class="fpo-why" data-q="sheet" data-v="why">Why this plan</button></div>`;
       const more = t.daysPerWeek && draft.daysPerWeek && t.daysPerWeek > draft.daysPerWeek;
       const fewer = t.daysPerWeek && draft.daysPerWeek && t.daysPerWeek < draft.daysPerWeek;
       const longer = fw && fw.day.mins && draft.minutes && fw.day.mins > draft.minutes + 5;
@@ -466,7 +496,6 @@
       const how = more ? `Train the ${draft.daysPerWeek} days you can.` : fewer ? 'Walk or rest on spare days.' : 'Cut it short on busy days.';
       return `<div class="fpo-fit">${esc(why + ' ' + how)}</div>`;
     };
-    const fits = (t, fw) => !fitLine(t, fw);
     let box = null;
 
     // ---- pieces ----
@@ -518,11 +547,16 @@
       6: () => question('When does week 1 start?', '', `<div class="fpo-list" role="radiogroup" aria-labelledby="fpq-title">${STARTS.map(([v, label, k]) =>
         `<button type="button" class="fpo-card row${q.start === v ? ' on' : ''}" role="radio" aria-checked="${q.start === v}" data-q="pick" data-k="start" data-v="${v}"><span class="fpo-ic">${svg('cal')}</span><span class="fpo-lb">${esc(label)}<small>${esc(niceDate(k))}</small></span>${tick(q.start === v)}</button>`).join('')}</div>`),
       7: () => {
-        const id = chosenPlan(), t = templateInfo(id), fw = firstWorkout(id, q.start !== 'next');
+        const id = chosenPlan(), t = planOf(id), fw = firstWorkout(t || id, q.start !== 'next');
+        const rec = templateInfo(recommend(draft)), length = `${draft.daysPerWeek} days, ${draft.minutes} min`;
+        // the other choice, one tap away: the ready-made plan, or the one that fits the answers
+        const other = id === FIT ? (rec ? `<button type="button" class="fpo-link" data-q="plan" data-v="${esc(rec.id)}">Use ${esc(rec.name)}</button>` : '')
+          : !fitLine(t, fw) ? '' : fitted() ? `<button type="button" class="fpo-link" data-q="plan" data-v="${FIT}">Use the plan that fits: ${length}</button>`
+            : `<button type="button" class="fpo-link" data-q="fit">Make one that fits: ${length}</button>`;
         const care = ['back', 'neck', 'knees', 'shoulders'].filter((k) => draft.limits[k]).map((k) => (k === 'back' ? 'back' : k));
         const careText = care.length ? ` for your ${care.length > 1 ? care.slice(0, -1).join(', ') + ' and ' + care[care.length - 1] : care[0]}` : '';
         const when = q.start === 'last' ? 'Week 1 started last week.' : q.start === 'next' ? 'Week 1 starts next Monday.' : 'Week 1 starts this week.';
-        const meta = t ? [t.daysPerWeek ? `${t.daysPerWeek} days a week` : '', equipLabel(t.equipment), t.backFriendly ? 'Back-friendly' : ''].filter(Boolean).join(' · ') : '';
+        const meta = t ? [t.daysPerWeek ? `${t.daysPerWeek} days a week` : '', id === FIT ? `About ${draft.minutes} min` : '', equipLabel(t.equipment), t.backFriendly ? 'Back-friendly' : ''].filter(Boolean).join(' · ') : '';
         return `<div class="fpo-screen fpo-ready">${top(false)}${head('Your plan is ready', `${when} Gentle ramp-up${careText}.`)}
           <div class="fpo-plan">
             <div class="fpo-rowh"><span class="fpo-label">Your plan</span><button type="button" class="fpo-mini" data-q="sheet" data-v="plans">Change</button></div>
@@ -532,7 +566,7 @@
           ${fw ? `<div class="fpo-first">
             <div class="fpo-rowh"><span class="fpo-label">First workout</span><span class="fpo-count">${fw.items.length} exercises${fw.day.mins ? ` · ${fw.day.mins} min` : ''}</span></div>
             <ol class="fpo-exlist">${fw.items.slice(0, 3).map((x, i) => `<li><span class="n">${pad(i + 1)}</span><span class="nm">${esc(x.name)}</span><span class="ds">${esc(x.dose)}</span></li>`).join('')}</ol></div>` : ''}
-          ${fits(t, fw) ? cta('Start training') : `<div class="fpo-foot two"><button type="button" class="fpo-cta" data-q="next">Start training</button><button type="button" class="fpo-link" data-q="fit">Make one that fits: ${draft.daysPerWeek} days, ${draft.minutes} min</button></div>`}</div>`;
+          ${!other ? cta('Start training') : `<div class="fpo-foot two"><button type="button" class="fpo-cta" data-q="next">Start training</button>${other}</div>`}</div>`;
       },
     };
 
@@ -552,16 +586,22 @@
             ? `<div class="fpo-code"><input type="text" id="fpo-code" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="128" placeholder="Move code" aria-label="Move code"><button type="button" class="fpo-mini solid" data-q="code-go">Bring over</button></div>`
             : row('code', 'key', 'Use a move code', 'From the old FormPilot address')}</div>
           <button type="button" class="fpo-link" data-q="close">Back</button>`;
+      } else if (q.sheet === 'why') {
+        const r = (fitted() || {}).result || { why: [], warnings: [] };
+        inner = `<h2 id="fpo-sheet-t" tabindex="-1">Why this plan</h2><ul class="fpo-whys">${r.why.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
+          ${r.warnings.length ? `<h3 class="fpo-whyh">Good to know</h3><ul class="fpo-whys">${r.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
+          <p class="fpo-fine">You can change it any time in Plans.</p>
+          <div class="fpo-sfoot"><button type="button" class="fpo-cta" data-q="close">Got it</button></div>`;
       } else if (q.sheet === 'plans') {
-        const rec = recommend(draft), id = chosenPlan();
-        inner = `<h2 id="fpo-sheet-t" tabindex="-1">Pick a plan</h2><p class="fpo-sheet-p">${esc(recommendWhy(draft, rec))}</p>
-          <div class="fpo-list" role="radiogroup" aria-labelledby="fpo-sheet-t">${templates().map((t) => {
+        const fp = fitted(), rec = defaultPlan(), id = chosenPlan();
+        inner = `<h2 id="fpo-sheet-t" tabindex="-1">Pick a plan</h2><p class="fpo-sheet-p">${esc(fp ? `The first one is made for your answers: ${draft.daysPerWeek} days, about ${draft.minutes} minutes.` : recommendWhy(draft, rec))}</p>
+          <div class="fpo-list" role="radiogroup" aria-labelledby="fpo-sheet-t">${(fp ? [fp] : []).concat(templates()).map((t) => {
             const on = t.id === id;
             const meta = [t.daysPerWeek ? `${t.daysPerWeek} days` : '', equipLabel(t.equipment), t.id === rec ? 'Recommended' : ''].filter(Boolean).join(' · ');
             return `<button type="button" class="fpo-card row slim${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-q="plan" data-v="${esc(t.id)}"><span class="fpo-lb">${esc(t.name)}<small>${esc(meta)}</small></span>${tick(on)}</button>`;
           }).join('')}</div>
           <p class="fpo-fine">Free includes one ready-made plan. You can build your own later in Plans.</p>
-          <button type="button" class="fpo-cta" data-q="close">Done</button>`;
+          <div class="fpo-sfoot"><button type="button" class="fpo-cta" data-q="close">Done</button></div>`;
       }
       return `<div class="fpo-scrim" data-q="close"></div><div class="fpo-sheet" role="dialog" aria-modal="true" aria-labelledby="fpo-sheet-t"><div class="fpo-grab" aria-hidden="true"></div>${inner}</div>`;
     }
@@ -637,7 +677,12 @@
         q.plan = null;
         return render();
       }
-      if (a === 'plan') { q.plan = v === recommend(draft) ? null : v; return render(); }
+      if (a === 'plan') {
+        q.plan = v === defaultPlan() ? null : v;
+        render();
+        if (!q.sheet) { if (box && typeof box.scrollTo === 'function') box.scrollTo(0, 0); focusSel('#fpq-title'); }
+        return;
+      }
       if (a === 'restore') return restoreBackup();
       if (a === 'signin') return leave('#/account');
       if (a === 'code') { q.code = true; render(); return focusSel('#fpo-code'); }
@@ -694,13 +739,20 @@
       const now = 0;
       const profile = sanitize(draft);
       profile._u = now;
-      const planId = 'tpl:' + chosenPlan();
+      // a plan made for the answers is saved as the person's own plan; the ready-made one stays the free first choice
+      let pick = chosenPlan(), made = null;
+      if (pick === FIT) {
+        const M = window.FPPlans, r = M && typeof M.saveGenerated === 'function' ? M.saveGenerated(fitted().result, { quiet: true }) : null;
+        if (r && r.ok) made = r; else pick = recommend(draft);
+      }
+      const planId = made ? made.id : 'tpl:' + pick;
       const startDate = (STARTS.find((s) => s[0] === q.start) || STARTS[0])[2];
       const plans = S.plans && typeof S.plans === 'object' ? S.plans : {};
       if (!plans.custom || typeof plans.custom !== 'object') plans.custom = {};
       plans.active = planId;
-      plans.firstChoice = planId;
+      plans.firstChoice = made ? 'tpl:' + recommend(draft) : planId;
       plans._u = now;
+      if (made && plans.custom[made.key]) plans.custom[made.key]._u = now;
       S.profile = profile;
       S.plans = plans;
       S.startDate = startDate;
@@ -710,7 +762,7 @@
       // starts next Monday.
       if (q.start !== 'next') {
         try {
-          const t = templateInfo(chosenPlan()), fw = firstWorkout(chosenPlan(), true), today = new Date().getDay();
+          const t = planOf(pick), fw = firstWorkout(t, true), today = new Date().getDay();
           const App = window.FPApp;
           if (t && t.days && (!t.days[today] || t.days[today].rest) && fw && App && typeof App.session === 'function') {
             const sess = App.session();
@@ -858,6 +910,7 @@
   function viewProfile() {
     const p = get();
     const rec = recommend(p), recT = templateInfo(rec), cur = activePlan();
+    const fit = fitPlan(p), fitIsActive = !!fit && /^custom:/.test(cur.id) && cur.name === fit.name;
     const recIsActive = cur.id === 'tpl:' + rec;
     return `<div class="top"><a class="back" href="#/settings">Settings</a></div>
       <h1>Profile</h1><div class="mute">Changes save as you go.</div>
@@ -879,8 +932,9 @@
         ${capsActive() ? '<div class="small fpf-note">Leg weight caps are on. You can change the caps in Settings.</div>' : ''}</div>
       ${personalCards(p)}
       <div class="card fpf"><h3>Plan for these answers</h3>
-        <div><b>${esc(recT ? recT.name : rec)}</b></div><div class="small mute" style="margin-top:2px">${esc(recommendWhy(p, rec))}</div>${planChips(recT)}
-        <div class="row between wrap" style="margin-top:10px">${recIsActive ? '<span class="chip good">This is your current plan</span>' : `<span class="small mute">Current plan: ${esc(cur.name || 'not set')}</span>`}<a class="btn sm" href="#/plans">See plans</a></div></div>
+        ${fit && !recIsActive ? `<div><b>${esc(fit.name)}</b></div><div class="small mute" style="margin-top:2px">Made for you: ${p.daysPerWeek} days a week, about ${p.minutes} minutes each.</div>${planChips(fit)}
+        <div class="row between wrap" style="margin-top:10px">${fitIsActive ? '<span class="chip good">This is your current plan</span>' : `<span class="small mute">Current plan: ${esc(cur.name || 'not set')}</span>`}<a class="btn sm" href="${fitIsActive ? '#/plans' : '#/program'}">${fitIsActive ? 'See plans' : 'Build it'}</a></div></div>` : `<div><b>${esc(recT ? recT.name : rec)}</b></div><div class="small mute" style="margin-top:2px">${esc(recommendWhy(p, rec))}</div>${planChips(recT)}
+        <div class="row between wrap" style="margin-top:10px">${recIsActive ? '<span class="chip good">This is your current plan</span>' : `<span class="small mute">Current plan: ${esc(cur.name || 'not set')}</span>`}<a class="btn sm" href="#/plans">See plans</a></div></div>`}
       <div class="card small mute"><h3 style="color:var(--text)">Disclaimer</h3>${esc(DISCLAIMER)}</div>`;
   }
 

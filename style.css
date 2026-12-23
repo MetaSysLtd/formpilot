@@ -344,6 +344,8 @@ body.sheet-open #hurt { display: none; }
 .heat i.l2 { background: var(--acc); }
 .heat i.rest { background: transparent; border: 1px dashed var(--line2); }
 .chart svg { width: 100%; height: auto; display: block; }
+.fp-charts { margin-top: 12px; display: grid; gap: 12px 20px; }
+@media (min-width: 612px) { .fp-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .chart .ax { stroke: var(--line); }
 .chart .ln { fill: none; stroke: var(--acc); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .chart .dot { fill: var(--acc); }

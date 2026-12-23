@@ -791,7 +791,7 @@
     // FormPilot eases in by its own week counter (from the start date), not from when a plan was made,
     // so this line only shows while that counter is still in weeks 1 and 2 (opts.week, when known).
     const appWeek = Number(opts.week);
-    if (p.level !== 'some' && why.length < 6 && !(appWeek > 2)) why.push('Your first 2 weeks with FormPilot use 2 sets, so your body can get used to it.');
+    if (p.level !== 'some' && why.length < 6 && !(appWeek > 2)) why.push('Your first 2 weeks use 2 sets, even where 3 is shown, so your body can get used to it.');
 
     return {
       name: `${GOAL_LABEL[p.goal]}, ${n} days`,
