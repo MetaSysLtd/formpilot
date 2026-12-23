@@ -477,7 +477,7 @@
     const ctx = profileNumbers();
     ctx.energyToday = energyOf(sess[today]);
     ctx.typicalEnergy = ENERGY_KEYS.indexOf(p.energy) >= 0 ? p.energy : 'medium';
-    ctx.age = numIn(p.age, 13, 90) === null ? null : Math.round(p.age);
+    ctx.age = numIn(p.age, 18, 90) === null ? null : Math.round(p.age);
     ctx.sex = p.sex === 'male' || p.sex === 'female' ? p.sex : null;
     ctx.heightCm = numIn(p.heightCm, 120, 230) === null ? null : round1(Number(p.heightCm));
     ctx.weightKg = numIn(p.weightKg, 30, 300) === null ? null : round1(Number(p.weightKg));

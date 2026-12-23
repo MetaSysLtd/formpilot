@@ -138,7 +138,7 @@
       minutes: Number.isFinite(mins) ? MINUTES.reduce((best, m) => (Math.abs(m - mins) < Math.abs(best - mins) ? m : best), MINUTES[0]) : d.minutes,
       equipment: has(EQUIP, p.equipment) ? p.equipment : d.equipment,
       limits: LIMIT_KEYS.reduce((o, k) => { o[k] = lim[k] === true; return o; }, {}),
-      age: numIn(p.age, 13, 90, 0),
+      age: numIn(p.age, 13, 90, 0), // the form takes 18 and over; a younger age saved by an older version stays, for the safety notes
       sex: p.sex === 'male' || p.sex === 'female' ? p.sex : null,
       heightCm: numIn(p.heightCm, 120, 230, 1),
       weightKg: numIn(p.weightKg, 30, 300, 1),
@@ -956,13 +956,14 @@
     const togo = p.weightKg !== null && p.goalWeightKg !== null ? Math.abs(p.goalWeightKg - p.weightKg) : null;
     const caution = goalCaution(p);
     return `<div class="card fpf"><h3>Body and goals</h3><div class="small mute">All optional. Changes save as you go.</div>
-        <div class="grid2"><div><label class="f" for="pf-age">Age</label><input type="number" id="pf-age" inputmode="numeric" min="13" max="90" step="1" value="${p.age === null ? '' : p.age}" placeholder="30"></div>
+        <div class="grid2"><div><label class="f" for="pf-age">Age</label><input type="number" id="pf-age" inputmode="numeric" min="18" max="90" step="1" value="${p.age === null ? '' : p.age}" placeholder="30"></div>
           <div><label class="f" for="${u === 'lb' ? 'pf-hft' : 'pf-hcm'}">Height</label>${height}</div></div>
-        <label class="f">Sex (for estimates only)</label>${pfSeg('sex', SEXES, p.sex || '', (x) => x[1])}
+        ${p.age !== null && p.age < 18 ? '<div class="yellowcard small fpf-note">FormPilot is for adults aged 18 and over.</div>' : ''}
+        <label class="f">Sex (for estimates)</label>${pfSeg('sex', SEXES, p.sex || '', (x) => x[1])}
         <div class="grid2"><div><label class="f" for="pf-w">Current weight</label><label class="fpf-sub"><input type="number" id="pf-w" inputmode="decimal" min="1" step="0.1" value="${wVal(p.weightKg)}" placeholder="${u === 'lb' ? '170' : '75'}"><span>${esc(u)}</span></label></div>
           <div><label class="f" for="pf-gw">Goal weight</label><label class="fpf-sub"><input type="number" id="pf-gw" inputmode="decimal" min="1" step="0.1" value="${wVal(p.goalWeightKg)}" placeholder="${u === 'lb' ? '160' : '72'}"><span>${esc(u)}</span></label></div></div>
         ${caution ? `<div class="yellowcard small fpf-note">${esc(caution)}</div>` : togo !== null && togo >= 0.5 ? `<div class="small fpf-note">${esc(fmtW(togo))} to your goal weight.</div>` : ''}
-        <div class="small mute fpf-note">Used only for estimates on this phone and in your backup.</div></div>
+        <div class="small mute fpf-note">Used for estimates on this phone and kept in your backup.${staticEd() ? '' : ' If you turn on the AI coach, your age, sex, height and current weight go to it too.'}</div></div>
       <div class="card fpf"><h3>Focus areas</h3><div class="small mute">Pick up to 3. Your program adds extra work for them.</div>
         <div class="fpf-chips" role="group" aria-label="Focus areas">${FOCUS.map(([k, label]) => {
           const on = p.focus.indexOf(k) >= 0;
@@ -1055,13 +1056,13 @@
       el.onchange = () => {
         const raw = String(el.value || '').trim();
         const v = raw === '' ? null : read(raw);
-        if (raw !== '' && (v === null || !ok(v))) { toast(msg); rerender(); return; }
+        if (raw !== '' && (v === null || !ok(v))) { toast(typeof msg === 'function' ? msg(v) : msg); rerender(); return; }
         if (get()[key] === v) return;
         if (set({ [key]: v })) { toast('Saved'); rerender(); }
       };
       el.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } };
     };
-    numField('#pf-age', (r) => { const n = Math.round(Number(r)); return Number.isFinite(n) ? n : null; }, (n) => n >= 13 && n <= 90, 'Enter an age from 13 to 90', 'age');
+    numField('#pf-age', (r) => { const n = Math.round(Number(r)); return Number.isFinite(n) ? n : null; }, (n) => n >= 18 && n <= 90, (n) => (n !== null && n < 18 ? 'FormPilot is for adults aged 18 and over' : 'Enter an age from 18 to 90'), 'age');
     const wRange = () => (units() === 'lb' ? 'Enter a weight from 66 to 660 lb' : 'Enter a weight from 30 to 300 kg');
     numField('#pf-w', (r) => { const kg = toKg(r); return kg === null ? null : Math.round(kg * 10) / 10; }, (kg) => kg >= 30 && kg <= 300, wRange(), 'weightKg');
     numField('#pf-gw', (r) => { const kg = toKg(r); return kg === null ? null : Math.round(kg * 10) / 10; }, (kg) => kg >= 30 && kg <= 300, wRange(), 'goalWeightKg');

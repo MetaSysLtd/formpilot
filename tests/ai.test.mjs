@@ -467,6 +467,7 @@ describe('coach', () => {
     assert.deepEqual(c.limits, { knees: true });
     assert.deepEqual(c.focus, ['arms', 'legs', 'core']);
     assert.equal(c.age, undefined);
+    assert.deepEqual([13, 17, 18, 90, 91].map((age) => coachContext({ age }).age), [undefined, undefined, 18, 90, undefined], 'adults only, as terms.html says');
     assert.deepEqual(c.ex.map((e) => e.id), ['ok_one']);
     assert.equal(c.ex[0].group, 'other');
     assert.equal(c.recent, undefined);

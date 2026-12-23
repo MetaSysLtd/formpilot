@@ -31,7 +31,7 @@ CSS: each builder ships styles in their own CSS file with a class prefix (`.fps-
 ```js
 S.profile = { /* Phase 1 fields unchanged */ name, units, level, daysPerWeek, minutes, equipment, limits, _u,
   goal: 'muscle'|'fat_loss'|'recomp'|'strength'|'general',   // was strength|fat_loss|general; two values added
-  age: null | int 13..90,
+  age: null | int 13..90,                 // the form takes 18..90; a younger saved age stays on the phone and is never synced or sent to the AI
   sex: null | 'male' | 'female',          // optional, "for estimates only"; null = prefer not to say
   heightCm: null | number 120..230 (1 dp),
   weightKg: null | number 30..300 (1 dp),
