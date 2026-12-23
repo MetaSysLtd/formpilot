@@ -1,0 +1,29 @@
+/* FormPilot public pages: tap a demo to play it in place. Without this script the link opens the video file. */
+(function () {
+  'use strict';
+  function stop(a) {
+    var v = a.querySelector('video'); if (v) v.remove();
+    a.classList.remove('on', 'wait');
+    a.setAttribute('aria-label', a.dataset.play);
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-clip]');
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    if (!a.dataset.play) a.dataset.play = a.getAttribute('aria-label');
+    var on = a.classList.contains('on');
+    document.querySelectorAll('[data-clip].on').forEach(stop); // one at a time
+    if (on) return;
+    var v = document.createElement('video');
+    v.muted = true; v.loop = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true');
+    v.poster = a.querySelector('img').getAttribute('src');
+    v.src = a.getAttribute('href');
+    v.onplaying = function () { a.classList.remove('wait'); };
+    // no connection or no codec: go back to the picture and say so in the label
+    v.onerror = function () { stop(a); a.setAttribute('aria-label', a.dataset.play + ' (the video did not load, try again)'); a.classList.add('bad'); };
+    a.classList.remove('bad'); a.classList.add('on', 'wait');
+    a.setAttribute('aria-label', a.dataset.play.replace(/^Play/, 'Stop'));
+    a.insertBefore(v, a.lastElementChild);
+    var p = v.play(); if (p && p.catch) p.catch(function () { /* onerror handles it */ });
+  });
+})();
