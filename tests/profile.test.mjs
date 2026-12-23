@@ -22,7 +22,7 @@ function load(S, { pro = false } = {}) {
     FPAccount: { isPro: () => pro },
   };
   window.window = window;
-  const ctx = { window, console, setTimeout, clearTimeout };
+  const ctx = { window, document: window.document, console, setTimeout, clearTimeout };
   vm.createContext(ctx);
   for (const f of ['data.js', 'templates.js', 'profile.js', 'plans.js', 'program.js']) vm.runInContext(read(f), ctx, { filename: f });
   return { window, saves };
@@ -216,6 +216,22 @@ test('saveGenerated replaceKey replaces in place and keeps createdAt; the plan o
   // a replaceKey that does not exist counts as a new plan (and the free limit applies)
   assert.deepEqual(plain(PL.saveGenerated(r, { replaceKey: 'gone' })), { ok: false, reason: 'free_limit' });
   assert.deepEqual(plain(PL.saveGenerated({ name: 'x', days: {} })), { ok: false, reason: 'invalid' });
+});
+
+test('profile: the age field takes adults only; a younger age from an older version stays with its caution', () => {
+  const S = { onboarded: true, plans: { active: 'tpl:full_body_3', custom: {}, _u: 0 }, sessions: {}, body: [], profile: { age: 16, heightCm: 180, weightKg: 70, goalWeightKg: 65 } };
+  const { window } = load(S), said = [], field = { value: '' };
+  window.FPApp.toast = (t) => said.push(t); window.scrollTo = () => {};
+  window.document.getElementById = () => ({ innerHTML: '', querySelector: (s) => (s === '#pf-age' ? field : null), querySelectorAll: () => [] });
+  const html = window.FPProfile.viewProfile();
+  assert.match(html, /id="pf-age"[^>]*min="18" max="90"[^>]*value="16"/);
+  assert.match(html, /FormPilot is for adults aged 18 and over\./); assert.match(html, /Under 18, aim to get fitter/);
+  window.FPProfile.mountProfile();
+  const type = (v) => { field.value = v; field.onchange(); return [S.profile.age, said.pop()]; };
+  assert.deepEqual(type('17'), [16, 'FormPilot is for adults aged 18 and over']);
+  assert.deepEqual(type('91'), [16, 'Enter an age from 18 to 90']);
+  assert.deepEqual(type('18'), [18, 'Saved']);
+  assert.ok(!window.FPProfile.viewProfile().includes('for adults aged 18'));
 });
 
 test('profile: an underweight goal shows a caution, not a countdown; the program card does not promise body data', () => {

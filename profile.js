@@ -283,7 +283,7 @@
       minutes: Number.isFinite(mins) ? MINUTES.reduce((best, m) => (Math.abs(m - mins) < Math.abs(best - mins) ? m : best), MINUTES[0]) : d.minutes,
       equipment: p.equipment,
       limits: LIMIT_KEYS.reduce((o, k) => { o[k] = lim[k] === true; return o; }, {}),
-      age: numIn(p.age, 13, 90, 0),
+      age: numIn(p.age, 13, 90, 0), // the form takes 18 and over; a younger age saved by an older version stays, for the safety notes
       sex: p.sex === 'male' || p.sex === 'female' ? p.sex : null,
       heightCm: numIn(p.heightCm, 120, 230, 1),
       weightKg: numIn(p.weightKg, 30, 300, 1),
@@ -447,6 +447,12 @@
     const list = templates();
     const id = want.find((x) => list.some((t) => t.id === x));
     return id || (list[0] ? list[0].id : 'back_friendly_6');
+  }
+
+  /** The recommended plan when it can carry the word "Recommended": no more days than the person trains, and in a place they have. '' otherwise. */
+  function recommendTag(profile) {
+    const p = sanitize(profile || get()), id = recommend(p), t = templateInfo(id);
+    return t && (t.daysPerWeek || 0) <= p.daysPerWeek && !missingFor(p, t) ? id : '';
   }
 
   /** Ready-made plans, best fit first; plans that need something the person does not have come last. */
@@ -621,6 +627,8 @@
     const ua = String((window.navigator || {}).userAgent || '');
     return /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|DuckDuckGo|YaBrowser/.test(ua);
   }
+  /** The Android app: the public introduction shows web prices, so it is not linked there. */
+  function inPlayApp() { try { return !!(window.FPPlay && window.FPPlay.isTwa()); } catch (e) { return false; } }
   function staticEd() {
     try { const c = window.FP_CONFIG; return !!(c && typeof c.staticEdition === 'function' && c.staticEdition() === true); } catch (e) { return false; }
   }
@@ -798,7 +806,7 @@
         </ul>
         <button type="button" class="fpo-cta" data-q="next">Get started</button>
         <button type="button" class="fpo-link" data-q="sheet" data-v="back">I already use FormPilot</button>
-        <button type="button" class="fpo-quiet" data-q="sheet" data-v="info">Not medical advice</button>
+        <div class="fpo-quiets">${inPlayApp() ? '' : '<a class="fpo-quiet" href="welcome.html">See how it works</a>'}<button type="button" class="fpo-quiet" data-q="sheet" data-v="info">Not medical advice</button></div>
       </div>`;
     }
 
@@ -881,18 +889,18 @@
             : row('code', 'key', 'Use a move code', 'From the old FormPilot address')}</div>
           <button type="button" class="fpo-link" data-q="close">Back</button>`;
       } else if (q.sheet === 'plans') {
-        const p = answers(), r = madePlan(), rec = recommend(p), cur = q.plan || (r ? 'made' : rec);
+        const p = answers(), r = madePlan(), rec = recommend(p), tag = recommendTag(p), cur = q.plan || (r ? 'made' : rec);
         const row = (v, name, meta) => `<button type="button" class="fpo-card row slim${v === cur ? ' on' : ''}" role="radio" aria-checked="${v === cur}" data-q="plan" data-v="${esc(v)}"><span class="fpo-lb">${esc(name)}<small>${esc(meta)}</small></span>${tick(v === cur)}</button>`;
         inner = `<h2 id="fpo-sheet-t" tabindex="-1">Pick a plan</h2><p class="fpo-sheet-p">${esc(r ? 'Yours was made from your answers. These ready-made plans are the closest, best fit first.' : recommendWhy(p, rec))}</p>
           <div class="fpo-list" role="radiogroup" aria-labelledby="fpo-sheet-t">${r ? row('made', r.name || 'My plan', 'Made from your answers') : ''}${rankedTemplates(p, rec).map((t) =>
-            row(t.id, t.name, [t.daysPerWeek ? `${t.daysPerWeek} days` : '', missingFor(p, t) || templateNeeds(t), t.id === rec ? 'Recommended' : ''].filter(Boolean).join(' · '))).join('')}</div>
+            row(t.id, t.name, [t.daysPerWeek ? `${t.daysPerWeek} days` : '', missingFor(p, t) || templateNeeds(t), t.id === tag ? 'Recommended' : ''].filter(Boolean).join(' · '))).join('')}</div>
           <p class="fpo-fine">Free includes one ready-made plan. You can build your own later in Plans.</p>
-          <button type="button" class="fpo-cta" data-q="close">Done</button>`;
+          <div class="fpo-sfoot"><button type="button" class="fpo-cta" data-q="close">Done</button></div>`;
       } else if (q.sheet === 'start') {
         inner = `<h2 id="fpo-sheet-t" tabindex="-1">When does week 1 start?</h2>
           <div class="fpo-list fpo-starts" role="radiogroup" aria-labelledby="fpo-sheet-t">${STARTS.map(([v, label, k]) =>
             `<button type="button" class="fpo-card row slim${q.start === v ? ' on' : ''}" role="radio" aria-checked="${q.start === v}" data-q="pick" data-k="start" data-v="${v}"><span class="fpo-ic">${svg('cal')}</span><span class="fpo-lb">${esc(label)}<small>${esc(niceDate(k))}</small></span>${tick(q.start === v)}</button>`).join('')}</div>
-          <button type="button" class="fpo-cta" data-q="close">Done</button>`;
+          <div class="fpo-sfoot"><button type="button" class="fpo-cta" data-q="close">Done</button></div>`;
       }
       return `<div class="fpo-scrim" data-q="close"></div><div class="fpo-sheet" role="dialog" aria-modal="true" aria-labelledby="fpo-sheet-t"><div class="fpo-grab" aria-hidden="true"></div>${inner}</div>`;
     }
@@ -980,6 +988,13 @@
       q.plan = null; // answers can change the plan
       redraw(t, k === 'places' && needsKit(draft) && !hadKit ? 'kit' : k === 'goals' && v === 'skill' && draft.goals.indexOf('skill') >= 0 ? 'skills' : '');
     }
+    // Back from the welcome screen can land on a screen that opens before the first run: step aside for it
+    function onLeave() {
+      if (!box || !opensBeforeSetup(window.location.hash)) return;
+      depth = 0; // already on another page: nothing of the first run is left to step back over
+      closeFlow();
+      watchReturn();
+    }
     function next() {
       if (!valid()) return;
       if (q.step < READY) go(q.step + 1);
@@ -1033,7 +1048,7 @@
     // "I already use FormPilot": leave the first run for a screen of the app, and come back to it if this
     // phone is still not set up when the person moves on (a backup or the cloud copy usually sets it up).
     function closeFlow() {
-      try { window.removeEventListener('fpaccount:merged', onMerged); window.removeEventListener('popstate', onPop); } catch (e) { /* no window events */ }
+      try { window.removeEventListener('fpaccount:merged', onMerged); window.removeEventListener('popstate', onPop); window.removeEventListener('hashchange', onLeave); } catch (e) { /* no window events */ }
       closeModal(); box = null;
       forgetSetup();
       // the steps leave no dead taps on the phone's Back button behind
@@ -1137,6 +1152,7 @@
 
     openModal('<div class="fpq fpo"></div>', (m) => {
       m.dataset.sticky = '1';
+      m.dataset.ownback = '1'; // each question has its own history entry (track), so app.js adds none
       box = (m.querySelector && m.querySelector('.box')) || m;
       if (box.classList) box.classList.add('fpo-box');
       if (box.setAttribute) { box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'fpq-title'); }
@@ -1147,9 +1163,13 @@
       const at = saved ? Math.round(Number(saved.q.step)) || 0 : 0;
       go(Math.max(0, Math.min(READY, at)), true);
     });
-    try { window.addEventListener('fpaccount:merged', onMerged); window.addEventListener('popstate', onPop); } catch (e) { /* no window events */ }
+    try { window.addEventListener('fpaccount:merged', onMerged); window.addEventListener('popstate', onPop); window.addEventListener('hashchange', onLeave); } catch (e) { /* no window events */ }
     return true;
   }
+
+  /** Screens a person can open before the first run: help, prices, sign-in, import, settings, and the exercise
+   * library with its previews. Everything else needs the plan the first run makes. */
+  const opensBeforeSetup = (hash) => /^#\/((import|account|support|pro|settings|lib)\b|ex\/[^/]+\/v(\?|$))/.test(hash || '');
 
   // Back from "I already use FormPilot" without a backup or the cloud copy: show the first run again once the
   // person leaves the sign-in, import or settings screen.
@@ -1163,7 +1183,7 @@
     const check = () => {
       const S = state();
       if (!S || S.onboarded === true) { stopWatch(); return; }
-      if (/^#\/(import|account|settings)\b/.test(window.location.hash || '')) return;
+      if (opensBeforeSetup(window.location.hash)) return;
       const A = accountMod();
       let signedIn = false;
       try { signedIn = !!(A && typeof A.user === 'function' && A.user()); } catch (e) { signedIn = false; }
@@ -1191,6 +1211,7 @@
     if (!lsSet(HOME_SHEET_KEY, '1')) return false;
     openModal(`<div class="fpo fpo-hs"><div class="fpo-grab" aria-hidden="true"></div><h2 id="fpo-hs-t">Keep FormPilot handy</h2>
       <div class="fpo-hs-steps"><div><span class="fpo-sic">${svg('share')}</span><span>Tap Share</span></div><div><span class="fpo-sic">${svg('plusSq')}</span><span>Add to Home Screen</span></div></div>
+      <p class="fpo-hs-note">The home screen app keeps its own data. Add it before your first workout and set it up there. To move workouts later, use Export backup in Settings.</p>
       <button type="button" class="fpo-cta" data-hs="ok">Got it</button></div>`, (mm) => {
       const b = (mm.querySelector && mm.querySelector('.box')) || mm;
       if (b.classList) b.classList.add('fpo-hs-box');
@@ -1361,7 +1382,7 @@
     const p = get(), changed = planChanged(p);
     const rec = recommend(p), recT = templateInfo(rec), cur = activePlan();
     const recIsActive = cur.id === 'tpl:' + rec;
-    return `<div class="top"><a class="back" href="#/settings">‹ Settings</a></div>
+    return `<div class="top"><a class="back" href="#/settings">Settings</a></div>
       <h1>Profile</h1><div class="mute">Changes save as you go.</div>
       <div class="card fpf"><h3>About you</h3>
         <label class="f" for="pf-name">Name (optional)</label>
@@ -1400,13 +1421,14 @@
     const togo = p.weightKg !== null && p.goalWeightKg !== null ? Math.abs(p.goalWeightKg - p.weightKg) : null;
     const caution = goalCaution(p);
     return `<div class="card fpf"><h3>Body and goals</h3><div class="small mute">All optional. Changes save as you go.</div>
-        <div class="grid2"><div><label class="f" for="pf-age">Age</label><input type="number" id="pf-age" inputmode="numeric" min="13" max="90" step="1" value="${p.age === null ? '' : p.age}" placeholder="30"></div>
+        <div class="grid2"><div><label class="f" for="pf-age">Age</label><input type="number" id="pf-age" inputmode="numeric" min="18" max="90" step="1" value="${p.age === null ? '' : p.age}" placeholder="30"></div>
           <div><label class="f" for="${u === 'lb' ? 'pf-hft' : 'pf-hcm'}">Height</label>${height}</div></div>
-        <label class="f">Sex (for estimates only)</label>${pfSeg('sex', SEXES, p.sex || '', (x) => x[1])}
+        ${p.age !== null && p.age < 18 ? '<div class="yellowcard small fpf-note">FormPilot is for adults aged 18 and over.</div>' : ''}
+        <label class="f">Sex (for estimates)</label>${pfSeg('sex', SEXES, p.sex || '', (x) => x[1])}
         <div class="grid2"><div><label class="f" for="pf-w">Current weight</label><label class="fpf-sub"><input type="number" id="pf-w" inputmode="decimal" min="1" step="0.1" value="${wVal(p.weightKg)}" placeholder="${u === 'lb' ? '170' : '75'}"><span>${esc(u)}</span></label></div>
           <div><label class="f" for="pf-gw">Goal weight</label><label class="fpf-sub"><input type="number" id="pf-gw" inputmode="decimal" min="1" step="0.1" value="${wVal(p.goalWeightKg)}" placeholder="${u === 'lb' ? '160' : '72'}"><span>${esc(u)}</span></label></div></div>
         ${caution ? `<div class="yellowcard small fpf-note">${esc(caution)}</div>` : togo !== null && togo >= 0.5 ? `<div class="small fpf-note">${esc(fmtW(togo))} to your goal weight.</div>` : ''}
-        <div class="small mute fpf-note">Used only for estimates on this phone and in your backup.</div></div>
+        <div class="small mute fpf-note">Used for estimates on this phone and kept in your backup.${staticEd() ? '' : ' If you turn on the AI coach, your age, sex, height and current weight go to it too.'}</div></div>
       <div class="card fpf"><h3>When you train</h3><div class="small mute">Early sessions get a longer warm-up.</div>
         <div class="fpf-grid3" role="radiogroup" aria-label="Training time">${TIMES.map(([k, label, def]) => {
           const on = p.trainTime === k;
@@ -1500,13 +1522,13 @@
       el.onchange = () => {
         const raw = String(el.value || '').trim();
         const v = raw === '' ? null : read(raw);
-        if (raw !== '' && (v === null || !ok(v))) { toast(msg); rerender(); return; }
+        if (raw !== '' && (v === null || !ok(v))) { toast(typeof msg === 'function' ? msg(v) : msg); rerender(); return; }
         if (get()[key] === v) return;
         if (set({ [key]: v })) { toast('Saved'); rerender(); }
       };
       el.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } };
     };
-    numField('#pf-age', (r) => { const n = Math.round(Number(r)); return Number.isFinite(n) ? n : null; }, (n) => n >= 13 && n <= 90, 'Enter an age from 13 to 90', 'age');
+    numField('#pf-age', (r) => { const n = Math.round(Number(r)); return Number.isFinite(n) ? n : null; }, (n) => n >= 18 && n <= 90, (n) => (n !== null && n < 18 ? 'FormPilot is for adults aged 18 and over' : 'Enter an age from 18 to 90'), 'age');
     const wRange = () => (units() === 'lb' ? 'Enter a weight from 66 to 660 lb' : 'Enter a weight from 30 to 300 kg');
     numField('#pf-w', (r) => { const kg = toKg(r); return kg === null ? null : Math.round(kg * 10) / 10; }, (kg) => kg >= 30 && kg <= 300, wRange(), 'weightKg');
     numField('#pf-gw', (r) => { const kg = toKg(r); return kg === null ? null : Math.round(kg * 10) / 10; }, (kg) => kg >= 30 && kg <= 300, wRange(), 'goalWeightKg');
@@ -1548,9 +1570,9 @@
 
   window.FPProfile = {
     get, set, limits, units, fmtW, fromKg, toKg, capsActive,
-    recommend, recommendWhy, templateInfo,
+    recommend, recommendTag, recommendWhy, templateInfo,
     normalize, answersHtml, mountAnswers,
-    onboardingQuiz, ensureProfileForExisting, maybeHomeSheet,
+    onboardingQuiz, opensBeforeSetup, ensureProfileForExisting, maybeHomeSheet,
     viewProfile, mountProfile,
     sanitize, fmtHeight, toCm,
     LIMITS: LIMITS.map(([key, label, info]) => ({ key, label, info })),

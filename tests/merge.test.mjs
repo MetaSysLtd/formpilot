@@ -527,6 +527,22 @@ test('sanitizeState keeps cleared check-in answers and drops bad ones', () => {
   assert.ok(!('energy' in b) && !('sleep' in b) && !('extra' in b));
 });
 
+test('sync: an age under 18 never leaves the phone, stays on it, and does not cause endless pushes', async () => {
+  const clock = makeClock(), srv = makeServer();
+  const A = makePhone('A', srv, clock, state({ profile: { age: 16, goal: 'general', _u: 5 }, updatedAt: 1 }));
+  assert.equal((await A.sync()).ok, true);
+  assert.equal(srv.state.profile.age, null); assert.equal(srv.state.profile.goal, 'general');
+  assert.equal(A.S.profile.age, 16, 'the safety notes on this phone still know it');
+  await A.sync(); await A.sync();
+  assert.equal(srv.rev, 1); assert.equal(A.S.profile.age, 16);
+  // a copy pushed by an older version is cleaned at the next sync
+  srv.state.profile.age = 16; await A.sync();
+  assert.equal(srv.state.profile.age, null); assert.equal(A.S.profile.age, 16);
+  // an adult age set on another phone arrives as usual
+  srv.state.profile = { age: 30, goal: 'general', _u: clock.t + 1000 }; srv.rev += 1; await A.sync();
+  assert.equal(A.S.profile.age, 30); assert.equal(srv.state.profile.age, 30);
+});
+
 test('a phone on the old version cannot wipe the many-choice answers', () => {
   const full = { goal: 'recomp', goals: ['muscle', 'fat_loss'], skills: [], goalNote: 'Run', goalDate: null, equipment: 'home', places: ['home', 'outdoors'], kit: ['dumbbells'], styles: ['weights', 'cardio'], daysPerWeek: 2, trainDays: [2, 4], gymDays: [], minutes: 20, level: 'new', name: 'A', _u: 100 };
   // the old version saves only the fields it knows, with 3 days and 30 minutes as its lowest

@@ -18,8 +18,36 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="FormPilot">
-<meta name="description" content="Your pocket personal trainer: guided workouts, video form demos, a voice coach and progress tracking. Works offline.">
-<title>FormPilot</title>
+<title>FormPilot: your trainer at home, at the gym or outdoors</title>
+<meta name="description" content="Weights, calisthenics, cardio and mobility at home, at the gym or outdoors. 117 exercises with form demos, and limits for five sore spots. Free to start, works offline, no account needed.">
+<!-- Addresses in canonical, Open Graph and JSON-LD are written by tools/site-url.mjs (npm run site:url). -->
+<link rel="canonical" href="https://metasysltd.github.io/formpilot/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="FormPilot">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://metasysltd.github.io/formpilot/">
+<meta property="og:title" content="FormPilot: know exactly what to do, wherever you train">
+<meta property="og:description" content="Home, gym or outdoors. Weights, calisthenics, cardio and mobility, alone or mixed. Form demos and safety limits. Free to start, works offline.">
+<meta property="og:image" content="https://metasysltd.github.io/formpilot/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Two phones showing FormPilot: a set of cable rows and today's workout">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "FormPilot",
+  "url": "https://metasysltd.github.io/formpilot/",
+  "image": "https://metasysltd.github.io/formpilot/img/share.jpg",
+  "applicationCategory": "HealthApplication",
+  "operatingSystem": "Any, in a modern web browser",
+  "inLanguage": "en",
+  "description": "Weights, calisthenics, cardio and mobility at home, at the gym or outdoors. 117 exercises with form demos, and limits for five sore spots. Free to start, works offline, no account needed.",
+  "publisher": { "@type": "Organization", "name": "MetaSys Solutions LLC", "url": "https://metasysltd.com", "email": "support@metasysltd.com" },
+  "offers": { "@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "USD" }
+}
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
@@ -34,6 +62,14 @@
   <div class="icons"><button class="iconbtn" id="themebtn" aria-label="Switch light or dark mode"></button></div>
 </header>
 <div id="app"></div>
+<noscript>
+  <main style="max-width:34em;margin:0 auto;padding:24px">
+    <h1>FormPilot, a personal trainer on your phone</h1>
+    <p>Guided weights, calisthenics, cardio and mobility at home, at the gym or outdoors, for people who are new to training or coming back after a break. All 117 exercises have a demo and form cues, and you can set limits for a sore lower back, knees, shoulders, neck or wrists. It logs your sets, runs your rest timer with a voice and charts your progress. It works offline and keeps your workouts on your phone.</p>
+    <p>FormPilot is an app, so it needs JavaScript. Switch it on in your browser settings, then reload this page.</p>
+    <p>It is a training guide, not medical advice. <a href="privacy.html">Privacy</a>, <a href="terms.html">Terms</a>, <a href="mailto:support@metasysltd.com">support@metasysltd.com</a></p>
+  </main>
+</noscript>
 <nav id="tabs">
   <a href="#/" data-tab="today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>Today</span></a>
   <a href="#/plan" data-tab="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Plan</span></a>

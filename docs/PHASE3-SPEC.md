@@ -155,7 +155,7 @@ CoachContext = {                 // every field optional; an invalid field is dr
   limits: { back, knees, shoulders, neck },          // booleans
   focus: [ 'chest'|'back'|'shoulders'|'arms'|'glutes'|'legs'|'core' ],  // <= 3
   energyToday: 'low'|'normal'|'high'|null, typicalEnergy: 'low'|'medium'|'high',
-  age: 13..90|null, sex: 'male'|'female'|null, heightCm: 120..230|null, weightKg: 30..300|null,
+  age: 18..90|null, sex: 'male'|'female'|null, heightCm: 120..230|null, weightKg: 30..300|null,
   units: 'kg'|'lb', week: 1..520,
   plan: [{ dow: 0..6, rest: boolean, items: [{ ex: id, sets: 1..10, reps: [lo, hi] (1..50) }] }],   // <= 7 days, <= 12 items
   recent: [{ ex: id, sessions: 0..60, lastKg, lastReps, bestKg, bestReps, trend: 'up'|'flat'|'down'|null }],  // <= 25; kg 0..1000, reps 0..100

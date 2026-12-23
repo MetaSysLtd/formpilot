@@ -2053,7 +2053,7 @@
     if (lighter) say('A little less volume, because your energy is often low. Check in each day to adjust.', 3);
     // FormPilot eases in by its own week counter (from the start date), not from when a plan was made,
     // so this line only shows while that counter is still in weeks 1 and 2 (opts.week, when known).
-    if (p.level !== 'some' && lifts.length && !(Number(o.week) > 2)) say('Your first 2 weeks with FormPilot use 2 sets, so your body can get used to it.', 7);
+    if (p.level !== 'some' && lifts.length && !(Number(o.week) > 2)) say('Your first 2 weeks use 2 sets, even where 3 is shown, so your body can get used to it.', 7);
     if (lines.length < 3) say('Miss a day? Just do the next session. Steady weeks matter more than perfect ones.', 8);
     const keep = lines.map((l, i) => [l[1], i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 8).map((x) => x[1]);
 
@@ -2199,7 +2199,8 @@
   function confirmBox(o) {
     modal(`<h2>${esc(o.title)}</h2>${o.body ? `<p>${o.body}</p>` : ''}${o.extra || ''}<div class="grid2" style="margin-top:12px"><button type="button" class="btn" data-x="no">${esc(o.cancel || 'Cancel')}</button><button type="button" class="btn pri" data-x="yes">${esc(o.ok)}</button></div>`, (m) => {
       const no = m.querySelector('[data-x=no]'), yes = m.querySelector('[data-x=yes]');
-      if (no) no.onclick = () => { closeModal(); if (o.onCancel) o.onCancel(); };
+      const cancel = () => { closeModal(); if (o.onCancel) o.onCancel(); };
+      m.fpBack = cancel; if (no) no.onclick = cancel;
       if (yes) yes.onclick = () => { closeModal(); if (o.onOk) o.onOk(); };
       m.querySelectorAll('a[href]').forEach((a) => a.addEventListener('click', () => closeModal()));
     });
@@ -2267,7 +2268,7 @@
 
   function viewBuild() {
     const p = profileNow();
-    const top = `<div class="top"><a class="back" href="#/plans">‹ Plans</a></div>`;
+    const top = `<div class="top"><a class="back" href="#/plans">Plans</a></div>`;
     // a preview built from an older profile is dropped, so it can never be saved by mistake
     if (ui.result && ui.sig !== profileSig(p)) resetUi();
     if (ui.stage === 'preview' && ui.result) return `<div class="fpg" id="fpg">${top}${previewHtml(ui.result)}</div>`;
@@ -2291,30 +2292,34 @@
     // the place is only worth a word when it changes from day to day
     const mixed = t.some((k) => r.days[k].place !== r.days[t[0]].place);
     const where = (D) => (mixed && D.place ? ` · ${{ gym: 'at the gym', home: 'at home', outdoors: 'outdoors' }[D.place] || ''}` : '');
-    let h = `<h1>${esc(r.name)}</h1>${strip}<div class="small mute">${t.length} training days a week</div>`;
-    t.forEach((k) => {
+    let h = `<h1>${esc(r.name)}</h1><p class="fpg-lead">Not saved yet. Look through it, then save it to use it.</p>${strip}<div class="small mute">${t.length} training days a week</div>`;
+    h += `<div class="card fpg-why"><h3>Why this plan</h3><ul>${r.why.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>`;
+    h += '<div class="fpg-days">';
+    t.forEach((k, n) => {
       const D = r.days[k];
-      h += `<div class="card fpg-day"><div class="row between"><h3 style="margin:0">${DAYF[k]}: ${esc(D.name)}</h3><span class="chip">About ${esc(D.mins)} min</span></div>
-        <div class="small mute">${esc(D.focus)}${where(D)}</div>
+      const cnt = D.items.filter((it) => X[it.ex]).length;
+      h += `<details class="fpg-day"${n === 0 ? ' open' : ''}><summary><span class="grow"><b>${DAYF[k]}: ${esc(D.name)}</b><span>${D.focus ? `${esc(D.focus)}${where(D)} · ` : ''}${cnt} exercise${cnt === 1 ? '' : 's'}, about ${esc(D.mins)} min</span></span></summary><div class="fpg-dayin">
         ${D.items.map((it) => {
           const ex = X[it.ex]; if (!ex) return '';
-          return `<div class="fpg-ex"><div class="thumb" data-thumb="${esc(it.ex)}"></div><div class="grow"><div class="nm">${esc(undash(ex.name))}</div><div class="small mute">${esc(setsText(it, ex))}</div></div>${it.acc ? '<span class="chip">extra</span>' : ''}${ex.lumbar ? '<span class="chip back">⚠ lower back</span>' : ''}</div>`;
+          return `<div class="fpg-ex"><div class="thumb" data-thumb="${esc(it.ex)}"></div><div class="grow"><div class="nm">${esc(undash(ex.name))}</div><div class="small mute">${esc(setsText(it, ex))}</div></div>${ex.lumbar ? '<span class="chip back">lower back</span>' : ''}</div>`;
         }).join('')}
         ${D.cardio && X[D.cardio.ex] ? `<div class="small fpg-cardio"><b>Cardio:</b> ${esc(undash(X[D.cardio.ex].name))}, ${esc(D.cardio.minutes)} min${D.cardio.optional ? ' (optional)' : ''}. ${esc(D.cardio.note)}</div>` : ''}
-        ${D.note ? `<div class="small mute fpg-note">${esc(D.note)}</div>` : ''}</div>`;
+        ${D.note ? `<div class="small mute fpg-note">${esc(D.note)}</div>` : ''}</div></details>`;
     });
-    h += `<div class="card fpg-why"><h3>Why this plan</h3><ul>${r.why.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>`;
+    h += '</div>';
     if (r.warnings.length) h += `<div class="yellowcard small fpg-warn"><b>Good to know</b><ul>${r.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>`;
-    // Save stays in reach above the tabs, however long the plan is
-    h += `<div class="fpg-actions"><div class="grid2"><button type="button" class="btn" data-g="again">Show another</button><button type="button" class="btn ghost" data-g="back">Change answers</button></div></div>
-      <div class="fpn-update"><button type="button" class="btn pri block" data-g="save">Save this plan</button></div>`;
+    h += `<button type="button" class="fp-textbtn fp-mid" data-g="back">Change answers</button>
+      <div class="fpp-savebar"><button type="button" class="btn" data-g="again">Show another</button><button type="button" class="btn pri grow" data-g="save">Save this plan</button></div>`;
     return h;
   }
 
   function rerender() {
     const root = document.getElementById('fpg');
     if (!root) { const a = APP(); if (a && typeof a.route === 'function') a.route(); return; }
-    root.outerHTML = viewBuild();
+    const html = viewBuild();
+    root.outerHTML = html;
+    // the preview has its own save bar instead of the tabs, like the plan builder (app.js route does the same)
+    if (document.body && document.body.classList) document.body.classList.toggle('fp-build', html.indexOf('fpp-savebar') >= 0);
     mountBuild();
     window.scrollTo(0, 0);
   }
@@ -2333,8 +2338,7 @@
     const P = plansMod();
     resetUi();
     location.hash = '#/plans';
-    toast('Plan saved');
-    if (wasActive) return;
+    if (wasActive) { toast('Plan saved'); return; } // else the dialog says it
     confirmBox({
       title: 'Plan saved',
       body: `Start using <b>${esc(name)}</b> now? Your logged workouts stay either way.`,

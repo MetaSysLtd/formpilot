@@ -285,7 +285,15 @@ describe('exercise screen and tabs (round 2 clean-up)', () => {
       assert.ok(!h.includes('\u2014'), `${r}: em dash`);
     }
     assert.match(b.render('#/progress'), /day streak/);
-    assert.match(b.render('#/settings'), />Export</);
+    assert.match(b.render('#/settings'), />Export backup</);
     assert.ok(!b.render('#/plan').includes('Exercise library ('), 'short library label');
+  });
+
+  test('the library has a search box, and the start card says what its button does', () => {
+    const b = boot(brother({}));
+    const h = b.render('#/lib');
+    assert.ok(h.includes('id="libq"') && h.includes('aria-label="Search exercises"'), 'search box');
+    assert.ok(h.includes('id="libnone" hidden'), 'the no-match line starts hidden');
+    assert.match(b.render('#/'), /Start workout/);
   });
 });

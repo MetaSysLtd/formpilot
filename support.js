@@ -106,7 +106,7 @@
   function viewSupport() {
     const faq = faqList().map(([q, a]) => `<details class="fps-faq"><summary>${esc(q)}</summary><p class="small">${esc(a)}</p></details>`).join('');
     if (staticEdition()) {
-      return `<div class="top"><a class="back" href="#/settings">‹ Settings</a></div><h1>Help and support</h1>
+      return `<div class="top"><a class="back" href="#/settings">Settings</a></div><h1>Help and support</h1>
       <p class="mute">Quick answers first. If you are stuck, email us.</p>
       <div class="card fps-faqs"><h3>Common questions</h3>${faq}</div>
       <div class="card"><h3>Contact us</h3><p class="small" style="margin-bottom:0">Email us at <a href="${MAILTO}">${esc(EMAIL)}</a>. We usually reply within 2 working days.</p></div>`;
@@ -122,7 +122,7 @@
       ? `<p class="small mute fps-who">We will reply to ${esc(user.email)}.</p>`
       : `<label class="f" for="fps-email">Your email (optional, so we can reply)</label>
          <input type="email" id="fps-email" name="email" autocomplete="email" inputmode="email" maxlength="254" value="${esc(d.email || '')}" placeholder="you@example.com">`;
-    return `<div class="top"><a class="back" href="#/settings">‹ Settings</a></div><h1>Help and support</h1>
+    return `<div class="top"><a class="back" href="#/settings">Settings</a></div><h1>Help and support</h1>
       <p class="mute">Quick answers first. If you are stuck, send us a message.</p>
       <div class="card fps-faqs"><h3>Common questions</h3>${faq}</div>
       <form class="card fps-form" id="fps-form" novalidate>

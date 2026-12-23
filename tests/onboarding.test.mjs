@@ -128,6 +128,7 @@ test('welcome: the V2 screen with one primary button, the existing-user link and
   assert.match(h, />Get started</);
   assert.match(h, />I already use FormPilot</);
   assert.match(h, /class="fpo-quiet"[^>]*>Not medical advice</);
+  assert.match(h, /<a class="fpo-quiet" href="welcome\.html">See how it works<\/a>/);
   assert.equal(b.modal.dataset.sticky, '1', 'a tap outside does not close the first run');
   assert.ok(b.modal.box.classes.includes('fpo-box'), 'drawn full screen');
   // the full disclaimer is one tap away, in a sheet
@@ -135,6 +136,14 @@ test('welcome: the V2 screen with one primary button, the existing-user link and
   assert.match(b.html(), /not medical advice\. If you have an injury/);
   b.tap('close');
   assert.ok(!b.html().includes('fpo-sheet'));
+});
+
+test('welcome: the Android app never links the public page, which shows web prices', () => {
+  const b = load({ made: true });
+  b.window.FPPlay = { isTwa: () => true };
+  b.P.onboardingQuiz(() => {});
+  assert.ok(!b.html().includes('welcome.html'));
+  assert.match(b.html(), />Not medical advice</);
 });
 
 test('seven questions, one per screen; those that start empty wait for an answer', () => {

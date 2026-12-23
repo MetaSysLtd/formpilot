@@ -256,6 +256,11 @@ test('coachContext sends numbers only: never names, emails, plan or day names, o
   for (const k of Object.keys(c)) assert.ok(['goals', 'skills', 'styles', 'places', 'kit', 'trainDays', 'level', 'minutes', 'limits', 'focus', 'energyToday', 'typicalEnergy', 'age', 'sex', 'heightCm', 'weightKg', 'units', 'week', 'plan', 'recent', 'sessions', 'ex'].includes(k), 'unexpected key ' + k);
 });
 
+test('coachContext never sends an age under 18', () => {
+  const { A, S } = markerWorld();
+  for (const [age, sent] of [[13, null], [17, null], [18, 18]]) { S.profile.age = age; assert.equal(plain(A.coachContext()).age, sent); }
+});
+
 test('reviewInput sends numbers only, in kg, inside the spec limits', () => {
   const { A, S, M } = markerWorld();
   S.profile.limits.knees = true; // caps on

@@ -132,6 +132,7 @@
 
   // ----- drawing helpers -----
   const f1 = (n) => Math.round(n * 10) / 10;
+  const f2 = (n) => Math.round(n * 100) / 100;
   const P = (p) => `${f1(p[0])},${f1(p[1])}`;
   const seg = (a, b, w, cls, extra) => `<line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}" stroke-width="${w}" class="${cls}" ${extra || ''}/>`;
 
@@ -150,6 +151,7 @@
   }
   let VB = { x: 0, y: 0, w: 300, h: 260 };
   function pill(x, y, text, cls) {
+    text = String(text).replace(/\s*\u2014\s*/g, ', ');
     const w = text.length * 5.6 + 12;
     x = Math.max(VB.x + w / 2 + 2, Math.min(VB.x + VB.w - w / 2 - 2, x));
     y = Math.max(VB.y + VB.h * 0.2, Math.min(VB.y + VB.h - 10, y));
@@ -209,10 +211,13 @@
     return scene.map((s) => {
       const isBack = ['rect', 'line', 'circle'].includes(s.k);
       if ((layer === 'back') !== isBack) return '';
-      const o = s.o !== undefined ? s.o : 0.55;
+      // equipment is what the person lies on, hangs from or steps on: always clearly visible. The numbers in the data
+      // only set front from back. Thin lines (the floor) stay quiet; a big area (a mat, a pad behind the body) is an outline.
+      const raw = s.o !== undefined ? s.o : 0.55, thin = s.k === 'line' && (s.w || 4) <= 2, big = s.k === 'rect' && s.w > 40 && s.h > 60;
+      const o = thin ? Math.max(0.45, raw) : f2(0.86 + 0.14 * raw);
       const j = s.j ? (s.j === 'mid' ? J.mid : J[s.j]) : null;
       switch (s.k) {
-        case 'rect': return `<rect class="eq" x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" rx="${s.r || 0}" style="opacity:${o}"/>`;
+        case 'rect': return `<rect class="${big ? 'eqb' : 'eq'}" x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" rx="${s.r || 0}" style="opacity:${o}"/>`;
         case 'line': return `<line class="eqs" x1="${s.a[0]}" y1="${s.a[1]}" x2="${s.b[0]}" y2="${s.b[1]}" stroke-width="${s.w || 4}" style="opacity:${o}"/>`;
         case 'circle': return `<circle class="eqs" cx="${s.c[0]}" cy="${s.c[1]}" r="${s.r}" stroke-width="4" fill="none" style="opacity:${o}"/>`;
         case 'cable': return `<line class="cable" x1="${s.a[0]}" y1="${s.a[1]}" x2="${f1(j[0])}" y2="${f1(j[1])}"/><circle class="pulley" cx="${s.a[0]}" cy="${s.a[1]}" r="4"/>`;
@@ -349,7 +354,6 @@
         const d = ang(from, J.head);
         const end = add(J.head, d, 16), start = g.from === 'ankle' ? from : add(J.hip, d, -6);
         s += `<line class="gspine" x1="${f1(start[0])}" y1="${f1(start[1])}" x2="${f1(end[0])}" y2="${f1(end[1])}"/>`;
-        if (g.label) s += pill(end[0], end[1] - 12, g.label, 'ok');
       } else if (g.t === 'angle' || g.t === 'fangle') {
         let a, j, b;
         if (g.t === 'fangle') {
@@ -364,28 +368,39 @@
         s += pill(A2.label[0], A2.label[1], Math.round(v) + '°', ok && g.target !== undefined ? 'ok' : 'warn');
       } else if (g.t === 'line') {
         s += `<line class="gline" x1="${g.a[0]}" y1="${g.a[1]}" x2="${g.b[0]}" y2="${g.b[1]}"/>`;
-        if (g.label) s += pill((g.a[0] + g.b[0]) / 2, Math.min(g.a[1], g.b[1]) - 10, g.label, 'info');
       } else if (g.t === 'path' && pathPts && pathPts[g.j]) {
         s += `<polyline class="gpath" points="${pathPts[g.j].map(P).join(' ')}"/>`;
-      } else if (g.t === 'text') {
-        s += pill(VB.x + VB.w / 2, VB.y + VB.h * 0.2, g.label, 'info');
       }
     });
     return s;
   }
 
+  /** What the picture says in words ("back long and flat"), for the caption under the figure. */
+  function captions(view) {
+    return (view.guides || []).filter((g) => g.label && (g.t === 'spine' || g.t === 'line' || g.t === 'text')).map((g) => String(g.label).replace(/\s*\u2014\s*/g, ', '));
+  }
   function guideLabels(view) {
     return (view.guides || []).filter((g) => g.label && (g.t === 'angle' || g.t === 'fangle' || g.t === 'path')).map((g) => g.label);
+  }
+
+  /** Room for those words under the drawing, as a share of its height: they wrap beside the play button (72 px). */
+  function captionShare(words, w, h) {
+    let rows = 1, x = 0;
+    words.forEach((t) => { const need = Math.min(w - 86, t.length * 6.8 + 20); if (x && x + 6 + need > w - 86) { rows++; x = 0; } x += (x ? 6 : 0) + need; if (t.length * 6.8 + 20 > w - 86) rows++; });
+    const px = Math.min(h * 0.4, rows * 27 + 8);
+    return px / (h - px);
   }
 
   // ----- public: Animator -----
   const live = new Set();
   let rafOn = false;
   function loop(now) {
-    live.forEach((a) => { if (!a.el.isConnected) live.delete(a); else a.frame(now); });
+    live.forEach((a) => { if (!a.el.isConnected) live.delete(a); else if (!a.off) a.frame(now); else a.last = now; });
     if (live.size) requestAnimationFrame(loop); else rafOn = false;
   }
 
+  // the small pictures of a long list (the library has 117) are only drawn while they are near the screen
+  const near = typeof IntersectionObserver === 'function' ? new IntersectionObserver((es) => es.forEach((e) => { const a = e.target.fpAnim; if (a) a.off = !e.isIntersecting; }), { rootMargin: '150px' }) : null;
   class Animator {
     constructor(el, view, opts) {
       this.el = el; this.view = view; this.opts = opts || {};
@@ -404,6 +419,8 @@
         for (let i = 0; i <= n; i++) { const pose = mix(view.frames[0], view.frames[1], i / n); pts.push(J(pose)[g.j]); }
         this.paths[g.j] = pts;
       });
+      // the words that belong to the picture stand under the feet (the screen draws them, see captions()): keep room there
+      const words = this.mini || this.opts.quiet ? [] : captions(view);
       // auto-fit: frame the body across all poses
       const pts = [];
       const samples = view.cycle ? [0, 0.25, 0.5, 0.75].map((t) => poseAt(view, this.tl, t * this.tl.total).pose) : view.frames;
@@ -414,15 +431,18 @@
       const AR = 300 / 260;
       if (w / h < AR) { const nw = h * AR; x0 -= (nw - w) / 2; w = nw; } else { const nh = w / AR; y0 -= (nh - h) / 2 + 0; h = nh; if (y0 + h < 254) y0 = 254 - h; }
       if (w < 170) { const sc = 170 / w; const cx = x0 + w / 2, by = y0 + h; w = 170; h = h * sc; x0 = cx - w / 2; y0 = by - h; }
-      if (w > 300) { x0 = 0; y0 = 0; w = 300; h = 260; }
-      this.vb = this.mini ? { x: x0 + w * 0.04, y: y0, w: w * 0.92, h } : { x: x0, y: y0, w, h };
+      // the widest frame: the whole drawing box, plus some air when the head or hands are near its top (pull-ups)
+      if (w > 300) { const top = Math.min(0, Math.min(...pts.map((q) => q[1])) - 26); x0 = 0; y0 = top; w = 300; h = 260 - top; }
+      this.capH = words.length ? h * captionShare(words, el.clientWidth || 350, el.clientHeight || 219) : 0;
+      this.vb = this.mini ? { x: x0 + w * 0.04, y: y0, w: w * 0.92, h } : { x: x0, y: y0, w, h: h + this.capH };
       el.innerHTML = '';
+      if (this.mini && near) { el.fpAnim = this; this.off = true; near.observe(el); }
       live.add(this);
       if (!rafOn) { rafOn = true; requestAnimationFrame(loop); }
     }
     setSpeed(s) { this.speed = s; }
     toggle() { this.playing = !this.playing; return this.playing; }
-    destroy() { live.delete(this); }
+    destroy() { live.delete(this); if (this.mini && near) near.unobserve(this.el); }
     frame(now) {
       const dt = (now - this.last) / 1000; this.last = now;
       if (this.playing) this.acc += dt * this.speed;
@@ -445,5 +465,5 @@
     }
   }
 
-  window.FPAnim = { Animator, guideLabels, buildTimeline };
+  window.FPAnim = { Animator, guideLabels, captions, buildTimeline };
 })();

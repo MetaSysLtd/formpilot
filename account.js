@@ -24,6 +24,7 @@
   const BASE_WINDOW = 60 * DAY;         // how far back the sync base tracks set ids (for edit and delete detection)
   const MAX_SYNC_BYTES = 1.5 * 1024 * 1024;
   const SYNC_DEBOUNCE = 4000;
+  const ADULT = 18;                     // terms.html section 3
   const PLANS = ['yearly', 'monthly', 'lifetime'];
 
   /* =====================================================================
@@ -316,6 +317,11 @@
     return out;
   }
   const fpOf = (state) => { const o = {}; stampable(state).forEach((k) => { o[k] = hash(canon(state[k])); }); return o; };
+  /** What may leave this phone. FormPilot is for adults: an age under 18 saved by an older version stays here. */
+  const cloudCopy = (state) => {
+    const p = isObj(state) && state.profile;
+    return isObj(p) && num(p.age) > 0 && num(p.age) < ADULT ? Object.assign({}, state, { profile: Object.assign({}, p, { age: null }) }) : state;
+  };
   const stripVolatile = (state) => { const o = Object.assign({}, state); delete o.updatedAt; return o; };
   const sameData = (a, b) => hash(canon(stripVolatile(a))) === hash(canon(stripVolatile(b)));
 
@@ -723,7 +729,8 @@
         <p class="small mute">Workouts on this phone stay here. You can erase them separately in Settings.</p>
         <div class="grid2"><button class="btn" data-fpa-d="no">Keep my account</button><button class="btn bad" data-fpa-d="next">Continue</button></div></div>`, (m) => {
         m.dataset.sticky = '1';
-        m.querySelector('[data-fpa-d=no]').onclick = () => { closeModal(); resolve(false); };
+        m.fpBack = () => { closeModal(); resolve(false); };
+        m.querySelector('[data-fpa-d=no]').onclick = m.fpBack;
         m.querySelector('[data-fpa-d=next]').onclick = () => step2();
       });
       function step2() {
@@ -735,8 +742,11 @@
           const inp = m.querySelector('#fpa-del'), yes = m.querySelector('[data-fpa-d=yes]'), err = m.querySelector('#fpa-del-err');
           inp.oninput = () => { yes.disabled = inp.value.trim().toUpperCase() !== 'DELETE'; };
           try { inp.focus(); } catch (e) { /* ignore */ }
-          m.querySelector('[data-fpa-d=no]').onclick = () => { closeModal(); resolve(false); };
+          let busy = false;
+          m.fpBack = () => { if (busy) return true; closeModal(); resolve(false); }; // Back waits while the server is deleting
+          m.querySelector('[data-fpa-d=no]').onclick = m.fpBack;
           yes.onclick = async () => {
+            busy = true;
             yes.disabled = true; yes.textContent = 'Deleting...';
             const r = await call('DELETE', '/api/account', {}, { timeout: 30000 });
             if (r.status === 401) {
@@ -749,7 +759,7 @@
             }
             if (!r.ok) {
               err.textContent = errText(r, 'Could not delete your account. Nothing was deleted. Try again.'); err.hidden = false;
-              yes.disabled = false; yes.textContent = 'Delete for good';
+              busy = false; yes.disabled = false; yes.textContent = 'Delete for good';
               return;
             }
             const gone = user();
@@ -935,6 +945,9 @@
       // The base is only trusted when the server moved forward from the revision we agreed on.
       const baseOk = !!m.base && m.rev > 0 && remoteRev >= m.rev;
       const merged = mergeState(S, remoteState, baseOk ? { base: m.base, baseTime: m.baseTime } : null);
+      // the cloud copy never holds an age under 18 (cloudCopy), so an empty one there does not clear it here: the safety notes need it
+      const young = cloudCopy(S) !== S ? S.profile.age : null;
+      if (young && isObj(merged.profile) && merged.profile.age == null) merged.profile.age = young;
       if (!sameData(S, merged)) { applyInPlace(S, merged); changed = true; }
       // a local edit made while the request was in flight still deserves a clock
       const late = stampClocks(S, m.fp, { remote: remoteState, skip: stamped, stampFp: m.stampFp, since: m.baseTime });
@@ -942,12 +955,12 @@
       if (changed || late.length) saveQuiet();
     }
     const now = Date.now();
-    if (remoteState && sameData(S, remoteState)) {
+    if (remoteState && sameData(cloudCopy(S), remoteState)) {
       agree(remoteRev, baseOf(S, now), fpOf(S), now, false);
       return done({ ok: true, changed });
     }
     const startGen = gen;
-    const body = JSON.stringify({ baseRev: remoteRev, state: S });
+    const body = JSON.stringify({ baseRev: remoteRev, state: cloudCopy(S) });
     if (body.length > MAX_SYNC_BYTES) {
       const mm = meta(); mm.err = 'too_big'; saveMeta(mm);
       if (!tooBigWarned) { tooBigWarned = true; toast('Your data is too big for cloud backup. Export a backup file in Settings.'); }
@@ -1177,7 +1190,7 @@
     const billing = !inTwa && (c.hasBilling || (pro && ent.plan !== 'comp' && c.store !== 'play'));
     const stripeLifetime = ent.plan === 'lifetime' && c.store !== 'play';
     h += `<div class="card"><h3>Your plan</h3>${planStatusHtml(ent, stale, c.paid, c)}
-      ${billing ? `<button class="btn block" data-fpa="portal" style="margin-top:10px">${stripeLifetime ? 'Receipts and billing' : 'Manage billing'}</button><div class="small mute" style="margin-top:6px">${stripeLifetime ? 'See your receipt and payment details.' : 'Change plan, update your card or cancel. Cancel any time in two taps.'}</div>` : ''}
+      ${billing ? `<button class="btn block" data-fpa="portal" style="margin-top:10px">${stripeLifetime ? 'Receipts and billing' : 'Manage billing'}</button><div class="small mute" style="margin-top:6px">${stripeLifetime ? 'See your receipt and payment details.' : 'Change plan, update your card or cancel. Cancel any time in Settings.'}</div>` : ''}
       ${playSub && !(ent.status === 'past_due' && c.store === 'play') && !(ent.plan === 'comp' && c.paid && c.paid.willBill) ? `<div style="margin-top:10px">${playManageHtml(playSkuOf(c, playPlan))}</div><div class="small mute" style="margin-top:6px">Change plan or cancel any time in Google Play.</div>` : ''}
       ${inTwa && pro && !playPlan && stripeBought(c) && !(ent.plan === 'comp' && c.paid && c.paid.willBill) ? `<div class="small mute" style="margin-top:10px">${esc(WEB_MANAGED)}</div>` : ''}
       ${pro && (ent.plan === 'monthly' || ent.plan === 'yearly') && c.foundersLeft > 0 ? `<a class="btn sm ghost block" href="#/pro" style="margin-top:8px">${inTwa ? 'Switch to founders lifetime' : 'Switch to founders lifetime ($39 once)'}</a>` : ''}
@@ -1268,8 +1281,10 @@
       h += `<div class="card"><h3>Pay once instead</h3><p class="small">Switch to the founders lifetime deal for $39 once. Only ${left} left. Your subscription stops renewing and you keep Pro for as long as FormPilot runs.</p>
         <button class="btn pri block" data-fpa="lifetime" ${isOffline() ? 'disabled' : ''}>Buy lifetime for $39 once</button></div>`;
     }
-    h += `<div class="card fpa-table-wrap"><table class="fpa-table"><thead><tr><th></th><th>Free</th><th class="fpa-pro-col">Pro</th></tr></thead><tbody>
+    // the plans and the button come first; what each one includes is right under them
+    const compare = `<h2>Free and Pro compared</h2><div class="card fpa-table-wrap"><table class="fpa-table"><thead><tr><th></th><th>Free</th><th class="fpa-pro-col">Pro</th></tr></thead><tbody>
       ${rows.map(([a, f, p]) => `<tr><td>${esc(a)}</td><td class="mute">${esc(f)}</td><td class="fpa-pro-col">${esc(p)}</td></tr>`).join('')}</tbody></table></div>`;
+    if (pro) h += compare;
     if (!pro && inTwa) {
       // Android app: Google Play prices, subscription terms, buy and restore (play.js)
       h += W.FPPlay.plansHtml({ signedIn: !!c.user, foundersLeft: left, pro: false });
@@ -1281,12 +1296,13 @@
         ${planOpt('monthly', 'Monthly', '$2.99/month', 'Billed every month')}
         ${planOpt('lifetime', 'Founders lifetime', '$39 once', soldOut ? 'Sold out' : typeof left === 'number' ? `Only ${left} left at this price. Pro for as long as FormPilot runs.` : 'For the first 200 buyers. Pro for as long as FormPilot runs.', null, soldOut)}
       </div>
-      <p class="small mute fpa-center" data-fpa-trial>${proPlan === 'lifetime' ? 'One payment. No subscription.' : 'New subscribers get a 7-day free trial. Cancel any time in two taps.'}</p>
+      <p class="small mute fpa-center" data-fpa-trial>${proPlan === 'lifetime' ? 'One payment. No subscription.' : 'New subscribers get a 7-day free trial. Cancel any time in Settings.'}</p>
       <button class="btn pri block" data-fpa="checkout" ${isOffline() ? 'disabled' : ''}>${esc(ctaLabel())}</button>
       ${isOffline() ? '<p class="small fpa-center" style="color:var(--warn)">You are offline. Connect to the internet to go Pro.</p>' : ''}
       ${!c.user ? '<p class="small mute fpa-center">Already have Pro? <a href="#/account">Sign in to restore it</a>.</p>' : ''}
       <p class="small mute fpa-center">Payments are handled by Stripe. FormPilot never sees your card number.</p>`;
     }
+    if (!pro) h += compare;
     return `<div class="fpa fpa-pro">${h}</div>`;
   }
   /** The AI coach is switched on on the server (FPAI status). */
@@ -1297,7 +1313,8 @@
       ${badge ? `<span class="fpa-badge">${esc(badge)}</span>` : ''}<b>${esc(name)}</b><span class="fpa-price">${esc(price)}</span><span class="small mute">${esc(sub)}</span></button>`;
   }
   function ctaLabel() {
-    if (!user()) return 'Continue';
+    // not signed in yet: the trial is for new subscribers, the line above the button says so
+    if (!user()) return proPlan === 'lifetime' ? 'Continue' : 'Start 7-day free trial';
     return proPlan === 'lifetime' ? 'Buy for $39 once' : proPlan === 'monthly' ? 'Go Pro for $2.99/month' : 'Go Pro for $19.99/year';
   }
 
@@ -1324,7 +1341,7 @@
     if (isOffline()) { toast('You are offline. Connect to the internet to move your workouts.'); return; }
     const label = btn ? btn.textContent : '';
     if (btn) { btn.disabled = true; btn.textContent = 'Moving...'; }
-    const body = JSON.stringify({ state: A.S() });
+    const body = JSON.stringify({ state: cloudCopy(A.S()) });
     if (body.length > MAX_SYNC_BYTES) {
       toast('Too much data to move this way. Use Export backup in Settings instead.');
       if (btn) { btn.disabled = false; btn.textContent = label; }
@@ -1635,7 +1652,7 @@
         proPlan = b.dataset.plan;
         qa('[data-plan]', root).forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); });
         const cta = q('[data-fpa=checkout]', root); if (cta) cta.textContent = ctaLabel();
-        const tr = q('[data-fpa-trial]', root); if (tr) tr.textContent = proPlan === 'lifetime' ? 'One payment. No subscription.' : 'New subscribers get a 7-day free trial. Cancel any time in two taps.';
+        const tr = q('[data-fpa-trial]', root); if (tr) tr.textContent = proPlan === 'lifetime' ? 'One payment. No subscription.' : 'New subscribers get a 7-day free trial. Cancel any time in Settings.';
       };
     });
     bind(root, 'checkout', (b) => { const undo = busy(b, 'Opening checkout...'); startCheckout(proPlan || 'yearly').then((ok) => { if (!ok) undo(); }); });

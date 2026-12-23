@@ -1,0 +1,7 @@
+# On GitHub Pages crawlers read the robots.txt at the root of metasysltd.github.io, not this one.
+# This file counts once the site is on its own address.
+User-agent: *
+Disallow: /admin
+Disallow: /api/
+
+Sitemap: https://metasysltd.github.io/formpilot/sitemap.xml

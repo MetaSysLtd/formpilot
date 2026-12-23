@@ -75,3 +75,35 @@ test('warm-ups away from the gym need no bike, and the skill ladders use real ex
     FP.skills[s].ladder.forEach((r) => assert.ok(X[r.ex], `${s}: ${r.ex}`));
   }
 });
+
+// ---------- the demo stage ----------
+const css = (f) => read(f);
+const eachView = (fn) => { for (const [id, ex] of Object.entries(X)) for (const a of ex.altAnims ? Object.values(ex.altAnims) : ex.anim ? [ex.anim] : []) for (const k of ['side', 'front']) if (a[k]) fn(id, a[k]); };
+const lum = (hex) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const over = (a, b, o) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * o + parseInt(b.slice(i, i + 2), 16) * (1 - o)).toString(16).padStart(2, '0')).join('');
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+
+test('phase names stay short, so the chip never covers the person', () => {
+  const win = {}; const ctx = vm.createContext({ window: win, console, performance });
+  for (const f of ['anim.js', 'videos.js']) vm.runInContext(read(f), ctx, { filename: f });
+  eachView((id, v) => { for (const s of win.FPAnim.buildTimeline(v).steps) assert.ok((s.label || '').length <= 12, `${id}: ${s.label}`); assert.ok((v.label || '').length <= 12, `${id}: ${v.label}`); });
+  for (const [id, v] of Object.entries(win.FP_VIDEOS)) for (const s of v.steps) assert.ok(s[1].length <= 12, `${id} video: ${s[1]}`);
+});
+
+test('equipment stands out from the dark stage, at least 3 to 1', () => {
+  const stages = [...css('workout.css').matchAll(/--eq: (#[0-9A-Fa-f]{6})/g)].map((m) => m[1]);
+  assert.equal(stages.length, 2, 'exercise page and guided set');
+  for (const eq of stages) for (const bg of ['#2E3236', '#3B3C3F']) assert.ok(ratio(over(eq, bg, 0.86), bg) >= 3, `${eq} on ${bg}`);
+  assert.match(read('anim.js'), /0\.86 \+ 0\.14 \* raw/, 'never fainter than 0.86');
+});
+
+test('the incline moves have a bench: a slanted pad behind the back and a flat seat under the hips', () => {
+  for (const id of ['incline_db_press', 'incline_curl']) {
+    const v = X[id].anim.side, hip = v.frames[0].hip;
+    const pad = v.scene.find((s) => s.k === 'line' && s.w === 9), seat = v.scene.find((s) => s.k === 'rect');
+    assert.ok(pad && Math.hypot(pad.a[0] - pad.b[0], pad.a[1] - pad.b[1]) > 100, `${id} pad reaches the head`);
+    const [dx, dy] = [pad.b[0] - pad.a[0], pad.b[1] - pad.a[1]], off = Math.abs(dx * (pad.a[1] - hip[1]) - (pad.a[0] - hip[0]) * dy) / Math.hypot(dx, dy);
+    assert.ok(off > 10 && off < 19, `${id} pad touches the back without hiding behind it: ${off}`);
+    assert.ok(seat && seat.x < hip[0] + 5 && seat.x + seat.w > hip[0] && seat.y >= hip[1] + 8, `${id} seat`);
+  }
+});

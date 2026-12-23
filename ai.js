@@ -412,7 +412,8 @@
         m.dataset.sticky = '1';
         const no = m.querySelector('[data-x=no]'), yes = m.querySelector('[data-x=yes]'), err = m.querySelector('[data-x=err]');
         const fail = (t) => { if (err) { err.textContent = t; err.hidden = false; } };
-        if (no) no.onclick = () => { closeModal(); finish(false); };
+        const cancel = () => { closeModal(); finish(false); };
+        m.fpBack = cancel; if (no) no.onclick = cancel;
         if (yes) yes.onclick = async () => {
           if (isOffline()) return fail('You are offline. Connect to the internet and try again.');
           yes.disabled = true; const label = yes.textContent; yes.textContent = 'Saving...';
@@ -561,7 +562,7 @@
     const ctx = profileNumbers();
     ctx.energyToday = energyOf(sess[today]);
     ctx.typicalEnergy = ENERGY_KEYS.indexOf(p.energy) >= 0 ? p.energy : 'medium';
-    ctx.age = numIn(p.age, 13, 90) === null ? null : Math.round(p.age);
+    ctx.age = numIn(p.age, 18, 90) === null ? null : Math.round(p.age);
     ctx.sex = p.sex === 'male' || p.sex === 'female' ? p.sex : null;
     ctx.heightCm = numIn(p.heightCm, 120, 230) === null ? null : round1(Number(p.heightCm));
     ctx.weightKg = numIn(p.weightKg, 30, 300) === null ? null : round1(Number(p.weightKg));
@@ -634,7 +635,7 @@
       const x = XX[id], e = names[id];
       const inc = numIn(x.inc, 0.5, 20);
       const capV = capsOn && x.cap && Number.isFinite(Number(capVals[x.cap])) ? Math.min(1000, Math.max(0, Number(capVals[x.cap]))) : null;
-      return { id, name: e.name, group: e.group, ok: e.ok, inc: inc === null ? 2.5 : inc, cap: capV, fixedSets: !!x.fixedSets, usesWeight: x.start !== null && x.start !== undefined };
+      return { id, name: e.name, group: e.group, ok: e.ok, inc: inc === null ? 2.5 : inc, cap: capV, fixedSets: !!x.fixedSets, usesWeight: x.start !== null && x.start !== undefined, timed: x.type === 'time' };
     });
     const known = {}; ex.forEach((e) => { known[e.id] = 1; });
     plan.forEach((d) => { d.items = d.items.filter((it) => known[it.ex]); if (!d.items.length) d.rest = true; });
@@ -775,7 +776,7 @@
   }
   function viewCoach() {
     const st = status();
-    const top = `<div class="top"><a class="back" href="#/">‹ Today</a><span class="grow"></span>${canUse(st) ? '<button type="button" class="btn sm ghost" data-ai="menu" aria-label="Coach settings">More</button>' : ''}</div>`;
+    const top = `<div class="top"><a class="back" href="#/">Today</a><span class="grow"></span>${canUse(st) ? '<button type="button" class="btn sm ghost" data-ai="menu" aria-label="Coach settings">More</button>' : ''}</div>`;
     let h = `<div class="fpai fpai-coach" id="fpai-coach">${top}<h1>Ask your coach</h1><div class="small mute fpai-sub">AI replies can be wrong. Not medical advice.</div>`;
     if (staticEdition()) return h + '<div class="card">The AI coach is coming soon. Your workouts and plan work as normal.</div></div>';
     if (!st.configured) {
@@ -914,7 +915,7 @@
   function coachTile() {
     if (!enabled()) return '';
     const st = status();
-    return `<a class="daytile fpai-tile" href="#/coach"><div class="d" aria-hidden="true">💬</div><div class="grow"><b>Ask your coach</b><div class="small mute">Questions about your plan and training${canUse(st) ? '' : ' · Pro'}</div></div><span class="chev">›</span></a>`;
+    return `<a class="daytile fpai-tile" href="#/coach"><div class="d" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4c4.700 0 8.500 3.100 8.500 7s-3.800 7-8.500 7c-.9 0-1.800-.1-2.600-.3L5 20l.9-3.700C4.400 15 3.500 13.100 3.500 11c0-3.900 3.800-7 8.500-7z"/><path d="M8.500 11h.01M12 11h.01M15.500 11h.01"/></svg></div><div class="grow"><b>Ask your coach</b><div class="small mute">Questions about your plan and training${canUse(st) ? '' : ' · Pro'}</div></div><span class="chev"></span></a>`;
   }
 
   // ---------------- weekly review ----------------
@@ -1058,7 +1059,7 @@
     if (!st || typeof st !== 'object') return '';
     const rows = [];
     const tw = st.thisWeek || {};
-    if (num(tw.done) !== null && num(tw.planned) !== null) rows.push(['Sessions this week', `${tw.done} of ${tw.planned}`]);
+    if (num(tw.done) !== null && num(tw.planned) !== null) rows.push(['Sessions, last 7 days', `${tw.done} of ${tw.planned}`]);
     const pct = num(st.volumeChangePct);
     if (pct !== null) rows.push(['Training volume', st.volumeTrend === 'up' ? `Up ${Math.abs(pct)}% on last week` : st.volumeTrend === 'down' ? `Down ${Math.abs(pct)}% on last week` : 'About the same as last week']);
     const best = arr(st.bestSets).filter((b) => b && X()[b.ex] && num(b.kg) !== null).slice(0, 3);
@@ -1105,7 +1106,7 @@
     const st = status();
     if (!canUse(st)) {
       if (placement !== 'progress') return '';
-      return `<button type="button" class="card fpai-locked" data-fpai-review="${placement}" data-ai="pw"><span class="grow"><b>Weekly review from your coach</b> · Pro</span><span class="chip acc">Pro</span></button>`;
+      return `<button type="button" class="card fpai-locked" data-fpai-review="${placement}" data-ai="pw"><span class="grow"><b>Weekly review from your coach</b> · Pro</span><span class="chev" aria-hidden="true"></span></button>`;
     }
     // never during the pain flow (today's session was stopped)
     const s = S(), today = s && s.sessions ? s.sessions[todayKey()] : null;
@@ -1301,7 +1302,7 @@
   /** The plain-words card for #/program; '' when AI is off; a locked row without server Pro. */
   function wordsCard() {
     if (!enabled()) return '';
-    if (!canUse()) return '<button type="button" class="card fpai-locked" data-fpai-words-pw><span class="grow"><b>Describe your program in your own words</b> · Pro</span><span class="chip acc">Pro</span></button>';
+    if (!canUse()) return '<button type="button" class="card fpai-locked" data-fpai-words-pw><span class="grow"><b>Describe your program in your own words</b> · Pro</span><span class="chev" aria-hidden="true"></span></button>';
     return `<div class="card fpai fpai-words" data-fpai-words><h3>Describe your program</h3>
       <div class="small mute">Say it in your own words. The coach picks out your settings, then we build the plan as usual.</div>
       <textarea class="fpai-text" data-aiw-text rows="3" maxlength="${WORDS_MAX}" aria-label="Describe your program" placeholder="For example: at home with dumbbells, chest and belly, 3 days, bad knee">${esc(words.text)}</textarea>

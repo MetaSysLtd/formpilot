@@ -11,6 +11,9 @@
   const FREE_DAYS = 4;     // free: up to 4 training days in a custom plan
   const FREE_CUSTOM = 1;   // free: 1 custom plan (the plan made in setup comes on top)
   const SETUP_KEY = 'setup'; // the plan made in setup: free at any number of days
+  // small line icons, same stroke as the rest of the app
+  const svgIc = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+  const IC = { x: svgIc('M7 7l10 10M17 7 7 17'), check: svgIc('M5 12.5 9.5 17 19 7.5'), plus: svgIc('M12 5.500v13M5.500 12h13'), up: svgIc('m6 15 6-6 6 6'), down: svgIc('m6 9 6 6 6-6') };
   const MAX_ITEMS = 12;    // per training day
   const DRAFT_KEY = 'formpilot.planDraft';
   const REST_NOTE = 'No lifting today. An easy 20 to 30 minute walk and a few minutes of stretching help you recover faster.';
@@ -89,7 +92,8 @@
   function confirmBox(o) {
     modal(`<h2>${esc(o.title)}</h2>${o.body ? `<p>${o.body}</p>` : ''}<div class="grid2" style="margin-top:12px"><button type="button" class="btn" data-x="no">${esc(o.cancel || 'Cancel')}</button><button type="button" class="btn ${o.danger ? 'bad' : 'pri'}" data-x="yes">${esc(o.ok)}</button></div>`, (m) => {
       const no = m.querySelector('[data-x=no]'), yes = m.querySelector('[data-x=yes]');
-      if (no) no.onclick = () => { closeModal(); if (o.onCancel) o.onCancel(); };
+      const cancel = () => { closeModal(); if (o.onCancel) o.onCancel(); };
+      m.fpBack = cancel; if (no) no.onclick = cancel;
       if (yes) { yes.onclick = () => { closeModal(); if (o.onOk) o.onOk(); }; try { yes.focus({ preventScroll: true }); } catch (e) { /* old browsers */ } }
     });
   }
@@ -391,7 +395,7 @@
     };
     if (fromSetup) P.custom[key].setup = true;
     if (draft && draft.id === key) clearDraft();
-    persist();
+    if (!opts.quiet) persist(); // quiet: the first run saves everything itself, without edit times
     return { ok: true, id: 'custom:' + key, key };
   }
   /**
@@ -553,9 +557,9 @@
     const actDays = actR ? (actR.kind === 'template' ? actR.days : days()) : FPD().days;
     const fc = firstTemplateChoice(P);
     let rec = null;
-    try { const pf = profile(); if (pf && window.FPProfile.recommend) rec = 'tpl:' + window.FPProfile.recommend(pf); } catch (e) { rec = null; }
+    try { const pf = profile(); if (pf && window.FPProfile.recommend) rec = window.FPProfile.recommendTag ? 'tpl:' + window.FPProfile.recommendTag(pf) : null; } catch (e) { rec = null; }
 
-    let h = `<div class="fpp" id="fpp-plans"><div class="top"><a class="back" href="#/plan">‹ Plan</a></div>
+    let h = `<div class="fpp" id="fpp-plans"><div class="top"><a class="back" href="#/plan">Plan</a></div>
       <h1>Plans</h1><div class="mute">Switching keeps your logged workouts.</div>`;
 
     const d = draft || readStoredDraft();
@@ -576,11 +580,11 @@
         <div class="row between" style="align-items:flex-start"><h3>${esc(t.name)}</h3>${isAct ? '<span class="chip good">Active</span>' : locked ? '<span class="chip acc">Pro</span>' : ''}</div>
         <div class="small mute fpp-meta">${rec === id ? '<b class="fpp-rec">Recommended</b> · ' : ''}${t.daysPerWeek} days · ${esc(whereOf(t))} · ${esc(LEVEL[t.level] || 'Beginner')}${t.backFriendly ? ' · Back-friendly' : ''}</div>
         <details class="fpp-prev"><summary>See the days</summary><p class="small fpp-blurb">${esc(t.blurb)}</p>${daysPreview(t.days)}</details>
-        <div class="fpp-actions">${isAct ? '<button type="button" class="btn sm" disabled>Using this plan</button>' : `<button type="button" class="btn sm pri" data-a="use" data-id="${esc(id)}">Use this plan</button>`}<button type="button" class="btn sm ghost" data-a="copy" data-id="${esc(t.id)}">Copy and edit</button></div></div>`;
+        <div class="fpp-actions">${isAct ? '<button type="button" class="btn sm" disabled>Using this plan</button>' : `<button type="button" class="btn sm" data-a="use" data-id="${esc(id)}">Use this plan</button>`}<button type="button" class="btn sm ghost" data-a="copy" data-id="${esc(t.id)}">Copy and edit</button></div></div>`;
     });
 
     h += `<h2>My plans</h2>`;
-    h += `<a class="card fpp-plan fpg-entry" href="#/program"><div class="row between" style="align-items:center"><div class="grow"><h3 style="margin:0">Build my program</h3><div class="small mute">Made from your answers: goals, places, days, kit and limits.</div></div><span class="chev" aria-hidden="true">›</span></div></a>`;
+    h += `<a class="card fpp-plan fpg-entry" href="#/program"><div class="row between" style="align-items:center"><div class="grow"><h3 style="margin:0">Build my program</h3><div class="small mute">Made from your answers: goals, places, days, kit and limits.</div></div><span class="chev" aria-hidden="true"></span></div></a>`;
     const mine = customList();
     if (!mine.length) h += `<div class="card small mute fpp-emptycard">You have not built a plan yet. Start from scratch, or tap "Copy and edit" on a ready-made plan to tweak it.</div>`;
     mine.forEach((r) => {
@@ -588,7 +592,7 @@
       h += `<div class="card fpp-plan${isAct ? ' is-active' : ''}">
         <div class="row between" style="align-items:flex-start"><h3>${esc(r.name)}</h3>${isAct ? '<span class="chip good">Active</span>' : g ? '<span class="chip acc">Pro</span>' : ''}</div>
         <div class="small mute fpp-meta">${trainingDays(dys).length} training days a week</div>
-        <div class="fpp-actions">${isAct ? '<button type="button" class="btn sm" disabled>Using this plan</button>' : `<button type="button" class="btn sm pri" data-a="use" data-id="${esc(r.id)}">Use this plan</button>`}<a class="btn sm" href="#/plans/edit/${encodeURIComponent(r.key)}">Edit</a><button type="button" class="btn sm ghost" data-a="del" data-id="${esc(r.id)}">Delete</button></div></div>`;
+        <div class="fpp-actions">${isAct ? '<button type="button" class="btn sm" disabled>Using this plan</button>' : `<button type="button" class="btn sm" data-a="use" data-id="${esc(r.id)}">Use this plan</button>`}<a class="btn sm" href="#/plans/edit/${encodeURIComponent(r.key)}">Edit</a><button type="button" class="btn sm ghost" data-a="del" data-id="${esc(r.id)}">Delete</button></div></div>`;
     });
     h += `<button type="button" class="btn block fpp-build" data-a="new">+ Build your own plan</button>`;
     if (!pro) h += `<div class="small mute fpp-freenote">Free: the plan made from your answers on any number of days, one ready-made plan, and one plan you build yourself with up to ${FREE_DAYS} training days. ${staticEdition() ? 'Switching plans any time and building more plans are coming soon with Pro.' : '<a href="#/pro">Pro</a> lets you switch any time and build as many plans as you like.'}</div>`;
@@ -641,7 +645,7 @@
     const key = id === 'new' || id === undefined || id === null || id === '' ? 'new' : String(id);
     const P = ensure();
     if (!P) return `<div class="fpp"><h1>Plan builder</h1><div class="card">Plans are not available right now. Please reload the app.</div></div>`;
-    const top = `<div class="top"><a class="back" href="#/plans">‹ Plans</a></div>`;
+    const top = `<div class="top"><a class="back" href="#/plans">Plans</a></div>`;
     if (key === 'new' && !canCreateCustom() && !(draft && draft.key === 'new' && draft.fresh)) {
       lastView = null;
       const mine = ownList()[0];
@@ -658,7 +662,7 @@
     const d = draft, pro = isPro(), fp = FPD();
     const tdays = WEEK.filter((k) => d.days[k]);
     const existing = d.key !== 'new';
-    let h = `<div class="top"><a class="back" href="#/plans">‹ Plans</a></div><h1>${existing ? 'Edit plan' : 'New plan'}</h1>`;
+    let h = `<div class="top"><a class="back" href="#/plans">Plans</a></div><h1>${existing ? 'Edit plan' : 'New plan'}</h1>`;
     if (d.restored) h += `<div class="infocard small"><div>You have unsaved changes from earlier. Carry on, or start over from the last saved version.</div><button type="button" class="btn sm" style="margin-top:8px" data-a="discard">Start over</button></div>`;
     h += `<label class="f" for="fpp-name">Plan name</label><input type="text" id="fpp-name" data-f="name" maxlength="40" placeholder="My plan" value="${esc(d.name)}" autocomplete="off" enterkeyhint="done">`;
     h += `<div class="section-h"><h2>Training days</h2><span class="chip${!pro && tdays.length >= freeDaysFor(d.id) ? ' warn' : ''}">${tdays.length} a week${!pro ? ` · free up to ${freeDaysFor(d.id)}` : ''}</span></div>`;
@@ -672,8 +676,8 @@
       h += `<div class="fpp-tabs" role="tablist" aria-label="Edit day">${tdays.map((k) => `<button type="button" role="tab" class="fpp-tab${k === d.sel ? ' on' : ''}" aria-selected="${k === d.sel ? 'true' : 'false'}" data-a="sel" data-d="${k}"><b>${DAYN[k]}</b><small>${d.days[k].items.length ? d.days[k].items.length + ' ex' : 'empty'}</small></button>`).join('')}</div>`;
       h += dayEditor(d.sel, fp);
     }
-    if (d.err) h += `<div class="warncard small" role="alert">${esc(d.err)}</div>`;
-    h += `<div class="fpp-savebar"><button type="button" class="btn pri grow" data-a="save">Save plan</button>${isDirty(d) ? '<button type="button" class="btn ghost" data-a="discard">Discard</button>' : ''}${existing ? '<button type="button" class="btn ghost fpp-del" data-a="delete">Delete</button>' : ''}</div>`;
+    // the reason a plan was not saved sits in the bar with the button, so it is on screen wherever the page is scrolled
+    h += `<div class="fpp-savebar${d.err ? ' has-err' : ''}">${d.err ? `<div class="fpp-saveerr" id="fpp-err" role="alert" tabindex="-1">${esc(d.err)}</div>` : ''}<button type="button" class="btn pri grow" data-a="save">Save plan</button>${isDirty(d) ? '<button type="button" class="btn ghost" data-a="discard">Discard</button>' : ''}${existing ? '<button type="button" class="btn ghost fpp-del" data-a="delete">Delete</button>' : ''}</div>`;
     return h;
   }
   function weekTips(tdays) {
@@ -706,9 +710,8 @@
         : stepper('reps', i, r[0] === r[1] ? String(r[0]) : `${r[0]}–${r[1]}`, ex.type === 'time' ? (ex.sides === true ? 'sec each side' : 'seconds') : ex.type === 'perSide' ? 'reps per side' : 'reps', ex.type === 'time' ? 'seconds' : 'reps');
     }
     return `<div class="fpp-item">
-      <div class="fpp-item-h"><div class="fpp-move"><button type="button" class="fpp-ib" data-a="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move ${name} up">▲</button><button type="button" class="fpp-ib" data-a="down" data-i="${i}" ${i === n - 1 ? 'disabled' : ''} aria-label="Move ${name} down">▼</button></div>
-        <div class="grow"><div class="nm"><span class="fpp-n">${i + 1}.</span> ${name}</div><div class="small mute">${exText(ex.muscle)}</div>${ex.lumbar ? '<span class="chip back">⚠ lower back</span>' : ''}</div>
-        <button type="button" class="fpp-ib fpp-rm" data-a="rm" data-i="${i}" aria-label="Remove ${name}">✕</button></div>
+      <div class="fpp-item-h"><div class="grow"><div class="nm"><span class="fpp-n">${i + 1}.</span> ${name}</div><div class="small mute">${exText(ex.muscle)}</div>${ex.lumbar ? '<span class="chip back">lower back</span>' : ''}</div>
+        <div class="fpp-move"><button type="button" class="fpp-ib" data-a="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move ${name} up">${IC.up}</button><button type="button" class="fpp-ib" data-a="down" data-i="${i}" ${i === n - 1 ? 'disabled' : ''} aria-label="Move ${name} down">${IC.down}</button><button type="button" class="fpp-ib fpp-rm" data-a="rm" data-i="${i}" aria-label="Remove ${name}">${IC.x}</button></div></div>
       <div class="fpp-item-c">${ctl}</div></div>`;
   }
   function dayEditor(k, fp) {
@@ -717,7 +720,7 @@
     const mins = D.items.length ? estimateMinutes(D) : 0;
     let h = `<div class="card fpp-day" role="tabpanel"><div class="row between"><h3 style="margin:0">${DAYF[k]}</h3>${mins ? `<span class="chip">About ${mins} min</span>` : ''}</div>
       <div class="grid2"><div><label class="f" for="fpp-dn">Day name</label><input type="text" id="fpp-dn" data-f="dname" maxlength="30" placeholder="Workout" value="${esc(D.name)}" autocomplete="off"></div>
-      <div><label class="f" for="fpp-df">Focus</label><input type="text" id="fpp-df" data-f="dfocus" maxlength="40" placeholder="Chest and back" value="${esc(D.focus)}" autocomplete="off"></div></div>
+      <div><label class="f" for="fpp-df">Focus</label><input type="text" id="fpp-df" data-f="dfocus" maxlength="40" placeholder="Optional" value="${esc(D.focus)}" autocomplete="off"></div></div>
       <div class="grid2 fpp-sel2"><div><label class="f" for="fpp-w">Warm-up</label><select id="fpp-w" data-f="warm">${opt(fp.warmups, D.warm)}</select></div>
       <div><label class="f" for="fpp-c">Cool-down</label><select id="fpp-c" data-f="cool">${opt(fp.cooldowns, D.cool, 'sunday')}</select></div></div>
       <div class="section-h"><h3 style="margin:0">Exercises</h3><span class="small mute">${D.items.length} of ${MAX_ITEMS}</span></div>`;
@@ -749,6 +752,12 @@
     root.innerHTML = builderInner();
     if (focusSel) { const el = root.querySelector(focusSel); if (el && !el.disabled) { try { el.focus({ preventScroll: true }); } catch (e) { /* ignore */ } } }
   }
+  /** Redraw with the message in the save bar, focused, and bring the part to fix into view. */
+  function showError(sel) {
+    renderBuilder('#fpp-err');
+    const root = document.getElementById('fpp-b'), el = root && root.querySelector(sel);
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' });
+  }
   function stepItem(D, kind, i, dir) {
     const it = D.items[i]; if (!it) return;
     const ex = EX()[it.ex]; if (!ex) return;
@@ -770,9 +779,9 @@
     const d = draft, P = ensure(); if (!d || !P) return;
     d.name = cleanText(d.name, 40);
     const tdays = WEEK.filter((k) => d.days[k]);
-    if (!tdays.length) { d.err = 'Pick at least one training day.'; renderBuilder(); return; }
+    if (!tdays.length) { d.err = 'Pick at least one training day.'; showError('.fpp-week'); return; }
     const empty = tdays.find((k) => !d.days[k].items.length);
-    if (empty !== undefined) { d.sel = empty; d.err = `Add at least one exercise to ${DAYF[empty]}, or make it a rest day.`; renderBuilder(); return; }
+    if (empty !== undefined) { d.sel = empty; d.err = `Add at least one exercise to ${DAYF[empty]}, or make it a rest day.`; showError('.fpp-tabs'); return; }
     const pro = isPro(), isNew = !has(P.custom, d.id);
     if (!pro && tdays.length > freeDaysFor(d.id)) { paywall('builder'); return; }
     if (!pro && isNew && ownList().length >= FREE_CUSTOM) { paywall('builder'); return; }
@@ -819,8 +828,8 @@
     const ex = EX()[id];
     return `<button type="button" class="fpp-pick${inDay ? ' on' : ''}" data-add="${esc(id)}" aria-pressed="${inDay ? 'true' : 'false'}">
       <div class="thumb" data-thumb="${esc(id)}"><span class="fpp-ini">${initials(ex.name)}</span></div>
-      <div class="grow"><div class="nm">${exText(ex.name)}</div><div class="small mute">${exText(ex.muscle)}</div><div class="small mute fpp-eq">${exText(ex.equip)}</div>${ex.lumbar ? '<span class="chip back">⚠ lower back</span>' : ''}</div>
-      <span class="fpp-pk-st" aria-hidden="true">${inDay ? '✓' : '+'}</span></button>`;
+      <div class="grow"><div class="nm">${exText(ex.name)}</div><div class="small mute">${exText(ex.muscle)}</div><div class="small mute fpp-eq">${exText(ex.equip)}</div>${ex.lumbar ? '<span class="chip back">lower back</span>' : ''}</div>
+      <span class="fpp-pk-st" aria-hidden="true">${inDay ? IC.check : IC.plus}</span></button>`;
   }
   function fillThumbs(root) {
     const a = APP();
@@ -872,7 +881,7 @@
           autoWarm(day);
           const on = at < 0;
           t.classList.toggle('on', on); t.setAttribute('aria-pressed', on ? 'true' : 'false');
-          const s = t.querySelector('.fpp-pk-st'); if (s) s.textContent = on ? '✓' : '+';
+          const s = t.querySelector('.fpp-pk-st'); if (s) s.innerHTML = on ? IC.check : IC.plus;
           count.textContent = count.textContent.replace(/· \d+ on/, `· ${day.items.length} on`);
           changed(true);
         }

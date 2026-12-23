@@ -95,7 +95,8 @@ function sendText(res, status, text) {
   res.end(text);
 }
 
-function resolveStatic(pathname) {
+/** The path as clean parts, or null when it must not be served (bad encoding, dot files, server code). */
+function safeParts(pathname) {
   let rel;
   try {
     rel = decodeURIComponent(pathname);
@@ -104,10 +105,16 @@ function resolveStatic(pathname) {
   }
   if (rel.includes('\0')) return null;
   const parts = rel.split('/').filter(Boolean);
-  if (rel === ASSETLINKS) return join(ROOT, '.well-known', 'assetlinks.json');
+  if (rel === ASSETLINKS) return parts;
   if (parts.some((p) => p.startsWith('.'))) return null;
   if (parts.length && BLOCKED_DIRS.has(parts[0])) return null;
   if (parts.length === 1 && (BLOCKED_FILES.has(parts[0]) || /^\.env/.test(parts[0]))) return null;
+  return parts;
+}
+
+function resolveStatic(pathname) {
+  const parts = safeParts(pathname);
+  if (!parts) return null;
   const base = resolve(ROOT);
   let file = normalize(join(base, ...parts));
   if (file !== base && !file.startsWith(base + sep)) return null;
@@ -120,7 +127,13 @@ function resolveStatic(pathname) {
 
 function serveStatic(req, res, pathname) {
   const file = resolveStatic(pathname);
-  if (!file) return sendText(res, 404, 'Not found');
+  if (!file) {
+    // A wrong page address gets the designed 404 page, like in production. Hidden files and missing assets get plain text.
+    if (!safeParts(pathname) || !/^(\.html)?$/.test(extname(pathname))) return sendText(res, 404, 'Not found');
+    const page = readFileSync(join(ROOT, '404.html'));
+    res.writeHead(404, { 'Content-Type': MIME['.html'], 'Content-Length': page.length, 'Cache-Control': 'no-store', ...SECURITY_HEADERS });
+    return res.end(req.method === 'HEAD' ? undefined : page);
+  }
   const stat = statSync(file);
   const headers = {
     'Content-Type': MIME[extname(file).toLowerCase()] || 'application/octet-stream',
@@ -149,7 +162,8 @@ function serveStatic(req, res, pathname) {
 }
 
 const server = createServer(async (req, res) => {
-  const url = new URL(req.url || '/', 'http://localhost');
+  let url;
+  try { url = new URL(req.url || '/', 'http://localhost'); } catch { return sendText(res, 400, 'Bad address'); } // for example '//'
   const started = Date.now();
   if (Object.hasOwn(API_REWRITES, url.pathname)) {
     url.pathname = API_REWRITES[url.pathname];
