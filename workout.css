@@ -471,3 +471,5 @@ body.fp-gomode #toast, body.fp-exmode #toast { bottom: calc(92px + var(--safe-b)
   .fp-start .fp-play { flex: 0 0 46%; margin: 0 16px 0 0; }
   .fp-start-art { right: 34%; top: -70px; }
 }
+/* a one-digit number is still a full finger wide */
+.fp-in { min-width: 56px; }

@@ -284,9 +284,10 @@ body.hurt-on #tabs { right: 130px; }
 
 /* "Something hurts": the only red control in the app */
 #hurt, .fp-hurt { border: 0; border-radius: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-family: var(--font-body); font-weight: 600; font-size: 12.5px; line-height: 1.25; text-align: left; color: var(--hurt-ink); background: var(--hurt-bg); box-shadow: var(--rim), var(--shadow-1); cursor: pointer; touch-action: manipulation; transition: transform .22s var(--ease); }
-#hurt { position: fixed; right: 12px; bottom: calc(10px + var(--safe-b)); width: 110px; height: 66px; padding: 0 10px 0 12px; z-index: 21; -webkit-backdrop-filter: blur(24px) saturate(150%); backdrop-filter: blur(24px) saturate(150%); }
+#hurt { position: fixed; right: 12px; bottom: calc(10px + var(--safe-b)); width: 110px; height: 66px; padding: 0 11px; gap: 6px; font-size: 12px; z-index: 21; -webkit-backdrop-filter: blur(24px) saturate(150%); backdrop-filter: blur(24px) saturate(150%); }
 #hurt:active, .fp-hurt:active { transform: scale(.96); }
 #hurt::before, .fp-hurt::before { content: ""; width: 20px; height: 20px; flex: none; background: currentColor; -webkit-mask: var(--i-hurt) center / contain no-repeat; mask: var(--i-hurt) center / contain no-repeat; }
+#hurt::before { width: 18px; height: 18px; }
 #hurt:focus-visible, .fp-hurt:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 /* while a timer sheet is up the button moves into the sheet, above its buttons (app.js renderTimer) */
 body.sheet-open #hurt { display: none; }
