@@ -22,11 +22,11 @@ Rules (Google Play): real app screens only, no device frames or hands, no prices
 
 | # | Route and state | What it shows | Alt text (max 140 characters) |
 |---|---|---|---|
-| 1 | `#/` on a training day, after the daily check-in, scrolled to the top so the workout list and the "Ask your coach" tile show | Today's workout ready to go | Today's workout in FormPilot: a quick check-in, an Ask your coach tile and your warm-up ready to go. |
-| 2 | `#/ex/goblet_squat/v` with the demo playing (pause on a mid-rep frame where the joint-angle guide is visible) | Form demo for every exercise | Goblet squat form demo with joint-angle guides and the tempo for each rep. |
-| 3 | From Today, open the first exercise, log 2 sets, so the rest timer is counting down and the logged sets show | Logging sets and the rest timer | Logging sets with weight and reps while the rest timer counts down to the next set. |
-| 4 | On an exercise screen, tap **Something hurts**, pick **Lower back** and a feeling, and capture the advice step | Safety built in | The Something hurts check: pick where it hurts and how it feels, and get a clear next step. |
-| 5 | `#/progress` with the logged history, scrolled so a chart and recent bests show | Progress over weeks | Progress charts showing weights and sessions over the last few weeks. |
+| 1 | `#/` on a training day, scrolled to the top | Today's workout ready to go | Today's workout in FormPilot: 45 minutes, a Start workout button and the list of exercises. |
+| 2 | `#/ex/goblet_squat/v` on **Side view**, part way down so the joint-angle guide is visible | Form demo for every exercise | Goblet squat form demo with joint-angle guides and the tempo for each rep. |
+| 3 | From Today, open an exercise with a video and finish one set, so the rest timer is counting down | The rest timer | The rest timer counts down to the next set, with the exercise demo above it. |
+| 4 | On an exercise screen, tap **Something hurts**, pick **Lower back** and a feeling, and capture the choices before tapping Get advice | Safety built in | The Something hurts check: pick where it hurts and how it feels, and get a clear next step. |
+| 5 | `#/progress` with the logged history, scrolled to the weeks and the volume chart | Progress over weeks | Progress charts showing weights and sessions over the last few weeks. |
 | 6 | `#/coach`: agree to the consent sheet, then tap the starter chip "What should I focus on this week?" and wait for the reply (the fake AI answers with a tappable exercise link and the "AI reply" label) | The AI coach (Pro) | Ask your coach: a short AI reply about this week's training with a tappable exercise and an AI reply label. |
 
 Order in Play Console: 1, 2, 3, 4, 5, 6. The first three matter most because they show in search results.
@@ -45,4 +45,9 @@ Android 16 ignores the portrait lock on tablets, so the app runs in landscape th
 
 ## Ready-made files
 
-The six shots are already captured in `store/images/` (`phone-1.png` to `phone-6.png`, 1080 x 1920), plus `phone-1-alt.png` (Today's exercise list without the coach tile) and `feature-graphic.png` (1024 x 500). They were taken before the app covered home, outdoor, calisthenics, cardio and mobility training, so redo them with the steps above before uploading. The feature graphic (`store/feature-graphic.html`) still says "at the gym": change that line and export it again.
+`tools/store-shots.mjs` takes all six shots and the feature graphic (`feature-graphic.png`, 1024 x 500) into `store/images/`; the
+commands are at the top of that file. They show the app as it is now. Look at every picture before uploading. The workouts
+are sample data and the coach reply in shot 6 comes from the fake AI, so retake shot 6 with the real coach once it is live. Upload
+shot 6 only when Pro and the coach are switched on.
+
+`phone-1-alt.png` still shows the old design from before these pictures. Do not upload it.
