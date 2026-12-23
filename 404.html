@@ -8,9 +8,12 @@
 <title>Page not found | FormPilot</title>
 <!-- Shown for any wrong address, at any folder depth, so everything is inside this file and the links are full
      addresses (written by tools/site-url.mjs). -->
+<!-- The theme picked in the app. vercel.json allows this script by its sha256 hash: editing it means updating that hash. -->
+<script>try{var t=JSON.parse(localStorage.getItem('formpilot.v1')).settings.theme;if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
   :root { --page: #EDF2F4; --scene: #CFE4EA; --text: #0E2230; --mute: #4B5F6C; --acc: #0B7285; --btn: linear-gradient(180deg, #1A7D90, #0B7285 55%, #09647A); --ink: #fff; --ring: rgba(11, 114, 133, .22); color-scheme: light; }
-  @media (prefers-color-scheme: dark) { :root { --page: #0F1418; --scene: #1D3038; --text: #F5F8F9; --mute: #ADB8BE; --acc: #4FD9C8; --btn: linear-gradient(180deg, #5BE3D3, #2DCDBF 55%, #1FB9BE); --ink: #06222B; --ring: rgba(79, 217, 200, .22); color-scheme: dark; } }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --page: #0F1418; --scene: #1D3038; --text: #F5F8F9; --mute: #ADB8BE; --acc: #4FD9C8; --btn: linear-gradient(180deg, #5BE3D3, #2DCDBF 55%, #1FB9BE); --ink: #06222B; --ring: rgba(79, 217, 200, .22); color-scheme: dark; } }
+  :root[data-theme="dark"] { --page: #0F1418; --scene: #1D3038; --text: #F5F8F9; --mute: #ADB8BE; --acc: #4FD9C8; --btn: linear-gradient(180deg, #5BE3D3, #2DCDBF 55%, #1FB9BE); --ink: #06222B; --ring: rgba(79, 217, 200, .22); color-scheme: dark; }
   * { box-sizing: border-box; margin: 0; }
   body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; max-width: 480px; margin: 0 auto; padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom)); color: var(--text); font: 18px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   html { background: linear-gradient(180deg, var(--scene), var(--page) 70%) fixed var(--page); }
@@ -22,6 +25,7 @@
   a.btn:active { transform: scale(.98); }
   a.quiet { display: flex; align-items: center; justify-content: center; min-height: 52px; margin-top: 8px; }
   :focus-visible { outline: 3px solid var(--acc); outline-offset: 3px; border-radius: 99px; }
+  @media (max-height: 520px) { svg { width: 110px; height: 110px; margin: 0 0 10px -10px; } h1 { font-size: 34px; } a.btn { margin-top: 20px; min-height: 52px; } }
 </style>
 </head>
 <body>

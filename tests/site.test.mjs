@@ -1,6 +1,8 @@
 // The public site: addresses, search and sharing data, true facts, links, and the 404 page.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { FILES, PAGES_HOME, outdated, pageUrl, rewrite, site, sitemap } from '../tools/site-url.mjs';
 import { TRIAL_DAYS } from '../lib/server/billing/checkout.js';
@@ -33,7 +35,12 @@ describe('public address', () => {
     assert.equal(pageUrl('privacy', old), 'https://metasysltd.github.io/formpilot/privacy.html');
     assert.equal(pageUrl('welcome', old), PAGES_HOME, 'the static edition opens the app instead of the welcome page');
     assert.match(rewrite('welcome.html', read('welcome.html'), live), /rel="canonical" href="https:\/\/formpilot\.metasysltd\.com\/welcome"/);
+    assert.match(rewrite('welcome.html', read('welcome.html'), live), /og:url" content="https:\/\/formpilot\.metasysltd\.com\/welcome"/);
+    assert.match(rewrite('index.html', read('index.html'), live), /rel="canonical" href="https:\/\/formpilot\.metasysltd\.com\/"/, 'the app keeps its own address');
     assert.ok(sitemap(live).includes('/welcome<') && !sitemap(old).includes('welcome'));
+    const llms = read('llms.txt'), there = rewrite('llms.txt', llms, live);
+    assert.ok(there.includes('](https://formpilot.metasysltd.com/welcome)') && !rewrite('llms.txt', llms, old).includes('welcome'));
+    assert.equal(rewrite('llms.txt', there, live), there, 'running it twice adds the line once');
   });
 });
 
@@ -133,10 +140,15 @@ describe('links and files', () => {
     for (const s of m.shortcuts) { assert.match(s.url, /^\.\/#\//); const p = s.url.split('#/')[1]; if (p) assert.ok(app.includes(`'${p}'`), s.url); }
   });
 
-  test('404.html needs no other file, no script, and stays out of search', () => {
-    const html = read('404.html');
+  test('404.html needs no other file, runs only the theme script that vercel.json allows, and stays out of search', () => {
+    const html = read('404.html'), scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)];
+    assert.equal(scripts.length, 1); assert.ok(scripts[0][0].startsWith('<script>'), 'inline, no src');
+    assert.ok(read('vercel.json').includes(`'sha256-${createHash('sha256').update(scripts[0][1]).digest('base64')}'`), 'the hash in vercel.json is up to date');
+    const run = (saved) => { const document = { documentElement: { dataset: {} } }; new Function('localStorage', 'document', scripts[0][1])({ getItem: () => saved }, document); return document.documentElement.dataset.theme; };
+    assert.equal(run('{"settings":{"theme":"dark"}}'), 'dark'); assert.equal(run('{"settings":{"theme":"light"}}'), 'light');
+    for (const s of ['{"settings":{"theme":"system"}}', null, 'broken']) assert.equal(run(s), undefined, 'follows the phone');
     assert.match(html, /<meta name="robots" content="noindex">/);
-    assert.ok(!/<script|<link|\ssrc=/.test(html));
+    assert.ok(!/<link|\ssrc=/.test(html));
     for (const [, h] of html.matchAll(/href="([^"]+)"/g)) assert.match(h, /^(https:|mailto:)/);
   });
 
@@ -144,4 +156,38 @@ describe('links and files', () => {
     const r = read('robots.txt');
     assert.deepEqual([...r.matchAll(/^Disallow: (.*)$/gm)].map((m) => m[1]), ['/admin', '/api/']);
   });
+});
+
+describe('offline pages (sw.js)', () => {
+  /** Run the real service worker with a fake cache and no network. dir: '/' (Vercel) or '/formpilot/' (GitHub Pages). */
+  async function offline(dir, cleanUrls) {
+    const store = new Map(), on = {}, origin = 'https://example.test';
+    const abs = (x) => new URL(typeof x === 'string' ? x : x.url, origin + dir + 'sw.js');
+    const fresh = (u) => { const r = new Response('body of ' + u.pathname); if (cleanUrls && /\.html$/.test(u.pathname)) Object.defineProperty(r, 'redirected', { value: true }); return r; };
+    const cache = { addAll: async (list) => { for (const f of list) { const u = abs(f); store.set(u.pathname, u); } }, put: async () => {} };
+    const caches = { open: async () => cache, keys: async () => [], match: async (x) => { const u = store.get(abs(x).pathname); return u && fresh(u); } };
+    const self = { addEventListener: (t, fn) => { on[t] = fn; }, skipWaiting() {}, clients: { claim() {} } };
+    const Redirect = class extends Response { static redirect(url, status) { return { redirect: url, status }; } };
+    vm.runInNewContext(read('sw.js'), { self, caches, Response: Redirect, URL, location: abs('sw.js'), fetch: async () => { throw new TypeError('offline'); }, Promise });
+    let ready; on.install({ waitUntil: (p) => { ready = p; } }); await ready;
+    return async (path, mode = 'navigate') => {
+      let answer; on.fetch({ request: { method: 'GET', url: origin + path, mode, headers: new Headers() }, respondWith: (p) => { answer = p; }, waitUntil() {} });
+      const r = await answer;
+      return r.redirect ? '-> ' + r.redirect.replace(origin, '') : r.type === 'error' ? 'error' : (r.redirected ? 'redirected ' : '') + (await r.clone().text()).replace('body of ', '');
+    };
+  }
+  for (const [dir, clean] of [['/', true], ['/formpilot/', false]]) {
+    test(`under ${dir}: the app and the legal pages open, a wrong address goes to the app`, async () => {
+      const get = await offline(dir, clean);
+      assert.equal(await get(dir), dir);
+      assert.equal(await get(dir + '?source=twa'), dir, 'the Android start address');
+      for (const p of ['privacy', 'terms', 'delete-account']) {
+        assert.equal(await get(`${dir}${p}.html`), `${dir}${p}.html`);
+        assert.equal(await get(dir + p), `${dir}${p}.html`, 'with and without .html');
+      }
+      for (const p of ['nonsense', 'nonsense/a', 'welcome', 'index.html']) assert.equal(await get(dir + p), '-> ' + dir, p);
+      assert.equal(await get(dir + 'nonsense/style.css', 'no-cors'), 'error', 'only pages are sent to the app');
+      assert.equal(await get(dir + 'landing.css', 'no-cors'), dir + 'landing.css');
+    });
+  }
 });

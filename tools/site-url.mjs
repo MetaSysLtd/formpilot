@@ -34,6 +34,7 @@ export function pageUrl(key, s) {
   return s.appUrl + key;
 }
 
+const WELCOME_LINE = /^- \[Features, prices and questions\]\(.*\)\n/m;
 export function rewrite(file, text, s) {
   const base = s.live ? s.appUrl : PAGES_HOME;
   const own = file.replace(/(^index)?\.html$/, '');
@@ -46,6 +47,8 @@ export function rewrite(file, text, s) {
   if (file.endsWith('.html') && file !== 'delete-account.html' && file !== '404.html') {
     t = t.replace(/(<link rel="canonical" href=|<meta property="og:url" content=)"[^"]*"/g, `$1"${pageUrl(own, s)}"`);
   }
+  // the welcome page is a page of its own only on the new home
+  if (file === 'llms.txt') t = t.replace(WELCOME_LINE, '').replace(/(## Pages\n\n)/, s.live ? `$1- [Features, prices and questions](${pageUrl('welcome', s)})\n` : '$1');
   return t;
 }
 

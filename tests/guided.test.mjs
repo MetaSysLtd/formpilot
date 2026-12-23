@@ -285,7 +285,7 @@ describe('exercise screen and tabs (round 2 clean-up)', () => {
       assert.ok(!h.includes('\u2014'), `${r}: em dash`);
     }
     assert.match(b.render('#/progress'), /day streak/);
-    assert.match(b.render('#/settings'), />Export</);
+    assert.match(b.render('#/settings'), />Export backup</);
     assert.ok(!b.render('#/plan').includes('Exercise library ('), 'short library label');
   });
 

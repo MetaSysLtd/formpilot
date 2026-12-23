@@ -1,6 +1,12 @@
 /* FormPilot public pages: tap a demo to play it in place. Without this script the link opens the video file. */
 (function () {
   'use strict';
+  // the phone menu closes after a choice, a tap outside or Escape
+  var menu = document.querySelector('[data-menu]');
+  if (menu) {
+    document.addEventListener('click', function (e) { if (menu.open && (!menu.contains(e.target) || e.target.closest('a'))) menu.open = false; });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.firstElementChild.focus(); } });
+  }
   function stop(a) {
     var v = a.querySelector('video'); if (v) v.remove();
     a.classList.remove('on', 'wait');
