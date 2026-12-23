@@ -20,7 +20,7 @@
 .stage .svgw { aspect-ratio: 16 / 10; }
 /* the demo stage is dark in both themes, like the panel of the guided set: the figure and its labels read best there */
 .stage { background: linear-gradient(180deg, #2E3236, #3B3C3F);
-  --fig: #7cf5c4; --fig2: #3f7d68; --eq: #3B4E58; --metal: #c8d0dc; --bg: #18252C; --text: #F5F8F9; --mute: #A6AFB5; --line: rgba(255, 255, 255, 0.07); --line2: rgba(255, 255, 255, 0.14); color: #F5F8F9; }
+  --fig: #7cf5c4; --fig2: #3f7d68; --eq: #93A9B4; --metal: #dbe2ea; --shorts: #56708C; --shortsf: #425770; --plate: #7D8FB0; --bg: #18252C; --text: #F5F8F9; --mute: #A6AFB5; --line: rgba(255, 255, 255, 0.07); --line2: rgba(255, 255, 255, 0.14); color: #F5F8F9; }
 
 /* shared pieces */
 .fp-label { font-family: var(--font-body); font-size: var(--fs-small); font-weight: 600; color: var(--mute); line-height: 1.4; }
@@ -143,7 +143,7 @@ body.hurt-on .fp-go-set .fp-go-foot, body.hurt-on .fp-exfoot { padding-right: 14
 .fp-go-panel { position: relative; flex: 1 1 188px; min-height: 164px; max-height: calc((min(100vw, 640px) - 40px) * 0.5625); margin-top: 14px; border-radius: 28px; overflow: hidden; background: linear-gradient(180deg, #2E3236, #3B3C3F); box-shadow: var(--lift);
   /* the demo panel stays dark in both themes, like the design */
   --mo-a: #2FB9CC; --mo-b: #6BE0D0; --mo-acc: #4AD6C4; --mo-ln: rgba(245, 248, 249, 0.12); --mo-j: #303438;
-  --fig: #7cf5c4; --fig2: #3f7d68; --eq: #3B4E58; --metal: #c8d0dc; --bg: #18252C; --text: #F5F8F9; --mute: #A6AFB5; --line: rgba(255, 255, 255, 0.07); --line2: rgba(255, 255, 255, 0.14); color: #F5F8F9; }
+  --fig: #7cf5c4; --fig2: #3f7d68; --eq: #93A9B4; --metal: #dbe2ea; --shorts: #56708C; --shortsf: #425770; --plate: #7D8FB0; --bg: #18252C; --text: #F5F8F9; --mute: #A6AFB5; --line: rgba(255, 255, 255, 0.07); --line2: rgba(255, 255, 255, 0.14); color: #F5F8F9; }
 .fp-go-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .fp-go-stage > svg { width: 100%; height: 100%; display: block; }
 .fp-go-stage > svg.fp-mo { width: 180px; height: 172px; }
@@ -236,7 +236,11 @@ body.hurt-on .fp-go-set .fp-go-foot, body.hurt-on .fp-exfoot { padding-right: 14
 .fp-slim-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--acc); animation: fp-slim 1.6s ease-in-out infinite; }
 @keyframes fp-slim { 50% { opacity: .35; } }
 body.timer-slim #app { padding-bottom: 72px; }
-body.timer-slim .fpn-update { bottom: calc(152px + var(--safe-b)); }
+/* three bars in a stack (the button, the timer, the tabs) stand on one calm backdrop, so nothing shows between them */
+body.timer-slim .fpn-update { bottom: calc(152px + var(--safe-b)); padding: 8px 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.timer-slim .fpn-update::before { content: ""; position: absolute; z-index: -1; left: -20px; right: -20px; top: -28px; bottom: calc(-160px - var(--safe-b)); background: linear-gradient(transparent, var(--bg) 34px); pointer-events: none; }
+/* a short screen has no room for three: the button waits at the end of the page */
+@media (max-height: 740px) { body.timer-slim .fpn-update { position: static; } body.timer-slim .fpn-update::before { content: none; } }
 body.timer-slim.fp-build .fpp-savebar { bottom: calc(76px + var(--safe-b)); }
 body.timer-slim.fp-build #sheet.fp-slim { bottom: calc(10px + var(--safe-b)); }
 body.timer-slim.fp-gomode #sheet.fp-slim, body.timer-slim.fp-exmode #sheet.fp-slim { bottom: calc(92px + var(--safe-b)); }
@@ -249,6 +253,8 @@ body.timer-slim.fp-gomode #sheet.fp-slim, body.timer-slim.fp-exmode #sheet.fp-sl
 .fp-extop + .warncard { margin-top: 0; }
 .stage .ctrls { top: 12px; left: 12px; right: 12px; align-items: flex-start; }
 .fp-tchip { display: inline-flex; align-items: baseline; gap: 8px; padding: 6px 12px; border-radius: var(--radius-pill); background: rgba(15, 20, 24, 0.86); color: #6BE0D0; font-family: var(--font-head); font-size: 13px; font-weight: 700; letter-spacing: 0.02em; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.fp-tchip { max-width: 48%; white-space: nowrap; }
+@media (max-width: 379px) { .stage .ctrls { top: 8px; left: 8px; right: 8px; } .stage .fp-tchip { padding: 5px 10px; gap: 5px; font-size: 12px; letter-spacing: 0; } }
 .fp-tchip #tcount { font-variant-numeric: tabular-nums; }
 .fp-tchip:has(#tlabel:empty) { visibility: hidden; }
 .fp-ctl { display: flex; gap: 6px; }

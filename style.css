@@ -35,7 +35,7 @@
   --energy: #EDAA54;
   --warn: hsl(40 92% 70%); --bad: hsl(4 90% 76%); --good: hsl(166 58% 62%); --hot: #E8952A;
   --hurt-bg: rgba(122, 42, 50, 0.72); --hurt-ink: #FFE3E3;
-  --fig: #7cf5c4; --fig2: #3f7d68; --eq: #34454f; --metal: #c8d0dc;
+  --fig: #7cf5c4; --fig2: #3f7d68; --eq: #7F96A1; --metal: #c8d0dc;
   --rim: inset 0 1px 0 rgba(255, 255, 255, 0.13), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
   --lift: 0 16px 30px -18px rgba(2, 9, 13, 0.70);
   --press: inset 0 2px 6px rgba(2, 9, 13, 0.45);
@@ -68,7 +68,7 @@
   --energy: #C6741A;
   --warn: hsl(33 90% 30%); --bad: hsl(354 62% 42%); --good: hsl(168 62% 25%); --hot: #E8952A;
   --hurt-bg: rgba(255, 226, 226, 0.88); --hurt-ink: #97202C;
-  --fig: #0f9f7c; --fig2: #8fcfbd; --eq: #cfd7e4; --metal: #64748b;
+  --fig: #0f9f7c; --fig2: #8fcfbd; --eq: #5F7682; --metal: #64748b;
   --rim: inset 0 1px 0 #FFFFFF, inset 0 0 0 1px rgba(255, 255, 255, 0.65);
   --lift: 0 1px 2px rgba(18, 58, 72, 0.05), 0 16px 32px -20px rgba(18, 58, 72, 0.32);
   --press: inset 0 2px 5px rgba(18, 58, 72, 0.16);
@@ -250,10 +250,11 @@ svg .ghost { stroke: var(--text); opacity: .10; }
 .jt { fill: var(--bg); stroke: var(--fig); stroke-width: 1.5; }
 .eq { fill: var(--eq); }
 .eqs { stroke: var(--eq); stroke-linecap: round; }
+.eqb { fill: var(--eq); fill-opacity: .2; stroke: var(--eq); stroke-width: 2; }
 .cable { stroke: var(--mute); stroke-width: 1.2; }
 .pulley { fill: var(--mute); }
 .metal { fill: var(--metal); }
-.plate { fill: #5b6b85; }
+.plate { fill: var(--plate, #5b6b85); }
 .metalbar { stroke: var(--metal); stroke-width: 4; stroke-linecap: round; }
 .rope { stroke: #e8c27a; stroke-width: 3; fill: none; stroke-linecap: round; }
 .padc { fill: #e8c27a; }

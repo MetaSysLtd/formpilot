@@ -127,7 +127,33 @@
     return S.sessions[k];
   }
   const peekSession = (k) => S.sessions[k || todayKey()];
-  const attended = (s) => s && (s.done || Object.values(s.sets || {}).some((a) => a && a.length) || Object.keys(s.checks || {}).length > 2);
+  // something was done that day: a set, or at least most of a warm-up
+  const trained = (s) => !!s && (s.done || anySets(s) || Object.keys(s.checks || {}).length > 2);
+  const anySets = (s) => Object.values((s && s.sets) || {}).some((a) => a && a.length);
+  /**
+   * The day counts as a workout: finished, one exercise done in full, or half of the day's sets logged. A single set or
+   * a few warm-up ticks do not, so Progress and Today ("6 of 6 left") say the same.
+   */
+  function attended(s, k) {
+    if (!s) return false;
+    if (s.done) return true;
+    if (Object.keys(s.checks || {}).some((c) => /^c_/.test(c) && s.checks[c])) return true; // cardio ticked off
+    if (!anySets(s)) return false;
+    k = k || todayKey();
+    const n = (id) => (Array.isArray(s.sets[id]) ? s.sets[id].length : 0);
+    const now = k === todayKey(), own = ownDay(k);
+    const items = now ? todayModel().items : own ? own.items : dayItems(typeof s.dow === 'number' ? s.dow : fromKey(k).getDay());
+    // the sets asked for: two in the first two weeks, one less on a low-energy day
+    const need = (id, it) => {
+      if (now && it) return planSets(X[id], it);
+      const base = (it && it.sets) || X[id].sets || 3, few = !X[id].fixedSets && daysBetween(S.startDate, k) < 14;
+      return Math.max(1, (few ? Math.min(2, base) : base) - (s.energy === 'low' ? 1 : 0));
+    };
+    const full = Object.keys(s.sets).some((id) => n(id) && !(s.stopped && s.stopped[id]) && (!X[id] ? n(id) >= 3 : isCardio(X[id]) || n(id) >= need(id, items.find((it) => it.ex === id))));
+    if (full) return true;
+    const lifts = items.filter((it) => X[it.ex] && !isCardio(X[it.ex]));
+    return lifts.length > 0 && 2 * Object.keys(s.sets).reduce((a, id) => a + n(id), 0) >= lifts.reduce((a, it) => a + need(it.ex, it), 0);
+  }
 
   // ---------------- plan resolution ----------------
   function chainOf(id) { return FP.chains.find((c) => c.ids.includes(id)); }
@@ -427,7 +453,7 @@
     const L = (step.label || '').toUpperCase();
     if (!L || step.kind === 'rest') return null;
     if (/^OTHER SIDE/.test(L)) return 'switch';
-    if (/BRACE/.test(L)) return 'brace';
+    if (/BRACE|^WALK TALL/.test(L)) return 'brace';
     if (/REACH/.test(L)) return 'reach';
     if (/SQUEEZE/.test(L)) return 'squeeze';
     if (/^HOLD/.test(L)) return 'hold';
@@ -1166,7 +1192,7 @@
   // ONE quiet row for everything around the lifts: check-in, warm-up, cardio, cool-down, tips, coach, review
   function quietRow(m) {
     const s = m.s, rest = !!m.D.rest, bits = [];
-    const needCheck = !rest && !m.light && s.mode !== 'stopped' && !s.done && (s.soreness === null || (!!mod('FPPersonal') && !s.energy && s.soreness !== 5));
+    const needCheck = !rest && !m.light && s.mode !== 'stopped' && !s.done && !goSkip[m.k] && !anySets(s) && !running(m) && (s.soreness === null || (!!mod('FPPersonal') && !s.energy && s.soreness !== 5));
     const decide = !rest && m.leg && (rotationDue(m.dow).length > 0 || trialsEnded(m.dow).length > 0);
     // what needs a look comes first, in words (not only a dot), so it reads and is announced
     const due = [needCheck ? 'Check-in needed' : '', decide ? 'Swap to review' : ''].filter(Boolean);
@@ -1914,11 +1940,11 @@
   function streak() {
     const days = planDays();
     let k = todayKey(), n = 0;
-    if (!attended(peekSession(k))) k = addDays(k, -1);
+    if (!attended(peekSession(k), k)) k = addDays(k, -1);
     for (let i = 0; i < 400; i++) {
       const D = days[fromKey(k).getDay()];
-      if (attended(S.sessions[k])) n++;
-      else if (!(D && D.rest)) break;
+      if (attended(S.sessions[k], k)) n++;
+      else if (!(D && D.rest) && !anySets(S.sessions[k])) break; // a day with a set or two adds nothing, and breaks nothing
       k = addDays(k, -1);
       if (k < S.created && k < S.startDate) break;
     }
@@ -1978,7 +2004,7 @@
   function viewProgress(sel) {
     const pro = isPro(), from = histFrom(), days = planDays();
     const keys = Object.keys(S.sessions).sort();
-    const att = keys.filter((k) => attended(S.sessions[k]));
+    const att = keys.filter((k) => attended(S.sessions[k], k));
     const mon = mondayOf(todayKey());
     const thisWeek = att.filter((k) => k >= mon).length;
     const perWeek = [0, 1, 2, 3, 4, 5, 6].filter((d) => days[d] && !days[d].rest).length || 6;
@@ -1995,7 +2021,7 @@
     // before the first day with FormPilot nothing was missed: those days stay blank
     const firstDay = [S.created, att[0]].filter((x) => /^\d{4}-\d{2}-\d{2}/.test(String(x || ''))).map((x) => String(x).slice(0, 10)).sort()[0] || S.startDate || '';
     let heat = ''; const start = addDays(mon, -7 * (heatWeeks - 1));
-    for (let i = 0; i < heatWeeks * 7; i++) { const k = addDays(start, i); const s = S.sessions[k]; const D = days[fromKey(k).getDay()]; const cls = attended(s) ? (s.done ? 'l2' : 'l1') : k < firstDay ? 'off' : D && D.rest ? 'rest' : k >= todayKey() ? 'todo' : ''; heat += `<i class="${cls}" title="${k}"></i>`; }
+    for (let i = 0; i < heatWeeks * 7; i++) { const k = addDays(start, i); const s = S.sessions[k]; const D = days[fromKey(k).getDay()]; const cls = s && s.done ? 'l2' : anySets(s) || attended(s, k) ? 'l1' : k < firstDay ? 'off' : D && D.rest ? 'rest' : k >= todayKey() ? 'todo' : ''; heat += `<i class="${cls}" title="${k}"></i>`; }
     const heatN = att.filter((k) => k >= start).length, heatLabel = `${heatN} workout${heatN === 1 ? '' : 's'} in the last ${heatWeeks} weeks`;
     // a month's name over the first week that starts in it (not over the last column: no room for the word)
     let months = '', prevM = -1;
@@ -2014,10 +2040,10 @@
         exChart += `<table style="margin-top:8px"><tr><th>Date</th><th>${ex.type === 'time' ? 'Sets (seconds)' : 'Sets'}</th>${vol ? `<th>Volume (${units()})</th>` : ''}</tr>${hist.slice(-6).reverse().map((hh) => `<tr><td>${niceDate(hh.date)}</td><td>${hh.sets.map((x) => esc((x.w ? fmtW(x.w, { unit: false }) + '×' : '') + x.r) + (x.e === 0 ? '⚠' : '')).join(', ')}</td>${vol ? `<td>${Math.round(wv(exVolume(ex, hh.sets))).toLocaleString()}</td>` : ''}</tr>`).join('')}</table>`;
       }
     }
-    const older = !pro && keys.some((k) => k < from && attended(S.sessions[k]));
+    const older = !pro && keys.some((k) => k < from && anySets(S.sessions[k]));
     let h = `<h1>Progress</h1><div class="mute">Week ${week()} of your plan</div>${aiReview('progress')}
       <div class="tiles" style="margin-top:12px"><div class="tile"><b>${streak()}</b><span>day streak</span></div><div class="tile"><b>${thisWeek}/${perWeek}</b><span>this week</span></div>
-      <div class="tile"><b>${att.length}</b><span>workouts</span></div><div class="tile"><b>${Math.round(now[per]).toLocaleString()}</b><span>${unit} this week</span></div></div>
+      <div class="tile"><b>${att.length}</b><span>workout${att.length === 1 ? '' : 's'}</span></div><div class="tile"><b>${Math.round(now[per]).toLocaleString()}</b><span>${unit} this week</span></div></div>
       ${sLabel(`Last ${heatWeeks} weeks`, 'heat')}<div class="fp-psec">${heatWeeks === 4 ? '<div class="fp-hd" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>' : ''}${heatWeeks === 4 ? `<div class="heat cal" role="img" aria-label="${heatLabel}">${heat}</div>` : `<div class="fp-heat12"><div class="fp-hm" aria-hidden="true">${months}</div><div class="fp-hw" aria-hidden="true"><span>M</span><span></span><span>W</span><span></span><span>F</span><span></span><span></span></div><div class="heat" role="img" aria-label="${heatLabel}">${heat}</div></div>`}</div>
       ${sLabel(byTitle)}<div class="fp-psec">${weeks.some((w) => w[per] > 0) ? barChart(weeks.map((w) => ({ x: w.x, y: w[per] }))) : '<div class="mute small">Log your first set and each week adds a bar here.</div>'}</div>
       ${sLabel('Exercise history')}<div class="fp-psec"><select id="exsel" aria-label="Exercise">${exIds.length ? exIds.map((id) => `<option value="${id}" ${id === sel ? 'selected' : ''}>${esc(X[id].name)}</option>`).join('') : '<option>No exercises logged yet</option>'}</select><div style="margin-top:10px">${exChart}</div></div>`;
@@ -2062,7 +2088,7 @@
     caps: () => ['Leg weight caps', capsOn() ? "Safety limits for your legs. The app won't suggest going above these until you raise them here yourself." : 'Off, because your profile has no lower-back or knee limits. Turn one on in your profile to use these caps.'],
     data: () => { const sync = tryMod('FPAccount', (A) => A.syncStatus(), null), synced = !!(sync && sync.enabled); const last = synced && sync.syncedAt ? ` Last backup: ${new Date(sync.syncedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}.` : ''; return ['Your data', synced ? `Saved on this phone and backed up to your account automatically.${last}` : 'Everything is stored only on this phone. Export a backup now and then so nothing is lost.']; },
     program: () => ['Program', `You're in week ${week()}. Weeks 1 and 2 use 2 sets per exercise.`],
-    heat: () => ['Attendance', `${isPro() ? 'Each column is a week, Monday at the top.' : 'Each row is a week, Monday to Sunday.'} Bright: finished. Dim: partly done. Grey: a training day you did not log. Outline: a training day still to come. Dashed: a rest day, which never breaks your streak. Blank: before you started.`],
+    heat: () => ['Attendance', `${isPro() ? 'Each column is a week, Monday at the top.' : 'Each row is a week, Monday to Sunday.'} Bright: finished. Dim: partly done. Grey: a training day you did not log. Outline: a training day still to come. Dashed: a rest day, which never breaks your streak. Blank: before you started. A day counts as a workout when you finish it, complete one exercise, or log half the sets.`],
   };
   function viewSettings() {
     const st = S.settings, u = units();
@@ -2134,7 +2160,7 @@
     const t = todayKey(); let rested = false;
     for (const k of Object.keys(S.sessions).filter((x) => x < t && daysBetween(x, t) <= 30).sort().reverse()) {
       const s = S.sessions[k]; if (!s) continue;
-      if (s.mode === 'stopped') { const kind = stopKind(s); if (kind !== 'rest') return kind; rested = true; } else if (attended(s)) break;
+      if (s.mode === 'stopped') { const kind = stopKind(s); if (kind !== 'rest') return kind; rested = true; } else if (trained(s)) break;
     }
     return rested ? 'back' : '';
   }
@@ -2736,7 +2762,7 @@
 
   // ---------------- backup import ----------------
   // what a copy of the data holds, in words: "17 workouts, last on Mon, 21 Dec"
-  const workoutsIn = (st) => Object.keys((st && st.sessions) || {}).filter((k) => attended(st.sessions[k])).sort();
+  const workoutsIn = (st) => Object.keys((st && st.sessions) || {}).filter((k) => trained(st.sessions[k])).sort() /* every day with something in it: nothing may look empty here */;
   function holds(st) {
     const w = workoutsIn(st), body = bodyRows(st.body).length;
     const last = w.length ? fromKey(w[w.length - 1]).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';

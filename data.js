@@ -15,6 +15,16 @@
   ];
   const backPad = { k: 'rect', x: 101, y: 108, w: 8, h: 96, r: 3 };
 
+  // adjustable bench, seen from the side: backrest from the hip (a) to behind the head (b), flat seat from x, and its frame
+  const inclineBench = (a, b, x) => {
+    const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 4];
+    return [
+      { k: 'line', a: [m[0], G - 4], b: [x + 40, G - 4], w: 5, o: 0.5 },
+      { k: 'line', a: m, b: [m[0], G - 4], w: 5, o: 0.5 }, { k: 'line', a: [x + 24, 212], b: [x + 24, G - 4], w: 5, o: 0.5 },
+      { k: 'line', a, b, w: 9 }, { k: 'rect', x, y: 206, w: 52, h: 8, r: 4 },
+    ];
+  };
+
   // ---------- animations ----------
   const A = {
     chest_press: {
@@ -55,14 +65,14 @@
 
     incline_db: {
       side: {
-        scene: [ground, { k: 'line', a: [180, 202], b: [92, 130], w: 9, o: 0.55 }, { k: 'line', a: [150, 205], b: [150, G], w: 4, o: 0.5 }, { k: 'db', j: 'hand' }],
+        scene: [ground, ...inclineBench([164, 210], [74, 150], 158), { k: 'db', j: 'hand' }],
         frames: [
           { hip: [168, 196], tr: 236, foot: [226, 246], foot2: [222, 246], kb: 1, kb2: 1, hand: [126, 146], eb: -1 },
           { hip: [168, 196], tr: 236, foot: [226, 246], foot2: [222, 246], kb: 1, kb2: 1, hand: [112, 84], eb: -1 },
         ],
         labels: ['PRESS', 'HOLD', 'LOWER', ''],
         hot: ['chest', 'delts'],
-        guides: [{ t: 'line', a: [180, 210], b: [120, 210], label: 'bench ~30°' }, { t: 'angle', j: 'elbow', target: 90, tol: 20 }],
+        guides: [{ t: 'text', label: 'bench ~30°' }, { t: 'angle', j: 'elbow', target: 90, tol: 20 }],
       },
     },
 
@@ -179,7 +189,7 @@
 
     incline_curl: {
       side: {
-        scene: [ground, { k: 'line', a: [150, 204], b: [86, 104], w: 9, o: 0.55 }, { k: 'rect', x: 120, y: 202, w: 54, h: 8, r: 3 }, { k: 'db', j: 'hand' }],
+        scene: [ground, ...inclineBench([121, 206], [74, 106], 116), { k: 'db', j: 'hand' }],
         frames: [
           { hip: [134, 196], tr: 206, th: 90, sh: 0, th2: 90, sh2: 0, hand: [104, 202], eb: 1 },
           { hip: [134, 196], tr: 206, th: 90, sh: 0, th2: 90, sh2: 0, hand: [118, 146], eb: 1 },
@@ -271,7 +281,7 @@
           { hip: [116, 222], tr: 192, foot: [204, 222], foot2: [204, 218], kb: 1, kb2: 1, hand: [124, 176], eb: -1 },
           { hip: [116, 222], tr: 168, foot: [204, 222], foot2: [204, 218], kb: 1, kb2: 1, hand: [176, 174], eb: -1 },
         ],
-        seq: [[1, 0.7, 'LEGS'], [2, 0.5, 'LEAN + ARMS'], [2, 0.25, 'FINISH'], [3, 0.6, 'ARMS AWAY'], [0, 1.2, 'SLIDE']],
+        seq: [[1, 0.7, 'LEGS'], [2, 0.5, 'LEAN, ARMS'], [2, 0.25, 'FINISH'], [3, 0.6, 'ARMS AWAY'], [0, 1.2, 'SLIDE']],
         hot: ['quads', 'upperBack', 'lats'],
         guides: [{ t: 'spine', label: 'hinge from hips, back flat' }],
       },
@@ -327,7 +337,7 @@
           { hip: [146, 200], tr: 178, foot: [190, 246], foot2: [104, 242], kb: 1, kb2: 1, ft2: 40 },
           { hip: [154, 200], tr: 178, foot: [196, 242], foot2: [110, 246], kb: 1, kb2: 1, ft: 40 },
         ],
-        seq: [[1, 1.4, 'STEP + LOWER (near leg)'], [1, 0.5, 'HOLD'], [0, 1.2, 'STAND'], [2, 1.4, 'STEP + LOWER (far leg)'], [2, 0.5, 'HOLD'], [0, 1.2, 'STAND']],
+        seq: [[1, 1.4, 'STEP + LOWER'], [1, 0.5, 'HOLD'], [0, 1.2, 'STAND'], [2, 1.4, 'STEP + LOWER'], [2, 0.5, 'HOLD'], [0, 1.2, 'STAND']],
         hot: ['quads', 'glutes'],
         guides: [{ t: 'angle', j: 'knee', target: 90, tol: 15 }, { t: 'spine', label: 'tall torso, short steps' }],
       },
@@ -436,7 +446,7 @@
           { hip: [139, 220], tr: 104, nk: 100, th: -76, sh: -76, th2: -76, sh2: -76, ft: 4, ft2: 4, ua: 0, fa: 90 },
           { hip: [139, 218], tr: 105, nk: 101, th: -77, sh: -77, th2: -77, sh2: -77, ft: 4, ft2: 4, ua: 0, fa: 90 },
         ],
-        seq: [[1, 2, 'BRACE + BREATHE'], [0, 2, 'BRACE + BREATHE']],
+        seq: [[1, 2, 'BRACE'], [0, 2, 'BRACE']],
         hot: ['core'],
         guides: [{ t: 'spine', from: 'ankle', label: 'straight line head to heels' }, { t: 'angle', j: 'shoulder', target: 90, tol: 12, label: 'elbows under shoulders' }],
       },
@@ -465,7 +475,7 @@
           { hip: [110, 196], tr: 105, nk: 100, th: 0, sh: -90, th2: -88, sh2: -88, ft: -180, ft2: -180, ua: 94, fa: 94, hand2: [176, 246], eb2: -1 },
           { hip: [110, 196], tr: 105, nk: 100, th: -88, sh: -88, th2: 0, sh2: -90, ft: -180, ft2: -180, hand: [180, 246], eb: -1, ua2: 94, fa2: 94 },
         ],
-        seq: [[1, 2, 'REACH'], [1, 2, 'HOLD'], [0, 2, 'RETURN'], [2, 2, 'REACH (other side)'], [2, 2, 'HOLD'], [0, 2, 'RETURN']],
+        seq: [[1, 2, 'REACH'], [1, 2, 'HOLD'], [0, 2, 'RETURN'], [2, 2, 'OTHER SIDE'], [2, 2, 'HOLD'], [0, 2, 'RETURN']],
         hot: ['core', 'glutes'],
         guides: [{ t: 'spine', label: 'hips level, back flat like a table' }],
       },
@@ -479,7 +489,7 @@
           { hip: [162, 238], tr: 270, nk: 270, ua: 252, fa: 252, ua2: 180, fa2: 180, th: 180, sh: 90, th2: 104, sh2: 104, ft: 180, ft2: 194 },
           { hip: [162, 238], tr: 270, nk: 270, ua: 180, fa: 180, ua2: 252, fa2: 252, th: 104, sh: 104, th2: 180, sh2: 90, ft: 194, ft2: 180 },
         ],
-        seq: [[1, 3, 'REACH OUT SLOWLY'], [1, 1, 'HOLD'], [0, 2, 'RETURN'], [2, 3, 'OTHER SIDE'], [2, 1, 'HOLD'], [0, 2, 'RETURN']],
+        seq: [[1, 3, 'REACH OUT'], [1, 1, 'HOLD'], [0, 2, 'RETURN'], [2, 3, 'OTHER SIDE'], [2, 1, 'HOLD'], [0, 2, 'RETURN']],
         hot: ['core'],
         guides: [{ t: 'line', a: [96, 246], b: [168, 246] }, { t: 'text', at: [150, 24], label: 'lower back stays pressed into the floor' }],
       },
@@ -494,7 +504,7 @@
           { ...STAND, foot: [134, 246], foot2: [166, 246], kb: 1, kb2: 1, ua: 2, fa: 2 },
           { ...STAND, hip: [150, 150], foot: [150, 238], foot2: [150, 246], kb: 1, kb2: 1, ua: 2, fa: 2 },
         ],
-        seq: [[1, 0.35, 'TALL + BRACED'], [2, 0.35, 'TALL + BRACED'], [3, 0.35, 'TALL + BRACED'], [0, 0.35, 'TALL + BRACED']],
+        seq: [[1, 0.35, 'WALK TALL'], [2, 0.35, 'WALK TALL'], [3, 0.35, 'WALK TALL'], [0, 0.35, 'WALK TALL']],
         hot: ['core', 'forearms'],
         guides: [{ t: 'spine', label: 'stand tall, shoulders back' }],
       },
@@ -505,7 +515,7 @@
         scene: [ground, { k: 'line', a: [118, 178], b: [152, 228], w: 6, o: 0.5 }, { k: 'line', a: [152, 228], b: [196, 128], w: 6, o: 0.5 }, { k: 'line', a: [104, 176], b: [132, 176], w: 6, o: 0.6 }, { k: 'line', a: [186, 124], b: [204, 120], w: 6, o: 0.6 }, { k: 'circle', c: [152, 228], r: 20 }, { k: 'line', a: [100, G], b: [210, G], w: 8, o: 0.45 }],
         frames: [{ hip: [120, 170], tr: 160, kb: 1, kb2: 1, hand: [196, 124], eb: -1 }],
         cycle: { period: 1.1, parts: [{ j: 'foot', c: [152, 228], rx: 18, ry: 18, ph: 0 }, { j: 'foot2', c: [152, 228], rx: 18, ry: 18, ph: 180 }] },
-        label: 'SMOOTH CIRCLES',
+        label: 'SMOOTH',
         hot: ['quads'],
         guides: [{ t: 'spine', label: 'easy pace — you can still talk' }],
       },
@@ -519,7 +529,7 @@
           { j: 'foot', c: [150, 232], rx: 26, ry: 8, ph: 0 }, { j: 'foot2', c: [150, 232], rx: 26, ry: 8, ph: 180 },
           { j: 'hand', c: [188, 120], rx: 14, ry: 2, ph: 180 }, { j: 'hand2', c: [188, 120], rx: 14, ry: 2, ph: 0 },
         ] },
-        label: 'STEADY RHYTHM',
+        label: 'STEADY',
         hot: ['quads', 'glutes'],
         guides: [{ t: 'spine', label: 'tall posture, light grip' }],
       },
@@ -533,7 +543,7 @@
           { j: 'foot', c: [150, 240], rx: 24, ry: 9, ph: 0, flat: 246 }, { j: 'foot2', c: [150, 240], rx: 24, ry: 9, ph: 180, flat: 246 },
           { j: 'hand', c: [154, 150], rx: 14, ry: 3, ph: 180 }, { j: 'hand2', c: [154, 150], rx: 14, ry: 3, ph: 0 },
         ] },
-        label: 'BRISK — SLIGHTLY BREATHLESS',
+        label: 'BRISK PACE',
         hot: ['quads'],
         guides: [{ t: 'spine', label: 'head up, eyes forward' }],
       },
@@ -581,7 +591,7 @@
           { ...STAND, th: 4, sh: -2, th2: -4, sh2: -2, hand: [168, 112], eb: -1 },
           { ...STAND, th: 4, sh: -2, th2: -4, sh2: -2, hand: [218, 110], eb: -1 },
         ],
-        labels: ['PRESS OUT', 'HOLD — RESIST', 'BRING IN', ''],
+        labels: ['PRESS OUT', 'HOLD, RESIST', 'BRING IN', ''],
         tempo: [2, 2, 2, 0.5],
         hot: ['core'],
         guides: [{ t: 'text', at: [150, 24], label: 'cable pulls you sideways — do not let it twist you' }, { t: 'spine' }],
@@ -594,7 +604,7 @@
           { hip: [142, 224], tr: 104, nk: 100, th: -74, sh: -74, th2: -73, sh2: -73, ft: 4, ft2: 4, elbow: [200, 242], hand: [208, 245], hand2: [150, 216], eb2: 1 },
           { hip: [142, 218], tr: 107, nk: 103, th: -72, sh: -72, th2: -71, sh2: -71, ft: 4, ft2: 4, elbow: [200, 242], hand: [208, 245], hand2: [148, 210], eb2: 1 },
         ],
-        seq: [[1, 1.5, 'LIFT HIPS'], [1, 2, 'HOLD — BREATHE'], [0, 1.5, 'EASE DOWN']],
+        seq: [[1, 1.5, 'LIFT HIPS'], [1, 2, 'HOLD'], [0, 1.5, 'EASE DOWN']],
         hot: ['core'],
         guides: [{ t: 'spine', from: 'ankle', label: 'straight line, hips up' }, { t: 'angle', j: 'shoulder', target: 90, tol: 15, label: 'elbow under shoulder' }],
       },

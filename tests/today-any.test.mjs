@@ -33,8 +33,8 @@ function stub(picks) {
 }
 const button = (data) => ({ dataset: data, on: false, disabled: false, classList: { toggle() {} }, setAttribute() {} });
 
-function boot(state, now) {
-  const store = new Map([['formpilot.v1', JSON.stringify(state)]]), clock = { now }, ticks = [], els = new Map(), modalPicks = {}, inApp = {}, said = [], page = {}, heard = {};
+function boot(state, now, saved) {
+  const store = new Map([['formpilot.v1', JSON.stringify(state)], ...Object.entries(saved || {})]), clock = { now }, ticks = [], els = new Map(), modalPicks = {}, inApp = {}, said = [], page = {}, heard = {};
   const el = (sel) => {
     if (sel === '#stage') return null;
     if (!els.has(sel)) { els.set(sel, stub(sel === '#modal' ? modalPicks : sel === '#app' ? inApp : null)); if (sel === '#modal' || sel === '#sheet') { els.get(sel).hidden = true; els.get(sel).dataset = {}; } }
@@ -462,5 +462,44 @@ describe('fixes from the last round', () => {
   test('a ready-made gym plan is a gym plan', () => {
     const b = boot(base({ profile: profile({ places: ['gym'], equipment: 'gym', styles: ['weights'] }), plans: { active: 'tpl:full_body_3', custom: {}, _u: 1 } }), at(MON, '10:00'));
     assert.match(b.render('#/extras'), /bike/i);
+  });
+});
+
+describe('what counts as a workout', () => {
+  const ITEMS = [{ ex: 'push_up' }, { ex: 'bodyweight_squat' }, { ex: 'glute_bridge' }];
+  const boot3 = (sessions, now = at(WED, '10:00')) => boot(withPlan(ITEMS, {}, { state: { sessions } }), now);
+  const tile = (b, label) => { const m = b.render('#/progress').match(new RegExp(`<b>([^<]*)</b><span>${label}</span>`)); return m && m[1]; };
+  const s1 = (sets, more) => Object.assign({ dow: 3, soreness: 2, mode: 'normal', checks: {}, sets, done: false, pain: [], stopped: {} }, more);
+  test('one set, or a few warm-up ticks, is not a workout yet; one full exercise is', () => {
+    const b = boot3({ [WED]: s1({ push_up: [set(0, 10)] }) });
+    assert.equal(tile(b, 'workouts'), '0'); assert.equal(tile(b, 'this week'), '0/3'); assert.equal(tile(b, 'day streak'), '0');
+    const S = b.app.S().sessions[WED];
+    S.checks = { w0: true, w1: true, w2: true, w3: true }; S.sets = {};
+    assert.equal(tile(b, 'workouts'), '0', 'warm-up ticks alone');
+    S.sets = { push_up: [set(0, 10), set(0, 10), set(0, 10)] };
+    assert.equal(tile(b, 'workout'), '1', 'one exercise done, and never "1 workouts"');
+    assert.equal(tile(b, 'this week'), '1/3'); assert.equal(tile(b, 'day streak'), '1');
+  });
+  test('half of the sets, a finished day and ticked cardio count too, also in the past', () => {
+    const half = { push_up: [set(0, 9), set(0, 9)], bodyweight_squat: [set(0, 9), set(0, 9)], glute_bridge: [set(0, 9)] };
+    const b = boot3({ [MON]: s1(half, { dow: 1 }) });
+    assert.equal(tile(b, 'workout'), '1');
+    b.app.S().sessions[MON] = s1({}, { dow: 1, done: true }); assert.equal(tile(b, 'workout'), '1');
+    b.app.S().sessions[MON] = s1({}, { dow: 1, checks: { c_bike: true } }); assert.equal(tile(b, 'workout'), '1');
+  });
+  test('a past day with one set adds nothing to the streak and does not break it', () => {
+    const full = () => ({ push_up: [set(0, 10), set(0, 10), set(0, 10)] });
+    const b = boot3({ [MON]: s1(full(), { dow: 1 }), [WED]: s1({ push_up: [set(0, 10)] }), [FRI]: s1(full(), { dow: 5 }) }, at(FRI, '18:00'));
+    assert.equal(tile(b, 'day streak'), '2');
+    delete b.app.S().sessions[WED];
+    assert.equal(tile(b, 'day streak'), '1', 'a missed training day does');
+  });
+  test('"Check-in needed" goes away after Skip and after the first set', () => {
+    const b = boot3({});
+    assert.match(b.render('#/'), /Check-in needed/);
+    b.app.S().sessions[WED].sets = { push_up: [set(0, 10)] };
+    assert.ok(!/Check-in needed/.test(b.render('#/')), 'after a set');
+    const d = boot(withPlan(ITEMS), at(WED, '10:00'), { 'formpilot.steps': JSON.stringify({ k: WED, skip: true, warm: false }) });
+    assert.ok(!/Check-in needed/.test(d.render('#/')), 'after Skip');
   });
 });
