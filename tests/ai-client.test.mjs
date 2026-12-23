@@ -47,7 +47,7 @@ function load(opts = {}) {
   window.window = window;
   const ctx = { window, console, setTimeout, clearTimeout };
   vm.createContext(ctx);
-  const files = ['data.js', 'templates.js', 'profile.js', 'plans.js', 'program.js'].concat(opts.withAi ? ['ai.js'] : []);
+  const files = ['data.js', 'moves-strength.js', 'moves-upper.js', 'moves-lower.js', 'moves-cardio.js', 'templates.js', 'profile.js', 'plans.js', 'program.js'].concat(opts.withAi ? ['ai.js'] : []);
   for (const f of files) vm.runInContext(read(f), ctx, { filename: f });
   window.FPApp = {
     S: () => S, save: () => { calls.saves++; }, route() {}, toast: (t) => calls.toast.push(t),
@@ -183,7 +183,7 @@ test('allowedList covers the library and respects limits and equipment', () => {
   const X = W.FP.exercises;
   let list = plain(A.allowedList());
   assert.equal(list.length, Object.keys(X).length);
-  const GROUPS = ['chest', 'back', 'shoulders', 'arms', 'legs', 'glutes', 'core', 'cardio', 'other'];
+  const GROUPS = ['chest', 'back', 'shoulders', 'arms', 'legs', 'glutes', 'core', 'cardio', 'mobility', 'other'];
   for (const e of list) {
     assert.match(e.id, /^[a-z][a-z0-9_]{0,39}$/);
     assert.ok(GROUPS.includes(e.group), e.id + ' ' + e.group);
@@ -209,7 +209,7 @@ test('allowedList falls back to the simple rule without the program module', () 
   W.FPProgram = null;
   S.profile.limits = { back: true, knees: false, shoulders: false, neck: false };
   const X = W.FP.exercises;
-  for (const e of plain(A.allowedList())) assert.equal(e.ok, !X[e.id].ifAvailable && !(X[e.id].lumbar), e.id);
+  for (const e of plain(A.allowedList())) assert.equal(e.ok, !X[e.id].ifAvailable && !X[e.id].lumbar && !(X[e.id].avoid || []).includes('back'), e.id);
 });
 
 function markerWorld() {
@@ -238,7 +238,8 @@ test('coachContext sends numbers only: never names, emails, plan or day names, o
   const json = JSON.stringify(c);
   assert.ok(!json.includes(M), 'no marker strings');
   assert.ok(!json.includes('@'), 'no email');
-  assert.equal(c.goal, 'muscle');
+  assert.deepEqual(c.goals, ['muscle']);
+  assert.deepEqual([c.styles, c.places, c.kit, c.trainDays], [['weights'], ['gym'], [], [1, 3, 5]], 'an old profile is read in the new words');
   assert.equal(c.energyToday, 'high');
   assert.equal(c.typicalEnergy, 'medium');
   assert.equal(c.age, 34); assert.equal(c.sex, 'female'); assert.equal(c.heightCm, 170); assert.equal(c.weightKg, 62.5);
@@ -252,7 +253,7 @@ test('coachContext sends numbers only: never names, emails, plan or day names, o
   assert.ok(bench.sessions >= 10);
   assert.ok(c.sessions.done4w >= 10 && c.sessions.planned4w >= 10);
   assert.ok(c.ex.length > 30 && c.ex.every((e) => typeof e.ok === 'boolean'));
-  for (const k of Object.keys(c)) assert.ok(['goal', 'level', 'daysPerWeek', 'minutes', 'equipment', 'limits', 'focus', 'energyToday', 'typicalEnergy', 'age', 'sex', 'heightCm', 'weightKg', 'units', 'week', 'plan', 'recent', 'sessions', 'ex'].includes(k), 'unexpected key ' + k);
+  for (const k of Object.keys(c)) assert.ok(['goals', 'skills', 'styles', 'places', 'kit', 'trainDays', 'level', 'minutes', 'limits', 'focus', 'energyToday', 'typicalEnergy', 'age', 'sex', 'heightCm', 'weightKg', 'units', 'week', 'plan', 'recent', 'sessions', 'ex'].includes(k), 'unexpected key ' + k);
 });
 
 test('coachContext never sends an age under 18', () => {
@@ -550,16 +551,116 @@ test('cleanFields keeps only builder fields in range; limits can only be added',
   const { cleanFields, wordsPatch, wordsChanges } = A._internal;
   assert.deepEqual(plain(cleanFields({ goal: 'muscle', level: 'pro', daysPerWeek: 7, minutes: 35, equipment: 'gym', limits: { knees: true, back: false, toes: true }, focus: ['arms', 'arms', 'calves', 'chest', 'back', 'core'], energy: 'high', exercises: ['squat'], sets: 5 })),
     { goal: 'muscle', minutes: 35, equipment: 'gym', limits: { knees: true }, focus: ['chest', 'back', 'arms'], energy: 'high' });
+  assert.deepEqual(plain(cleanFields({ goals: ['muscle'], places: ['home'], trainDays: [1, 4], goal: 'muscle', equipment: 'home', daysPerWeek: 2 })), { goals: ['muscle'], places: ['home'], trainDays: [1, 4] }, 'the lists win over the old fields');
   assert.deepEqual(plain(cleanFields({ daysPerWeek: 2.5, minutes: 200 })), {});
   assert.deepEqual(plain(cleanFields('nope')), {});
   const prof = { goal: 'general', level: 'new', daysPerWeek: 3, minutes: 45, equipment: 'gym', limits: { back: true, knees: false, shoulders: false, neck: false }, focus: [], energy: 'medium', units: 'kg' };
   const patch = plain(wordsPatch({ limits: { knees: true }, daysPerWeek: 4 }, prof));
-  assert.deepEqual(patch.limits, { back: true, knees: true, shoulders: false, neck: false }, 'the back limit stays on');
+  assert.deepEqual(patch.limits, { back: true, knees: true, shoulders: false, neck: false, wrists: false }, 'the back limit stays on');
   const ch = plain(wordsChanges({ daysPerWeek: 4, minutes: 35, limits: { knees: true }, goal: 'general' }, prof));
-  assert.deepEqual(ch.map((c) => c.label), ['Days a week', 'Minutes a session', 'Limits'], 'unchanged goal is not listed');
-  assert.equal(ch[0].from + ' to ' + ch[0].to, '3 to 4');
+  assert.deepEqual(ch.map((c) => c.label), ['Training days', 'Minutes a session', 'Limits'], 'unchanged goal is not listed');
+  assert.equal(ch[0].from + ' to ' + ch[0].to, '3 (Mon, Wed, Fri) to 4 (Mon, Tue, Thu, Fri)');
   assert.equal(ch[1].to, '30', 'the profile snaps 35 minutes to 30');
   assert.equal(ch[2].to, 'Lower back, Knees');
+});
+
+test('train anywhere: words become the new profile fields, and what is listed is what is saved', () => {
+  const { A } = load();
+  const { cleanFields, wordsPatch, wordsChanges } = A._internal;
+  const old = { goal: 'muscle', level: 'new', daysPerWeek: 3, minutes: 45, equipment: 'gym', limits: {}, focus: [], energy: 'medium', units: 'kg' };
+  const patch = (f, prof) => plain(wordsPatch(f, prof || old));
+  // the owner's own case: at home with dumbbells, chest and belly
+  assert.deepEqual(patch({ places: ['home'], kit: ['dumbbells'], focus: ['chest', 'core'] }), { places: ['home'], kit: ['dumbbells'], focus: ['chest', 'core'] });
+  assert.deepEqual(plain(wordsChanges({ places: ['home'], kit: ['dumbbells'], focus: ['chest', 'core'] }, old)).map((c) => `${c.label}: ${c.from} to ${c.to}`),
+    ['Where: Gym to Home', 'Equipment: None to Dumbbells', 'Focus: Balanced to Chest, Belly and core']);
+  assert.deepEqual(patch({ styles: ['calisthenics'], daysPerWeek: 3 }), { styles: ['calisthenics'] }, '3 days stay the days they already train');
+  assert.deepEqual(patch({ styles: ['weights', 'calisthenics'], places: ['gym'] }), { styles: ['weights', 'calisthenics'], places: ['gym'] });
+  assert.deepEqual(patch({ styles: ['cardio'] }), { styles: ['cardio'] });
+  assert.deepEqual(patch({ daysPerWeek: 2 }), { trainDays: [1, 4] });
+  assert.deepEqual(patch({ trainDays: [5, 2], daysPerWeek: 4 }), { trainDays: [2, 5] });
+  // old answers become new fields; goals that are not about the body stay
+  const mixed = Object.assign({}, old, { goals: ['stamina', 'general'], styles: ['cardio'], places: ['home'], kit: [], trainDays: [2, 4, 6] });
+  assert.deepEqual(patch({ goal: 'recomp', equipment: 'dumbbells' }, mixed), { goals: ['muscle', 'fat_loss', 'stamina'], places: ['home'], kit: ['dumbbells', 'bench'] });
+  assert.deepEqual(patch({ kit: ['dumbbells'] }, mixed), { kit: ['dumbbells'], styles: ['weights', 'cardio'] }, 'dumbbells switch weights on and keep cardio');
+  assert.deepEqual(patch({ kit: ['dumbbells'] }), { kit: ['dumbbells'], places: ['home'] });
+  assert.deepEqual(patch({ skills: ['pull_up'] }, mixed), { skills: ['pull_up'], goals: ['stamina', 'general', 'skill'] });
+  assert.deepEqual(plain(cleanFields({ goals: ['x', 'habit'], places: ['mars'], styles: 'cardio', kit: [], trainDays: [1], daysPerWeek: 1, goalNote: 'hi', goalDate: '2027-01-01' })), { goals: ['habit'], kit: [] });
+});
+
+test('coach context: new fields, places, minutes for cardio, and never the goal note or date', () => {
+  const env = load({ days: { 0: { rest: true, items: [] }, 1: { name: 'A', place: 'home', items: [{ ex: 'plank' }, { ex: 'push_up' }], cardio: { ex: 'bike', minutes: 10 } }, 2: { name: 'B', place: 'mars', items: [{ ex: 'bike', minutes: 25 }] } } });
+  const { S, A } = env;
+  Object.assign(S.profile, { goals: ['skill', 'stamina'], skills: ['pull_up'], goalNote: 'ZZNOTE fit my suit', goalDate: '2027-05-01', styles: ['calisthenics', 'cardio'], places: ['home', 'outdoors'], kit: ['pullup_bar'], trainDays: [1, 2], focus: ['core'], level: 'new' });
+  S.profile.limits.wrists = true;
+  S.sessions[addDays(TODAY, -1)] = { sets: { bike: [set(0, 25)], plank: [set(0, 150)] }, done: true };
+  const c = plain(A.coachContext()), r = plain(A.reviewInput()), json = JSON.stringify([c, r]);
+  assert.ok(!json.includes('ZZNOTE') && !json.includes('2027-05-01') && !/goalNote|goalDate/.test(json));
+  assert.deepEqual([c.goals, c.skills, c.styles, c.places, c.kit, c.trainDays, c.focus], [['skill', 'stamina'], ['pull_up'], ['calisthenics', 'cardio'], ['home', 'outdoors'], ['pullup_bar'], [1, 2], ['core']]);
+  assert.equal(c.limits.wrists, true);
+  assert.deepEqual(r.goals, ['skill', 'stamina']);
+  const mon = c.plan.find((d) => d.dow === 1), tue = c.plan.find((d) => d.dow === 2);
+  assert.equal(mon.place, 'home');
+  assert.deepEqual(mon.items, [{ ex: 'plank', sets: 3, reps: [20, 30] }, { ex: 'push_up', sets: 3 }, { ex: 'bike', minutes: 10 }]);
+  assert.ok(!('place' in tue));
+  assert.deepEqual(tue.items, [{ ex: 'bike', minutes: 25 }]);
+  assert.equal(c.recent.find((x) => x.ex === 'plank').lastReps, 150, 'a long hold is not cut to 100');
+  assert.equal(c.ex.find((e) => e.id === 'plank').type, 'time');
+});
+
+test('someone new is not offered the hardest moves, unless in the plan or the skill they want', () => {
+  const { S, A, W } = load();
+  const move = (lvl) => ({ name: 'Test move', g: 'back', lvl, needs: [], avoid: [], style: 'calisthenics', type: undefined, sets: 3, reps: [3, 5] });
+  Object.assign(W.FP.exercises, { zz_hard: move(3), pull_up: move(3), zz_mid: move(2) });
+  W.FPProgram = null; // the simple rule, so only the level decides
+  S.profile.level = 'new'; S.profile.goals = ['skill']; S.profile.skills = ['pull_up'];
+  const ok = () => Object.fromEntries(plain(A.coachContext()).ex.map((e) => [e.id, e.ok]));
+  let o = ok();
+  assert.deepEqual([o.zz_hard, o.pull_up, o.zz_mid], [false, true, true]);
+  S.profile.level = 'some';
+  assert.equal(ok().zz_hard, true);
+});
+
+test('the simple rule also respects avoid and where a move can be done', () => {
+  const { S, A, W } = load();
+  W.FPProgram = null;
+  Object.assign(W.FP.exercises, {
+    zz_run: { name: 'Run', g: 'cardio', type: 'cardio', needs: [['outdoors'], ['treadmill']], avoid: ['knees'] },
+    zz_bar: { name: 'Bar', g: 'back', needs: [['pullup_bar']], avoid: ['shoulders'] },
+    zz_down: { name: 'Down', g: 'mobility', needs: [], avoid: ['wrists'] },
+  });
+  Object.assign(S.profile, { places: ['home'], kit: [], styles: ['calisthenics'] });
+  const ok = () => { const l = plain(A.allowedList()); return ['zz_run', 'zz_bar', 'zz_down'].map((id) => l.find((e) => e.id === id).ok); };
+  assert.deepEqual(ok(), [false, false, true]);
+  S.profile.places = ['outdoors']; S.profile.limits.wrists = true;
+  assert.deepEqual(ok(), [true, false, false]);
+  S.profile.places = ['gym']; S.profile.limits.wrists = false;
+  assert.deepEqual(ok(), [true, true, true]);
+  assert.equal(plain(A.allowedList()).find((e) => e.id === 'zz_down').group, 'mobility');
+});
+
+test('the phone and the server share the same lists and caps, and the library fits', async () => {
+  const V = await import('../lib/server/ai/validate.js');
+  const { A, W } = load();
+  const I = A._internal;
+  for (const k of Object.keys(I.LISTS)) assert.deepEqual(plain(I.LISTS[k]), V[k], k);
+  assert.equal(I.EX_MAX, V.EX_MAX);
+  assert.equal(I.COUNT_MAX, V.COUNT_MAX);
+  const fixture = JSON.parse(read('tests/fixtures-moves.json'));
+  const all = new Set([...Object.keys(W.FP.exercises), ...fixture.map((m) => m.id)]);
+  assert.ok(all.size <= V.EX_MAX, `${all.size} exercises`);
+  // every new move has a name and a group the server keeps
+  const kept = V.coachContext({ ex: fixture.map((m) => ({ id: m.id, name: m.name, group: m.g, ok: true })) }).ex;
+  assert.equal(kept.length, fixture.length);
+  assert.ok(kept.every((e) => e.group !== 'other'));
+});
+
+test('the consent sheet and the privacy page name everything that is sent', () => {
+  const h = load().A._internal.consentHtml(), p = read('privacy.html');
+  const ai = p.slice(p.indexOf('id="ai"'), p.indexOf('What we keep on our server'));
+  for (const w of ['goals', 'skills', 'focus areas', 'experience', 'limits', 'where you train', 'equipment', 'training days', 'session length', 'energy', 'age, sex, height and weight', 'goal note']) {
+    assert.ok(h.includes(w), `consent: ${w}`);
+    assert.ok(ai.includes(w), `privacy: ${w}`);
+  }
 });
 
 test('parse: care words stay on the phone; the answer is validated again', async () => {
@@ -588,8 +689,8 @@ test('program.js shows the plain-words box only when FPAI is loaded and enabled'
   setStatus(on.W);
   const h = on.W.FPProgram.viewBuild();
   assert.ok(h.includes('data-fpai-words'));
-  assert.ok(h.indexOf('data-fpai-words') < h.indexOf('Made from your profile'), 'above the profile card');
-  assert.ok(h.includes('For example: 35 minutes on Tuesdays and Fridays, bigger arms, bad knee'));
+  assert.ok(h.indexOf('data-fpai-words') < h.indexOf('data-g="build"'), 'above the build button');
+  assert.ok(h.includes('For example: at home with dumbbells, chest and belly, 3 days, bad knee'));
   setStatus(on.W, { pro: false });
   assert.ok(on.W.FPProgram.viewBuild().includes('data-fpai-words-pw'));
 });

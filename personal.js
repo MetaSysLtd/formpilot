@@ -17,6 +17,10 @@
   const NOTE_LOW = 'Low energy today. We dropped the last set of each exercise and skipped the extras. Showing up still counts.';
   const NOTE_LOW_NO_SKIP = 'Low energy today. We dropped the last set of each exercise. Showing up still counts.';
   const NOTE_SLEEP = 'Short on sleep: keep the weights steady today.';
+  // the same check-in on a day without weights, and on a day with cardio only
+  const NOTE_SLEEP_FREE = 'Short on sleep: keep it steady today, nothing harder than last time.';
+  const NOTE_LOW_CARDIO = 'Low energy today. We made the session shorter. Showing up still counts.';
+  const NOTE_HIGH_CARDIO = 'Feeling strong? You can add 5 easy minutes.';
   const NOTE_HIGH = 'Feeling strong? You can add one extra set to your first two exercises.';
   const NOTE_SORE_FIRST = 'Tell us how sore you are first, then we can offer an extra set.';
   const EARLY_ITEM = { name: 'Early start: 3 more easy minutes', dose: '3 min', secs: 180, tip: 'Your body is stiffer first thing in the morning. Keep it easy until you feel warm.' };
@@ -77,7 +81,8 @@
   function notesFor(adj, applied) {
     if (!adj || !Array.isArray(adj.notes)) return [];
     const skipped = applied && Array.isArray(applied.skipped) ? applied.skipped.length : 0;
-    return adj.notes.map((n) => (n === NOTE_LOW && !skipped ? NOTE_LOW_NO_SKIP : n));
+    const free = !!(applied && applied.noWeights), cardio = !!(applied && applied.cardioOnly);
+    return adj.notes.map((n) => (n === NOTE_LOW ? (cardio ? NOTE_LOW_CARDIO : skipped ? n : NOTE_LOW_NO_SKIP) : n === NOTE_SLEEP && free ? NOTE_SLEEP_FREE : n === NOTE_HIGH && cardio ? NOTE_HIGH_CARDIO : n));
   }
 
   /** Is this plan item an accessory (may be skipped on a low-energy day)? */
@@ -269,6 +274,19 @@
     return '';
   }
   /**
+   * The goal that decides how much to eat: 'muscle' | 'strength' | 'general' | 'recomp' | 'fat_loss'. It is the
+   * old goal field (profile.js keeps it in step). Eating less than you burn is only for someone who picked fat loss;
+   * goals such as stamina, mobility or a habit eat to stay as they are.
+   */
+  function eatingGoal(profile) {
+    const p = profile || {};
+    const goals = Array.isArray(p.goals) && p.goals.length ? p.goals : null;
+    if (!goals) return has(GOAL_FACTOR, p.goal) ? p.goal : 'general';
+    const body = goals.filter((g) => g === 'muscle' || g === 'strength' || g === 'fat_loss');
+    if (goals.indexOf('fat_loss') >= 0) return body.length > 1 ? 'recomp' : 'fat_loss';
+    return body[0] || 'general';
+  }
+  /**
    * Estimated daily calories (Mifflin-St Jeor), protein and water. null without weight or height.
    * extra: { weightKg (overrides profile.weightKg), trainingDays (per week) }
    */
@@ -281,7 +299,7 @@
     const notes = [];
     let age = num(p.age);
     if (age === null) { age = 30; notes.push('Add your age for a better estimate.'); }
-    const goal = has(GOAL_FACTOR, p.goal) ? p.goal : 'general';
+    const goal = eatingGoal(p);
     const proteinG = round5(kg * (goal === 'fat_loss' || goal === 'recomp' ? 2.0 : 1.6));
     const waterL = round1(kg * 0.035);
     const waterNote = 'Add about 0.5 L on training days.';
@@ -354,13 +372,13 @@
   }
   const ENERGY_LABEL = { low: 'Low', normal: 'Normal', high: 'High' };
   const SLEEP = [[5, '5 or less'], [6, '6'], [7, '7'], [8, '8'], [9, '9 or more']];
-  /** Energy check-in for Today. opts.notes === false leaves the notes out (when Today shows them itself). */
+  /** Energy check-in for Today. opts.notes === false leaves the notes out (when Today shows them itself); opts.cardioOnly: no sets today. */
   function checkinCard(s, opts) {
     if (!s || typeof s !== 'object') return '';
     opts = opts || {};
     if (s.mode === 'stopped' || s.mode === 'light' || s.soreness === 5) return '';
     if (!s.energy) {
-      return `<div class="card fpe-check fade-in"><h3>How is your energy today?</h3><div class="small mute">Low energy makes today a little lighter. High energy can add an extra set.</div>
+      return `<div class="card fpe-check fade-in"><h3>How is your energy today?</h3><div class="small mute">Low energy makes today a little lighter. High energy can add ${opts.cardioOnly ? 'a few minutes' : 'an extra set'}.</div>
         <div class="fpe-energy" role="group" aria-label="Energy today">
           <button type="button" data-fpe-energy="low">Low</button>
           <button type="button" data-fpe-energy="normal">Normal</button>
@@ -373,8 +391,8 @@
     let h = `<div class="card tight fpe-check fpe-done"><div class="row between"><div class="grow"><b>${esc(bits.join(' · '))}</b></div><button type="button" class="btn sm ghost" data-fpe-change>Change</button></div>`;
     if (opts.notes !== false && adj.notes.length) h += adj.notes.map((n) => `<div class="small fpe-note">${esc(n)}</div>`).join('');
     if (adj.offerExtra) {
-      if (s.extra === true) h += `<div class="row between fpe-extra"><span class="small"><b>Extra set added</b> to your first two exercises.</span><button type="button" class="btn sm ghost" data-fpe-extra="off">Undo</button></div>`;
-      else if (!declined[todayKey()]) h += `<div class="row fpe-extra" style="gap:8px"><button type="button" class="btn sm pri" data-fpe-extra="on">Add one extra set</button><button type="button" class="fpe-link" data-fpe-noextra>No thanks</button></div>`;
+      if (s.extra === true) h += `<div class="row between fpe-extra"><span class="small">${opts.cardioOnly ? '<b>5 more minutes</b> added to your cardio.' : '<b>Extra set added</b> to your first two exercises.'}</span><button type="button" class="btn sm ghost" data-fpe-extra="off">Undo</button></div>`;
+      else if (!declined[todayKey()]) h += `<div class="row fpe-extra" style="gap:8px"><button type="button" class="btn sm pri" data-fpe-extra="on">${opts.cardioOnly ? 'Add 5 minutes' : 'Add one extra set'}</button><button type="button" class="fpe-link" data-fpe-noextra>No thanks</button></div>`;
     }
     return h + '</div>';
   }
@@ -510,7 +528,7 @@
 
   const api = {
     // pure
-    adjust, notesFor, applyToItems, isAccessory, cardioFor, warmup, slotTime, fmtTime, buildIcs, targets, weightKg, goalCaution,
+    adjust, notesFor, applyToItems, isAccessory, cardioFor, warmup, slotTime, fmtTime, buildIcs, targets, eatingGoal, weightKg, goalCaution,
     // app
     plannedLabel, lateTip, checkinCard, mountCheckin, calendarButton, downloadIcs, mountCalendar, targetsCard, mountTargets,
     TIMES: Object.keys(TIMES).map((k) => ({ key: k, label: TIMES[k][0], time: TIMES[k][1] })),

@@ -352,3 +352,20 @@ test('an underweight or under-18 loss goal shows a caution instead of a countdow
   assert.match(html, /below a healthy weight/);
   assert.ok(!EM.test(html));
 });
+
+test('goals: eating less is only for someone who picked fat loss', () => {
+  const body = { sex: 'male', age: 30, heightCm: 180 }, at = { weightKg: 80, trainingDays: 3 };
+  const keep = P.targets(Object.assign({ goal: 'general' }, body), at);
+  for (const g of ['stamina', 'skill', 'mobility', 'posture', 'energy', 'stress', 'habit', 'general']) {
+    assert.equal(P.eatingGoal({ goals: [g], goal: 'general' }), 'general');
+    // even when an old single answer that no longer counts is still on the profile
+    const t = P.targets(Object.assign({ goals: [g], goal: 'fat_loss' }, body), at);
+    assert.equal(t.calories, keep.calories, g); assert.equal(t.proteinG, keep.proteinG, g);
+  }
+  assert.equal(P.eatingGoal({ goals: ['muscle', 'fat_loss'] }), 'recomp');
+  assert.equal(P.eatingGoal({ goals: ['stamina', 'fat_loss'] }), 'fat_loss');
+  assert.equal(P.eatingGoal({ goals: ['mobility', 'strength'] }), 'strength');
+  assert.equal(P.eatingGoal({ goal: 'recomp' }), 'recomp', 'an old profile keeps its goal');
+  assert.equal(P.eatingGoal({ goal: 'nonsense' }), 'general');
+  assert.equal(P.eatingGoal(null), 'general');
+});

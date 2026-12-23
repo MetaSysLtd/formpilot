@@ -158,17 +158,13 @@
 .fpo-pmeta { margin-top: 6px; font-size: 14px; color: var(--mute); }
 .fpo-mini { min-height: 44px; padding: 0 2px 0 12px; border: 0; background: transparent; color: var(--acc); font-size: 15px; font-weight: 600; }
 .fpo-mini.solid { padding: 0 18px; border-radius: var(--radius-pill); background: var(--fpo-grad); color: var(--fpo-ink); font-family: var(--font-head) !important; font-weight: 700; font-size: 15px; white-space: nowrap; }
-.fpo-why { min-height: 44px; margin: -12px 0; padding: 0 4px; border: 0; background: transparent; color: var(--acc); font: inherit; font-weight: 600; cursor: pointer; }
-.fpo-whys { margin: 14px 0 0; padding-left: 20px; font-size: 15px; line-height: 22px; color: var(--mute); }
-.fpo-whys li + li { margin-top: 8px; }
-.fpo-whyh { margin: 20px 0 0; font-family: var(--font-head); font-weight: 700; font-size: 17px; color: var(--text); }
 .fpo-first { margin-top: 14px; padding-bottom: 6px; }
 .fpo-count { font-size: 14px; color: var(--mute); }
 .fpo-exlist { list-style: none; margin: 2px 0 0; padding: 0; }
 .fpo-exlist li { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; border-top: 1px solid var(--fpo-hair); }
 .fpo-exlist .n { width: 28px; flex: none; font-family: var(--font-head); font-weight: 700; font-size: 14px; color: var(--mute); }
 .fpo-exlist .nm { flex: 1; min-width: 0; font-family: var(--font-head); font-weight: 700; font-size: 16px; line-height: 1.25; letter-spacing: -0.01em; color: var(--text); }
-.fpo-exlist .ds { flex: none; font-size: 14px; color: var(--mute); }
+.fpo-exlist .ds { flex: none; max-width: 44%; font-size: 14px; line-height: 1.3; text-align: right; color: var(--mute); }
 
 /* ---------- sheets inside the first run (not medical advice, welcome back, change plan) ---------- */
 .fpo-scrim { position: fixed; inset: 0; z-index: 4; background: var(--scrim, rgba(5, 9, 11, 0.55)); animation: fpo-in .2s ease; }
@@ -224,3 +220,68 @@
   #modal .box.fpo-box, .fpo-sheet, .fpo-scrim, .fpo-card, .fpo-num, .fpo-dots i, .fpo-cta { animation: none; transition: none; }
 }
 .fpo-fit { margin-top: 8px; font-size: 14px; color: var(--text); }
+
+/* ---------- train anywhere: many-choice questions (December 2026) ---------- */
+/* Continue stays in reach while a long question scrolls */
+.fpo-quiz { padding-bottom: 0; }
+.fpo-quiz .fpo-foot { position: sticky; bottom: 0; z-index: 1; margin-left: -24px; margin-right: -24px; padding: 28px 24px max(24px, calc(var(--safe-b) + 12px)); background: linear-gradient(to top, var(--page) 72%, transparent); }
+.fpo-quiz .fpo-cta:disabled { opacity: 1; background: var(--fpo-dot); color: var(--mute); }
+.fpo-card.mid { min-height: 68px; padding: 10px 12px; gap: 10px; }
+.fpo-card.mid .fpo-ic svg { width: 22px; height: 22px; }
+.fpo-card.mid .fpo-lb { font-size: 16px; }
+.fpo-card.mid .fpo-tick { position: absolute; top: -7px; right: -5px; width: 22px; height: 22px; }
+.fpo-card.mid .fpo-tick:not(.on) { display: none; }
+.fpo-card.chip:last-child { grid-column: auto; justify-self: stretch; width: 100%; min-width: 0; gap: 8px; }
+.fpo-quiz .fpo-card.chip { padding: 0 12px 0 14px; }
+.fpo-card.chip .fpo-lb { white-space: normal; font-size: 16px; }
+.fpo-wide { grid-column: 1 / -1; margin-bottom: 8px; scroll-margin-bottom: 120px; }
+[data-reveal] { scroll-margin-bottom: 120px; }
+[data-reveal="kit"] .fpo-label { margin: 26px 0 12px; }
+.fpo-wide .fpo-label { display: block; margin: 6px 0 10px; }
+.fpo-own .fpo-label:not(:first-child) { margin-top: 16px; }
+.fpo-own input { width: 100%; min-width: 0; min-height: 52px; box-sizing: border-box; -webkit-appearance: none; appearance: none; border: 1px solid var(--line2); border-radius: var(--radius-md); background: var(--field); color: var(--text); font-family: inherit; font-size: 16px; padding: 0 16px; }
+.fpo-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.fpo-chip { min-height: 44px; padding: 0 16px; border: 1px solid var(--line2); border-radius: var(--radius-pill); background: var(--card); color: var(--text); font-size: 15px; font-weight: 600; }
+.fpo-chip.on { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); background: linear-gradient(var(--fpo-on), var(--fpo-on)), var(--card); color: var(--acc); }
+.fpo-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.fpo-day { min-height: 60px; padding: 0; border: 1px solid var(--fpo-edge); border-radius: var(--radius-md); background: var(--card); color: var(--text); font-family: var(--font-head) !important; font-weight: 700; font-size: 14px; letter-spacing: -0.02em; }
+.fpo-day.on { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); background: linear-gradient(var(--fpo-on), var(--fpo-on)), var(--card); color: var(--acc); }
+@media (min-width: 351px) and (max-width: 430px) { .fpo-days { margin: 0 -14px; gap: 4px; } }
+.fpo-nums.five { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 350px) { .fpo-days { grid-template-columns: repeat(4, minmax(0, 1fr)); } .fpo-day { min-height: 48px; } }
+
+@media (max-width: 350px) {
+  .fpo-quiz .fpo-card.chip { padding: 0 8px 0 12px; gap: 6px; }
+  .fpo-card.chip .fpo-lb, .fpo-card.mid .fpo-lb { font-size: 14.5px; }
+  .fpo-card.mid { padding: 10px; gap: 8px; }
+}
+.fpo-quiz .fpo-card.row { height: auto; min-height: 68px; padding-top: 12px; padding-bottom: 12px; }
+@media (min-height: 700px) { .fpo-quiz .fpo-card.row:not(.slim) { min-height: 80px; } }
+
+/* plan ready: what it was made for, why, and the start week */
+.fpo-ready .fpo-plan { margin-top: 16px; }
+.fpo-for { margin-top: 8px; font-size: 15px; line-height: 22px; color: var(--text); overflow-wrap: anywhere; }
+.fpo-why summary { display: flex; align-items: center; min-height: 44px; color: var(--acc); font-size: 14px; font-weight: 600; cursor: pointer; list-style: none; }
+.fpo-why summary::-webkit-details-marker { display: none; }
+.fpo-why ul { margin: 0 0 8px; padding-left: 18px; font-size: 14px; line-height: 20px; color: var(--mute); }
+.fpo-why li + li { margin-top: 6px; }
+.fpo-start { margin-top: 12px; padding: 4px 18px; border-radius: 26px; background: var(--panel); box-shadow: var(--rim), var(--lift); min-height: 56px; }
+.fpo-pname { text-wrap: balance; }
+.fpo-start b { margin-left: 8px; font-family: var(--font-head); font-size: 15px; }
+.fpo-start small { color: var(--mute); font-size: 13px; white-space: nowrap; }
+.fpo-exlist .nm { white-space: normal; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.fpo-ready .fpo-first { margin-top: 12px; }
+.fpo-starts { margin: 18px 0 20px !important; }
+
+/* profile screen: the same answers as chips (.fpn), and the one "Update my plan" button */
+.fpn-q { margin-top: 18px; }
+.fpn-q:first-child { margin-top: 4px; }
+.fpn-l { font-size: var(--fs-note); font-weight: 500; color: var(--mute); margin: 0 0 8px; }
+.fpn .fpf-chips { margin-top: 0; }
+.fpn-days { display: grid !important; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px !important; }
+.fpn-days .fpf-chip { padding: 0; min-width: 0; font-size: 13px; }
+.fpn-own input { width: 100%; min-width: 0; box-sizing: border-box; }
+.fpn input[type=date] { min-height: 48px; border-radius: var(--radius-md); border: 1px solid var(--line2); background: var(--field); color: var(--text); font-family: inherit; font-size: 16px; padding: 0 12px; -webkit-appearance: none; appearance: none; color-scheme: light dark; }
+@media (max-width: 430px) { .fpn-own { grid-template-columns: 1fr; gap: 0; } }
+@media (max-width: 350px) { .fpn-days { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.fpn-update { position: sticky; bottom: calc(60px + var(--safe-b)); z-index: 5; padding: 14px 0; background: linear-gradient(to top, var(--page) 70%, transparent); }

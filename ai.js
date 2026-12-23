@@ -92,27 +92,45 @@
   const STATUS_TIMEOUT_MS = 15000;
   const DEFAULT_CAPS = { coach: 20, parse: 5, review: 2 };
   const ZERO = { coach: 0, parse: 0, review: 0 };
-  const GROUPS = ['chest', 'back', 'shoulders', 'arms', 'legs', 'glutes', 'core', 'cardio', 'other'];
-  const LIMIT_KEYS = ['back', 'knees', 'shoulders', 'neck'];
+  const GROUPS = ['chest', 'back', 'shoulders', 'arms', 'legs', 'glutes', 'core', 'cardio', 'mobility', 'other'];
+  const LIMIT_KEYS = ['back', 'knees', 'shoulders', 'neck', 'wrists'];
   const FOCUS_KEYS = ['chest', 'back', 'shoulders', 'arms', 'glutes', 'legs', 'core'];
+  // how you train (docs/ANYWHERE-SPEC.md section 1); lib/server/ai/validate.js holds the same lists
+  const GOALS_NEW = ['muscle', 'strength', 'fat_loss', 'stamina', 'skill', 'mobility', 'posture', 'energy', 'stress', 'habit', 'general'];
+  const SKILL_KEYS = ['push_up', 'pull_up', 'dip', 'one_leg_squat'];
+  const STYLE_KEYS = ['weights', 'calisthenics', 'cardio', 'mobility'];
+  const PLACE_KEYS = ['home', 'gym', 'outdoors'];
+  const KIT_KEYS = ['dumbbells', 'bench', 'bands', 'pullup_bar', 'dip_bars', 'bike', 'treadmill', 'rower', 'rope'];
+  const EX_TYPES = ['time', 'cardio', 'amrap', 'perSide'];
+  const EX_MAX = 200; // most exercises in one request (the server allows the same)
+  const COUNT_MAX = 600; // most reps, seconds or minutes in one logged set
+  // the old single-choice fields, still understood
   const GOAL_KEYS = ['muscle', 'fat_loss', 'recomp', 'strength', 'general'];
   const LEVEL_KEYS = ['new', 'returning', 'some'];
   const EQUIP_KEYS = ['gym', 'dumbbells', 'home'];
   const ENERGY_KEYS = ['low', 'medium', 'high'];
   const REASONS = [['harmful', 'Harmful'], ['wrong', 'Wrong'], ['medical', 'Medical advice'], ['offensive', 'Offensive'], ['other', 'Other']];
-  const STARTERS = ['What should I focus on this week?', 'Is my plan right for my goal?', 'How do I warm up better?', 'What can I swap for leg press?', 'Why am I stuck on a lift?'];
+  const STARTERS = ['What should I focus on this week?', 'Is my plan right for my goal?', 'How do I warm up better?', 'How do I make an exercise harder without more weight?', 'How hard should my cardio feel?'];
   const DAYN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   // labels for the "Here is what we understood" list (same words as the #/program summary)
   const LABEL = {
-    goal: { muscle: 'Build muscle', fat_loss: 'Lose fat', recomp: 'Lose fat and build muscle', strength: 'Get stronger', general: 'General fitness' },
-    level: { new: 'New to the gym', returning: 'Coming back', some: 'Some experience' },
-    equipment: { gym: 'Full gym', dumbbells: 'Dumbbells', home: 'At home' },
+    goals: { muscle: 'Build muscle', strength: 'Get stronger', fat_loss: 'Lose fat', stamina: 'More stamina', skill: 'Learn a skill', mobility: 'Move freely', posture: 'Better posture', energy: 'More energy', stress: 'Less stress', habit: 'Build a habit', general: 'General fitness' },
+    skills: { push_up: 'Push-ups', pull_up: 'Pull-ups', dip: 'Dips', one_leg_squat: 'One-leg squat' },
+    styles: { weights: 'Weights', calisthenics: 'Calisthenics', cardio: 'Cardio', mobility: 'Mobility' },
+    places: { home: 'Home', gym: 'Gym', outdoors: 'Outdoors' },
+    kit: { dumbbells: 'Dumbbells', bench: 'Bench', bands: 'Bands', pullup_bar: 'Pull-up bar', dip_bars: 'Dip bars', bike: 'Bike', treadmill: 'Treadmill', rower: 'Rower', rope: 'Skipping rope' },
+    level: { new: 'New to training', returning: 'Coming back', some: 'Some experience' },
     energy: { low: 'Often low', medium: 'Normal', high: 'Usually high' },
-    limits: { back: 'Lower back', knees: 'Knees', shoulders: 'Shoulders', neck: 'Neck' },
-    focus: { chest: 'Chest', back: 'Back', shoulders: 'Shoulders', arms: 'Arms', glutes: 'Glutes', legs: 'Legs', core: 'Core' },
+    limits: { back: 'Lower back', knees: 'Knees', shoulders: 'Shoulders', neck: 'Neck', wrists: 'Wrists' },
+    focus: { chest: 'Chest', back: 'Back', shoulders: 'Shoulders', arms: 'Arms', glutes: 'Glutes', legs: 'Legs', core: 'Belly and core' },
   };
-  const FIELD_ROWS = [['goal', 'Goal'], ['level', 'Experience'], ['daysPerWeek', 'Days a week'], ['minutes', 'Minutes a session'], ['equipment', 'Where'], ['limits', 'Limits'], ['focus', 'Focus'], ['energy', 'Typical energy']];
+  const FIELD_ROWS = [['goals', 'Goals'], ['skills', 'Skills'], ['level', 'Experience'], ['trainDays', 'Training days'], ['gymDays', 'Gym days'], ['minutes', 'Minutes a session'], ['styles', 'Ways to train'], ['places', 'Where'], ['kit', 'Equipment'], ['limits', 'Limits'], ['focus', 'Focus'], ['energy', 'Typical energy']];
+  const LIST_FIELDS = ['goals', 'skills', 'styles', 'places', 'kit', 'trainDays', 'gymDays'];
+  // a profile without the new fields is read like this (docs/ANYWHERE-SPEC.md section 1)
+  const DAYS_FOR = { 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 5, 6], 6: [1, 2, 3, 4, 5, 6] };
+  const BODY_GOALS = ['muscle', 'strength', 'fat_loss', 'general'];
+  const WEIGHT_KIT = ['dumbbells', 'bench', 'bands'];
 
   // ---------------- small helpers ----------------
   const W = () => (typeof window !== 'undefined' ? window : {});
@@ -164,6 +182,34 @@
     const A = app();
     const l = tryCall(() => (A && typeof A.limits === 'function' ? A.limits() : null), null) || profile().limits || {};
     return LIMIT_KEYS.reduce((o, k) => { o[k] = l[k] === true; return o; }, {});
+  }
+  /** Unique values from `list` in the order given, at most `max`. */
+  function pick(v, list, max) {
+    const o = [];
+    (Array.isArray(v) ? v : []).forEach((x) => { if (typeof x === 'string' && list.indexOf(x) >= 0 && o.indexOf(x) < 0) o.push(x); });
+    return o.slice(0, max);
+  }
+  /** Unique weekdays (0 = Sunday), Monday first. */
+  function weekdays(v) {
+    const o = [];
+    (Array.isArray(v) ? v : []).forEach((d) => { if (Number.isInteger(d) && d >= 0 && d <= 6 && o.indexOf(d) < 0) o.push(d); });
+    return o.sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+  }
+  const goalsFromOld = (g) => (g === 'recomp' ? ['muscle', 'fat_loss'] : [g]);
+  const placeFromOld = (e) => (e === 'gym' ? { places: ['gym'], kit: [] } : { places: ['home'], kit: e === 'dumbbells' ? ['dumbbells', 'bench'] : ['dumbbells'] });
+  /** How this person trains, from the new profile fields or read from the old ones: pure. */
+  function training(prof) {
+    const src = prof && typeof prof === 'object' ? prof : {};
+    const P = mod('FPProfile');
+    const n = (P && typeof P.normalize === 'function' && tryCall(() => P.normalize(src), null)) || src;
+    const o = { goals: pick(n.goals, GOALS_NEW, 3), skills: pick(n.skills, SKILL_KEYS, 2), styles: pick(n.styles, STYLE_KEYS, 4), places: pick(n.places, PLACE_KEYS, 3), kit: pick(n.kit, KIT_KEYS, KIT_KEYS.length), trainDays: weekdays(n.trainDays) };
+    if (!o.goals.length && GOAL_KEYS.indexOf(n.goal) >= 0) o.goals = goalsFromOld(n.goal);
+    if (o.goals.indexOf('skill') < 0) o.skills = [];
+    if (!o.styles.length) o.styles = ['weights'];
+    if (!o.places.length && EQUIP_KEYS.indexOf(n.equipment) >= 0) Object.assign(o, placeFromOld(n.equipment));
+    if (o.trainDays.length < 2 || o.trainDays.length > 6) o.trainDays = (DAYS_FOR[Math.round(Number(n.daysPerWeek))] || []).slice();
+    o.gymDays = o.places.indexOf('gym') >= 0 && o.places.length > 1 ? weekdays(n.gymDays).filter((d) => o.trainDays.indexOf(d) >= 0) : [];
+    return o;
   }
   function fmtW(kg) {
     const P = mod('FPProfile');
@@ -342,8 +388,13 @@
   let consentP = null;
   function consentHtml() {
     return `<div class="fpai fpai-consent"><h2>Before you use the AI coach</h2>
-      <p>To answer you, FormPilot sends DeepSeek: your workout numbers (sets, reps, weights, sessions done), your limits (like lower back or knees), your goal, experience, equipment and today's energy, your age, sex, height and weight if you added them, and the message you type.</p>
-      <p>We never send your name or email.</p>
+      <p>To answer you, FormPilot sends DeepSeek:</p>
+      <ul class="small"><li>your workout numbers: the exercises in your plan, sets, reps, weights, times and sessions done;</li>
+      <li>your goals, skills you want to learn, focus areas, experience and limits (like lower back or knees);</li>
+      <li>how and where you train, your equipment, training days, session length and energy;</li>
+      <li>your age, sex, height and weight, if you added them;</li>
+      <li>what you type to the coach.</li></ul>
+      <p>We never send your name or email, or the goal note and date in your profile.</p>
       <p>Replies are generated by DeepSeek AI. They can be wrong and they are not medical advice. If something hurts, stop and use the Something hurts button.</p>
       <p class="small"><a href="privacy.html#ai" target="_blank" rel="noopener">Privacy policy</a></p>
       <div class="small fpai-err" data-x="err" role="alert" hidden></div>
@@ -390,29 +441,42 @@
     return false;
   }
 
-  // ---------------- what we send (never names, emails, plan or day names, or notes) ----------------
+  // ---------------- what we send (never names, emails, plan or day names, goalNote, goalDate or notes) ----------------
   function groupOf(id) {
     const G = mod('FPProgram');
     const tag = G && G.TAGS && has(G.TAGS, id) ? G.TAGS[id] : null;
     if (tag && GROUPS.indexOf(tag.g) >= 0) return tag.g;
+    const ex = X()[id];
+    if (ex && GROUPS.indexOf(ex.g) >= 0) return ex.g;
     const P = mod('FPPlans');
     const m = tryCall(() => (P && typeof P.muscleOf === 'function' ? P.muscleOf(id) : null), null);
     return GROUPS.indexOf(m) >= 0 ? m : 'other';
   }
-  /** Every library exercise with ok = allowed for this person's limits and equipment. */
+  /** time (seconds), cardio (minutes), perSide or amrap; '' for plain reps. */
+  const typeOf = (ex) => (EX_TYPES.indexOf(ex.type) >= 0 ? ex.type : ex.amrap ? 'amrap' : '');
+  /** The simple rule used without program.js: limits, and somewhere this person can do it. */
+  function simpleOk(ex, lim, t) {
+    if (ex.ifAvailable || (lim.back && ex.lumbar)) return false;
+    if (Array.isArray(ex.avoid) && ex.avoid.some((k) => lim[k])) return false;
+    if (!Array.isArray(ex.needs) || !ex.needs.length) return true;
+    return t.places.some((pl) => ex.needs.some((alt) => Array.isArray(alt) && alt.every((k) => (pl === 'gym' ? k !== 'outdoors' : k === 'outdoors' ? pl === 'outdoors' : k !== 'gym' && t.kit.indexOf(k) >= 0))));
+  }
+  /** Every library exercise with ok = allowed for this person's limits, places and equipment. */
   function allowedList() {
     const XX = X(), G = mod('FPProgram'), P = mod('FPProfile');
     const prof = P && typeof P.get === 'function' ? tryCall(() => P.get(), null) : null;
-    const lim = profileLimits();
+    const lim = profileLimits(), t = training(profile());
     const out = [];
     Object.keys(XX).forEach((id) => {
-      if (!ID_RE.test(id) || out.length >= 80) return;
+      if (!ID_RE.test(id) || out.length >= EX_MAX) return;
       const ex = XX[id]; if (!ex || typeof ex !== 'object') return;
       const name = exName(id); if (!name) return;
       let ok;
       if (G && typeof G.allowed === 'function' && prof) ok = !!tryCall(() => G.allowed(id, prof).ok, false);
-      else ok = !ex.ifAvailable && !(lim.back && ex.lumbar);
-      out.push({ id, name, group: groupOf(id), ok });
+      else ok = simpleOk(ex, lim, t);
+      const e = { id, name, group: groupOf(id), ok }, type = typeOf(ex);
+      if (type) e.type = type;
+      out.push(e);
     });
     return out;
   }
@@ -422,7 +486,15 @@
     if (hi < lo) { const t = lo; lo = hi; hi = t; }
     return [lo, hi];
   }
-  /** The active plan as numbers only: weekday, rest flag, exercise ids, sets and reps. */
+  /** One plan item as numbers: minutes for cardio, no rep range for "as many as you can" moves. */
+  function itemNumbers(it, ex) {
+    if (ex.type === 'cardio') return { ex: it.ex, minutes: clampInt(it.minutes || ex.minutes || 10, 1, 180) || 10 };
+    const o = { ex: it.ex, sets: clampInt(it.sets || ex.sets || 3, 1, 10) || 3 };
+    const own = Array.isArray(it.reps) && it.reps.length === 2 && Number(it.reps[1]) > 0;
+    if (!ex.amrap || own) o.reps = repsPair(it, ex);
+    return o;
+  }
+  /** The active plan as numbers only: weekday, place, rest flag, exercise ids, sets, reps or minutes. */
   function planNumbers() {
     const A = app(), XX = X();
     const days = tryCall(() => (A && typeof A.planDays === 'function' ? A.planDays() : null), null) || (W().FP && W().FP.days) || {};
@@ -430,11 +502,13 @@
     for (let dow = 0; dow < 7; dow++) {
       const D = days[dow];
       const items = D && !D.rest && Array.isArray(D.items) ? D.items : [];
-      const list = items.filter((it) => it && ID_RE.test(String(it.ex)) && XX[it.ex]).slice(0, 12).map((it) => {
-        const ex = XX[it.ex];
-        return { ex: it.ex, sets: clampInt(it.sets || ex.sets || 3, 1, 10) || 3, reps: repsPair(it, ex) };
-      });
-      out.push({ dow, rest: !D || !!D.rest || !list.length, items: list });
+      const list = items.filter((it) => it && ID_RE.test(String(it.ex)) && XX[it.ex]).slice(0, 12).map((it) => itemNumbers(it, XX[it.ex]));
+      const day = { dow, rest: !D || !!D.rest || !list.length, items: list };
+      if (!day.rest && PLACE_KEYS.indexOf(D.place) >= 0) day.place = D.place;
+      // the cardio finish of a day that has other exercises
+      const c = D && D.cardio;
+      if (!day.rest && c && ID_RE.test(String(c.ex)) && XX[c.ex] && XX[c.ex].type === 'cardio' && list.length < 12 && !list.some((it) => it.ex === c.ex)) list.push(itemNumbers(c, XX[c.ex]));
+      out.push(day);
     }
     return out;
   }
@@ -458,18 +532,29 @@
   function profileNumbers() {
     const p = profile();
     const lim = p.limits && typeof p.limits === 'object' ? p.limits : {};
-    const o = {};
-    if (GOAL_KEYS.indexOf(p.goal) >= 0) o.goal = p.goal;
+    const o = {}, t = training(p);
+    if (t.goals.length) o.goals = t.goals;
+    if (t.skills.length) o.skills = t.skills;
+    o.styles = t.styles;
+    if (t.places.length) { o.places = t.places; o.kit = t.kit; }
+    if (t.trainDays.length) o.trainDays = t.trainDays;
     if (LEVEL_KEYS.indexOf(p.level) >= 0) o.level = p.level;
-    const d = Number(p.daysPerWeek); if (Number.isInteger(d) && d >= 3 && d <= 6) o.daysPerWeek = d;
     const m = Math.round(Number(p.minutes)); if (m >= 20 && m <= 120) o.minutes = m;
-    if (EQUIP_KEYS.indexOf(p.equipment) >= 0) o.equipment = p.equipment;
     o.limits = LIMIT_KEYS.reduce((r, k) => { r[k] = lim[k] === true; return r; }, {});
     o.focus = Array.isArray(p.focus) ? FOCUS_KEYS.filter((g) => p.focus.indexOf(g) >= 0).slice(0, 3) : [];
     o.units = p.units === 'lb' ? 'lb' : 'kg';
     return o;
   }
-  /** The coach context (PHASE3-SPEC 5.2), built from numbers only. */
+  // the hard moves someone may be shown while new to training, because they asked to learn them
+  const SKILL_MOVES = { push_up: ['push_up'], pull_up: ['pull_up', 'chin_up'], dip: ['bar_dip'], one_leg_squat: ['single_leg_chair_squat'] };
+  /** The allowed list for the coach: someone new is not offered the hardest moves (level 3), unless they are in the plan or are the skill they want. */
+  function coachList(ctx) {
+    const XX = X(), keep = {};
+    ctx.plan.forEach((d) => d.items.forEach((it) => { keep[it.ex] = 1; }));
+    (ctx.skills || []).forEach((k) => (SKILL_MOVES[k] || []).forEach((id) => { keep[id] = 1; }));
+    return allowedList().map((e) => (e.ok && ctx.level === 'new' && Number(XX[e.id].lvl) >= 3 && !keep[e.id] ? Object.assign(e, { ok: false }) : e));
+  }
+  /** The coach context (PHASE3-SPEC 5.2), built from numbers and fixed words only. */
   function coachContext() {
     const p = profile(), st = S() || {}, sess = st.sessions || {};
     const today = todayKey(), from = addDays(today, -27);
@@ -490,7 +575,7 @@
       Object.keys(s.sets).forEach((id) => {
         if (!ID_RE.test(id) || !XX[id]) return;
         const t = topSet(setsOf(s, id)); if (!t) return;
-        (per[id] = per[id] || []).push({ date: k, kg: Math.min(1000, Math.max(0, t.kg)), reps: Math.min(100, Math.max(0, t.reps)) });
+        (per[id] = per[id] || []).push({ date: k, kg: Math.min(1000, Math.max(0, t.kg)), reps: Math.min(COUNT_MAX, Math.max(0, Math.round(t.reps))) });
       });
     });
     const better = (a, b) => a.kg > b.kg || (a.kg === b.kg && a.reps > b.reps);
@@ -507,7 +592,7 @@
     let planned = 0;
     for (let k = start; k <= today; k = addDays(k, 1)) if (dows.indexOf(fromKey(k).getDay()) >= 0) planned++;
     ctx.sessions = { done4w: Math.min(60, keys.filter((k) => attendedS(sess[k])).length), planned4w: Math.min(60, planned) };
-    ctx.ex = allowedList();
+    ctx.ex = coachList(ctx);
     return ctx;
   }
   /** The weekly review input (PHASE3-SPEC 6.1). Weights are always kg. */
@@ -526,7 +611,7 @@
       Object.keys(s.sets || {}).forEach((id) => {
         if (!ID_RE.test(id) || !XX[id] || Object.keys(sets).length >= 15) return;
         const raw = setsOf(s, id).slice(0, 10);
-        const list = raw.map((x) => [Math.min(1000, Math.max(0, round1(Number(x.w) || 0))), Math.min(100, Math.max(0, Math.round(Number(x.r) || 0)))]);
+        const list = raw.map((x) => [Math.min(1000, Math.max(0, round1(Number(x.w) || 0))), Math.min(COUNT_MAX, Math.max(0, Math.round(Number(x.r) || 0)))]);
         if (list.length) { sets[id] = list; used[id] = 1; }
         // a set logged as "failed" (no reps left): the review must not add weight to it
         if (raw.some((x) => x && x.e === 0)) failed.push(id);
@@ -546,7 +631,7 @@
     const capsOn = !!tryCall(() => (A && typeof A.capsOn === 'function' ? A.capsOn() : false), false);
     const capVals = (st.settings && st.settings.caps) || {};
     const names = {}; allowedList().forEach((e) => { names[e.id] = e; });
-    const ex = Object.keys(used).filter((id) => names[id]).slice(0, 80).map((id) => {
+    const ex = Object.keys(used).filter((id) => names[id]).slice(0, EX_MAX).map((id) => {
       const x = XX[id], e = names[id];
       const inc = numIn(x.inc, 0.5, 20);
       const capV = capsOn && x.cap && Number.isFinite(Number(capVals[x.cap])) ? Math.min(1000, Math.max(0, Number(capVals[x.cap]))) : null;
@@ -554,7 +639,7 @@
     });
     const known = {}; ex.forEach((e) => { known[e.id] = 1; });
     plan.forEach((d) => { d.items = d.items.filter((it) => known[it.ex]); if (!d.items.length) d.rest = true; });
-    const out = { today, week: weekNow(), units: pn.units, goal: pn.goal || 'general', level: pn.level || 'new', plan, sessions, ex };
+    const out = { today, week: weekNow(), units: pn.units, goals: pn.goals || ['general'], level: pn.level || 'new', plan, sessions, ex };
     // planned and missed days count only from the day the user started
     if (typeof st.startDate === 'string' && DATE_RE.test(st.startDate) && st.startDate <= today) out.startDate = st.startDate;
     return out;
@@ -684,7 +769,7 @@
     let h = turns.map(turnHtml).join('');
     if (coach.busy) h += '<div class="fpai-turn fpai-bot"><div class="fpai-bubble fpai-typing" aria-label="The coach is writing">Thinking<span>.</span><span>.</span><span>.</span></div></div>';
     if (!turns.length && !coach.busy) {
-      h += `<div class="fpai-empty"><div class="small mute">Ask about your plan, your lifts or your recovery. Try one of these:</div>
+      h += `<div class="fpai-empty"><div class="small mute">Ask about your plan, your exercises, your cardio or your recovery. Try one of these:</div>
         <div class="fpai-starters">${STARTERS.map((q) => `<button type="button" class="fpai-chip" data-ai="starter" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>`;
     }
     return h;
@@ -830,7 +915,7 @@
   function coachTile() {
     if (!enabled()) return '';
     const st = status();
-    return `<a class="daytile fpai-tile" href="#/coach"><div class="d" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4c4.700 0 8.500 3.100 8.500 7s-3.800 7-8.500 7c-.9 0-1.800-.1-2.600-.3L5 20l.9-3.700C4.400 15 3.500 13.100 3.500 11c0-3.900 3.800-7 8.500-7z"/><path d="M8.500 11h.01M12 11h.01M15.500 11h.01"/></svg></div><div class="grow"><b>Ask your coach</b><div class="small mute">Questions about your plan and lifts${canUse(st) ? '' : ' · Pro'}</div></div><span class="chev"></span></a>`;
+    return `<a class="daytile fpai-tile" href="#/coach"><div class="d" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4c4.700 0 8.500 3.100 8.500 7s-3.800 7-8.500 7c-.9 0-1.800-.1-2.600-.3L5 20l.9-3.700C4.400 15 3.500 13.100 3.500 11c0-3.900 3.800-7 8.500-7z"/><path d="M8.500 11h.01M12 11h.01M15.500 11h.01"/></svg></div><div class="grow"><b>Ask your coach</b><div class="small mute">Questions about your plan and training${canUse(st) ? '' : ' · Pro'}</div></div><span class="chev"></span></a>`;
   }
 
   // ---------------- weekly review ----------------
@@ -1115,15 +1200,24 @@
 
   // ---------------- plain words on #/program ----------------
   const words = { text: '', busy: false, out: null };
-  /** Keep only the builder fields, in range (PHASE3-SPEC 7.2). Limits can only be added. */
+  /**
+   * Keep only the builder fields, in range (the same rules as lib/server/ai/validate.js programFields).
+   * Limits can only be added. The old goal and equipment are kept only without goals and places.
+   */
   function cleanFields(f) {
     const o = {};
     if (!f || typeof f !== 'object' || Array.isArray(f)) return o;
-    if (GOAL_KEYS.indexOf(f.goal) >= 0) o.goal = f.goal;
+    [['goals', GOALS_NEW, 3], ['skills', SKILL_KEYS, 2], ['styles', STYLE_KEYS, 4], ['places', PLACE_KEYS, 3]].forEach(([k, list, max]) => { const v = pick(f[k], list, max); if (v.length) o[k] = v; });
+    // an empty list means "no equipment"
+    if (Array.isArray(f.kit)) o.kit = pick(f.kit, KIT_KEYS, KIT_KEYS.length);
+    const td = weekdays(f.trainDays), gd = weekdays(f.gymDays);
+    if (td.length >= 2 && td.length <= 6) o.trainDays = td;
+    else if (Number.isInteger(f.daysPerWeek) && f.daysPerWeek >= 2 && f.daysPerWeek <= 6) o.daysPerWeek = f.daysPerWeek;
+    if (gd.length && gd.length <= 6) o.gymDays = gd;
     if (LEVEL_KEYS.indexOf(f.level) >= 0) o.level = f.level;
-    if (Number.isInteger(f.daysPerWeek) && f.daysPerWeek >= 3 && f.daysPerWeek <= 6) o.daysPerWeek = f.daysPerWeek;
     if (Number.isInteger(f.minutes) && f.minutes >= 20 && f.minutes <= 120) o.minutes = f.minutes;
-    if (EQUIP_KEYS.indexOf(f.equipment) >= 0) o.equipment = f.equipment;
+    if (!o.goals && GOAL_KEYS.indexOf(f.goal) >= 0) o.goal = f.goal;
+    if (!o.places && EQUIP_KEYS.indexOf(f.equipment) >= 0) o.equipment = f.equipment;
     if (f.limits && typeof f.limits === 'object' && !Array.isArray(f.limits)) {
       const l = {}; LIMIT_KEYS.forEach((k) => { if (f.limits[k] === true) l[k] = true; });
       if (Object.keys(l).length) o.limits = l;
@@ -1135,19 +1229,34 @@
     if (ENERGY_KEYS.indexOf(f.energy) >= 0) o.energy = f.energy;
     return o;
   }
-  /** The profile patch for these fields: limits ORed with the current ones. */
+  /** The profile patch for these fields: only the new profile fields, with limits ORed with the current ones. */
   function wordsPatch(fields, prof) {
-    const f = cleanFields(fields), p = prof || profile(), patch = {};
-    ['goal', 'level', 'daysPerWeek', 'minutes', 'equipment', 'focus', 'energy'].forEach((k) => { if (has(f, k)) patch[k] = f[k]; });
+    const f = cleanFields(fields), p = prof || profile(), cur = training(p), patch = {};
+    ['goals', 'skills', 'level', 'trainDays', 'gymDays', 'minutes', 'styles', 'places', 'kit', 'focus', 'energy'].forEach((k) => { if (has(f, k)) patch[k] = f[k]; });
+    // an old single goal replaces the body goals and keeps the others (stamina, habit and so on)
+    if (f.goal) patch.goals = goalsFromOld(f.goal).concat(cur.goals.filter((g) => BODY_GOALS.indexOf(g) < 0)).slice(0, 3);
+    if (f.equipment) { const e = placeFromOld(f.equipment); patch.places = e.places; if (!patch.kit) patch.kit = e.kit; }
+    // a number of days keeps today's weekdays when it is the same number
+    if (f.daysPerWeek && cur.trainDays.length !== f.daysPerWeek) patch.trainDays = DAYS_FOR[f.daysPerWeek].slice();
+    if (patch.skills) {
+      const g = patch.goals || cur.goals;
+      if (g.indexOf('skill') < 0) patch.goals = (g.length > 2 ? g.slice(0, 2) : g).concat('skill');
+    }
+    // dumbbells, a bench or bands are for training with weights, unless the words named the ways to train
+    if (!patch.styles && has(f, 'kit') && f.kit.some((k) => WEIGHT_KIT.indexOf(k) >= 0) && cur.styles.indexOf('weights') < 0) patch.styles = STYLE_KEYS.filter((k) => k === 'weights' || cur.styles.indexOf(k) >= 0);
+    // own equipment without a place: it is at home when only the gym was set (the old "dumbbells" answer did the same)
+    if (!patch.places && has(f, 'kit') && f.kit.length && cur.places.length === 1 && cur.places[0] === 'gym') patch.places = ['home'];
     if (f.limits) {
-      const cur = p.limits && typeof p.limits === 'object' ? p.limits : {};
-      patch.limits = LIMIT_KEYS.reduce((o, k) => { o[k] = cur[k] === true || f.limits[k] === true; return o; }, {});
+      const lim = p.limits && typeof p.limits === 'object' ? p.limits : {};
+      patch.limits = LIMIT_KEYS.reduce((o, k) => { o[k] = lim[k] === true || f.limits[k] === true; return o; }, {});
     }
     return patch;
   }
   function fieldText(k, v) {
     if (k === 'limits') { const l = LIMIT_KEYS.filter((x) => v && v[x]).map((x) => LABEL.limits[x]); return l.length ? l.join(', ') : 'None'; }
     if (k === 'focus') { const l = arr(v).map((x) => LABEL.focus[x]).filter(Boolean); return l.length ? l.join(', ') : 'Balanced'; }
+    if (k === 'trainDays' || k === 'gymDays') { const l = arr(v).map((d) => DAYN[d]).filter(Boolean); return l.length ? `${k === 'trainDays' ? `${l.length} (${l.join(', ')})` : l.join(', ')}` : 'None'; }
+    if (LIST_FIELDS.indexOf(k) >= 0) { const l = arr(v).map((x) => LABEL[k][x]).filter(Boolean); return l.length ? l.join(', ') : 'None'; }
     if (LABEL[k]) return LABEL[k][v] || String(v == null ? '' : v);
     return String(v == null ? '' : v);
   }
@@ -1155,10 +1264,9 @@
   function wordsChanges(fields, prof) {
     const p = prof || profile(), patch = wordsPatch(fields, p);
     const P = mod('FPProfile');
-    const merged = Object.assign({}, p, patch);
-    const after = (P && typeof P.sanitize === 'function' && tryCall(() => P.sanitize(merged), null)) || merged;
-    const before = (P && typeof P.sanitize === 'function' && tryCall(() => P.sanitize(p), null)) || p;
-    return FIELD_ROWS.filter(([k]) => has(patch, k) && JSON.stringify(before[k]) !== JSON.stringify(after[k]))
+    const clean = (x) => { const s = P && typeof P.sanitize === 'function' ? tryCall(() => P.sanitize(x), null) : null; return Object.assign({}, x, s || {}, training(s && Array.isArray(s.goals) ? s : x)); };
+    const after = clean(Object.assign({}, p, training(p), patch)), before = clean(p);
+    return FIELD_ROWS.filter(([k]) => (has(patch, k) || (k === 'gymDays' && has(patch, 'places'))) && JSON.stringify(before[k]) !== JSON.stringify(after[k]))
       .map(([k, label]) => ({ key: k, label, from: fieldText(k, before[k]), to: fieldText(k, after[k]) }));
   }
   /** POST op parse. Resolves { ok, kind, fields, understood, text }. Never rejects. */
@@ -1171,7 +1279,7 @@
     const d = r.data && typeof r.data === 'object' ? r.data : {};
     if (r.ok && KINDS.indexOf(d.kind) >= 0) {
       noteUsage('parse', d.usage);
-      if (d.kind === 'ai') return { ok: true, kind: 'ai', fields: cleanFields(d.fields), understood: arr(d.understood).filter((x) => typeof x === 'string').slice(0, 10), text: '' };
+      if (d.kind === 'ai') return { ok: true, kind: 'ai', fields: cleanFields(d.fields), understood: arr(d.understood).filter((x) => typeof x === 'string').slice(0, 16), text: '' };
       return { ok: true, kind: d.kind, fields: null, understood: [], text: typeof d.text === 'string' && d.text ? d.text : TEXT[d.kind] || TEXT.unavailable };
     }
     const e = errOf(r);
@@ -1187,7 +1295,7 @@
     if (o.type === 'same') return '<div class="small fpai-msg" role="status">That already matches your profile. Build it with the button below.</div>';
     return `<div class="fpai-understood"><div class="row between"><b>Here is what we understood</b><span class="fpai-label">AI reply</span></div>
       <ul>${o.changes.map((c) => `<li>${esc(c.label)}: ${esc(c.from)} to ${esc(c.to)}</li>`).join('')}</ul>
-      <div class="small mute">Specific weekdays and liked or disliked exercises are not used yet. You can change exercises after saving.</div>
+      <div class="small mute">Exercises you like or dislike are not used yet. You can change exercises after saving.</div>
       <div class="fpai-meta"><button type="button" class="fpai-link" data-aiw="report">Report</button></div>
       <div class="grid2 fpai-gap"><button type="button" class="btn" data-aiw="no">Not now</button><button type="button" class="btn pri" data-aiw="use">Use these and build</button></div></div>`;
   }
@@ -1197,7 +1305,7 @@
     if (!canUse()) return '<button type="button" class="card fpai-locked" data-fpai-words-pw><span class="grow"><b>Describe your program in your own words</b> · Pro</span><span class="chev" aria-hidden="true"></span></button>';
     return `<div class="card fpai fpai-words" data-fpai-words><h3>Describe your program</h3>
       <div class="small mute">Say it in your own words. The coach picks out your settings, then we build the plan as usual.</div>
-      <textarea class="fpai-text" data-aiw-text rows="3" maxlength="${WORDS_MAX}" aria-label="Describe your program" placeholder="For example: 35 minutes on Tuesdays and Fridays, bigger arms, bad knee">${esc(words.text)}</textarea>
+      <textarea class="fpai-text" data-aiw-text rows="3" maxlength="${WORDS_MAX}" aria-label="Describe your program" placeholder="For example: at home with dumbbells, chest and belly, 3 days, bad knee">${esc(words.text)}</textarea>
       <button type="button" class="btn block fpai-gap" data-aiw="read"${words.busy ? ' disabled' : ''}>${words.busy ? 'Reading...' : 'Read it'}</button>
       <div data-aiw-out>${wordsOutHtml()}</div></div>`;
   }
@@ -1250,7 +1358,7 @@
       words.busy = false;
       if (!r.ok && (r.status === 401 || r.status === 402)) { refresh(true); paywall(); draw(); return; }
       if (!r.ok || r.kind !== 'ai') return say(r.text || 'Could not read that right now. Use the form below.', r.kind === 'care');
-      if (!r.fields || !Object.keys(r.fields).length) return say('We could not pick out any settings. Try naming days, minutes, your goal or any limits, or use the form below.');
+      if (!r.fields || !Object.keys(r.fields).length) return say('We could not pick out any settings. Try naming where you train, days, minutes, your goal or any limits, or use the form below.');
       const prof = profile();
       const changes = wordsChanges(r.fields, prof);
       const patch = wordsPatch(r.fields, prof);
@@ -1269,7 +1377,8 @@
     allowedList, coachContext, reviewInput, renderReply,
     consentSheet, report,
     SELF_HARM_RE, EATING_RE, URGENT_RE, PAIN_RE, PREVENT_RE, NEGATE_RE, WORRY_RE, painHit, urgentHit, TEXT,
-    _internal: { normStatus, historyFor, localSafety, cleanFields, wordsPatch, wordsChanges, cleanCandidate, isApplied, chat, addTurn, saveChat, sendMessage, fetchReview, call, canUse, MAX_TURNS, TIMEOUT_MS },
+    _internal: { normStatus, historyFor, localSafety, cleanFields, wordsPatch, wordsChanges, cleanCandidate, isApplied, chat, addTurn, saveChat, sendMessage, fetchReview, call, canUse, training, consentHtml, MAX_TURNS, TIMEOUT_MS, EX_MAX, COUNT_MAX,
+      LISTS: { GOALS_NEW, SKILLS: SKILL_KEYS, STYLES: STYLE_KEYS, PLACES: PLACE_KEYS, KIT: KIT_KEYS, LIMIT_KEYS, FOCUS: FOCUS_KEYS, GROUPS } },
   };
   if (typeof window !== 'undefined') window.FPAI = api;
   if (typeof module !== 'undefined' && module && module.exports) module.exports = api;

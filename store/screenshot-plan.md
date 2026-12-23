@@ -13,7 +13,7 @@ Rules (Google Play): real app screens only, no device frames or hands, no prices
 2. Open Chrome at `http://localhost:5193/?source=twa` (the `source=twa` part makes it look exactly like the Android app: Google Play wording, no website checkout).
 3. DevTools > device toolbar: set a custom device **360 x 640, device pixel ratio 3**, mobile. Every screenshot is then 1080 x 1920. Use DevTools "Capture screenshot" (not "full size").
 4. Use the dark theme (the default). Turn off the Chrome "Show rulers" and similar overlays.
-5. Onboarding answers (gives a realistic plan): goal **Build muscle**, experience **Some experience**, **4 days** a week, **45 minutes**, equipment **Gym**, limit **Lower back** ticked, name left empty.
+5. Onboarding answers (gives a realistic mixed plan): goals **Build muscle** and **More stamina**, experience **Some experience**, ways **Weights** and **Calisthenics**, places **Home** and **Gym**, equipment **Dumbbells** and **Bench**, **4 days** a week, **45 minutes**, focus **Chest** and **Belly and core**, limit **Lower back** ticked, name left empty.
 6. Settings > Account: sign in as `shots@example.com` with the code the dev server prints. The comp email gives Pro, so no ad slot and no upgrade prompts show up in the shots.
 7. Log some history so the screens are not empty: do the first workout and log every set with sensible weights. Chrome cannot fake the date, so for the Progress shot either log over a few real days, or prepare a backup file with 2 to 3 weeks of sessions and load it with Settings > Your data > Import. Aim for at least 3 sessions.
 8. Before each shot, close toasts and make sure no "offline" or "sync" banner is showing.
@@ -45,4 +45,4 @@ Android 16 ignores the portrait lock on tablets, so the app runs in landscape th
 
 ## Ready-made files
 
-The six shots are already captured in `store/images/` (`phone-1.png` to `phone-6.png`, 1080 x 1920), plus `phone-1-alt.png` (Today's exercise list without the coach tile) and `feature-graphic.png` (1024 x 500). Upload those, or redo them with the steps above if the screens change.
+The six shots are already captured in `store/images/` (`phone-1.png` to `phone-6.png`, 1080 x 1920), plus `phone-1-alt.png` (Today's exercise list without the coach tile) and `feature-graphic.png` (1024 x 500). They were taken before the app covered home, outdoor, calisthenics, cardio and mobility training, so redo them with the steps above before uploading. The feature graphic (`store/feature-graphic.html`) still says "at the gym": change that line and export it again.

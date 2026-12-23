@@ -1,14 +1,14 @@
-/* FormPilot service worker: cache the app shell so it works offline at the gym.
+/* FormPilot service worker: cache the app shell so it works offline anywhere: at home, outside or in a gym.
    Same-origin GETs only. Never touches /api/ (accounts, sync, payments, AI), /.well-known/ (Android app links),
    the admin page, or other hosts (Stripe, Google Play, AdSense).
    Offline, the app address (including the Android app's start URL /?source=twa) answers with the cached app shell, and the
    legal pages answer with their own cached copy. Any other page that is not cached is sent to the app address: the shell's
    relative links would break at a deeper address such as /nonsense/a. */
-const CACHE = 'formpilot-v22';
+const CACHE = 'formpilot-v23';
 // Vercel serves the app at ./ (cleanUrls turns /index.html into a redirect to /). A cached redirect
 // cannot answer a navigation, so only ./ is cached and used as the offline page.
 const VOICE = ['push', 'pull', 'up', 'squeeze', 'hold', 'lower', 'down', 'drive', 'back', 'reach', 'brace', 'rest', 'ten', 'go', 'switch', 'time', 'lastset', 'complete', 'coachon', 'pain'];
-const ASSETS = ['./', './style.css', './onboard.css', './workout.css', './config.js', './data.js', './templates.js', './videos.js', './anim.js',
+const ASSETS = ['./', './style.css', './onboard.css', './workout.css', './config.js', './data.js', './moves-strength.js', './moves-upper.js', './moves-lower.js', './moves-cardio.js', './templates.js', './videos.js', './anim.js',
   './profile.js', './plans.js', './program.js', './personal.js', './support.js', './play.js', './ai.js', './account.js', './ads.js', './app.js', './manifest.webmanifest',
   './privacy.html', './terms.html', './delete-account.html', './landing.css', './twa-web-only.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon.svg', './icons/favicon-32.png', './icons/formpilot-mark.svg', './demos/goblet_squat.jpg', './demos/goblet_squat.mp4',

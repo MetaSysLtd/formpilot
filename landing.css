@@ -195,6 +195,15 @@ p { text-wrap: pretty; }
 .points { list-style: none; padding: 0; margin-top: 30px; display: grid; gap: 24px; }
 .points li { display: grid; grid-template-columns: 44px 1fr; gap: 16px; }
 .tile { width: 44px; height: 44px; border-radius: 15px; display: grid; place-items: center; color: var(--acc); background: color-mix(in srgb, var(--acc) 13%, transparent); }
+/* ways to train */
+.ways { list-style: none; padding: 0; margin-top: 30px; display: grid; gap: 14px; }
+.ways li { display: grid; grid-template-columns: 44px 1fr; column-gap: 16px; padding: 20px; border-radius: 28px; background: var(--glass); box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px var(--edge), 0 18px 34px -26px rgba(var(--shade), .55); }
+.ways .tile { grid-row: span 2; }
+.ways h3 { align-self: end; }
+.ways p { grid-column: 2; color: var(--mute); margin-top: 4px; font-size: 16px; }
+.mix { margin-top: 24px; font-size: 17px; color: var(--mute); max-width: 44em; }
+.mix b { color: var(--text); font-weight: 600; }
+@media (min-width: 640px) { .ways { grid-template-columns: 1fr 1fr; } }
 .tile.red { color: var(--bad); background: color-mix(in srgb, var(--bad) 13%, transparent); }
 .tile.amber { color: var(--warn); background: color-mix(in srgb, var(--warn) 15%, transparent); }
 .care { margin-top: 28px; padding-left: 16px; border-left: 3px solid var(--warn); font-size: 15px; color: var(--mute); max-width: 36em; }

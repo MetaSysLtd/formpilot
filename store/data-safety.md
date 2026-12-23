@@ -2,7 +2,7 @@
 
 Where: Play Console > Policy and programs > App content > Data safety (also reachable from the left menu search box: type "Data safety").
 
-These answers match `privacy.html` and what the code does on 12 December 2026. If you add analytics, a new provider or a new kind of data, update this file, the form and the privacy policy together. Wrong answers here can block app updates.
+These answers match `privacy.html` and what the code does on 23 December 2026. If you add analytics, a new provider or a new kind of data, update this file, the form and the privacy policy together. Wrong answers here can block app updates.
 
 Two words Google uses:
 - **Collected** means the data leaves the phone (to our server or to a third party, including ad code running in the app).
@@ -46,8 +46,8 @@ Do not tick "Credit card or bank account". Stripe's hosted checkout and Google P
 
 | Data type | Collected | Shared | Optional? | Processed ephemerally? | Purposes |
 |---|---|---|---|---|---|
-| **Health info** (limits such as lower back or knees, "Something hurts" notes, synced with the backup; limit tags sent to DeepSeek with AI requests) | Yes | **Yes** (DeepSeek: limit tags only) | Optional | No | App functionality, Personalization |
-| **Fitness info** (workouts, sets, reps, weights, sessions, energy, body weight, height and measurements; synced with the backup; workout numbers, height and weight sent to DeepSeek with AI requests) | Yes | **Yes** (DeepSeek) | Optional | No | App functionality, Personalization |
+| **Health info** (limits such as lower back, knees or wrists, "Something hurts" notes, synced with the backup; limit tags sent to DeepSeek with AI requests) | Yes | **Yes** (DeepSeek: limit tags only) | Optional | No | App functionality, Personalization |
+| **Fitness info** (workouts, sets, reps, weights, sessions, energy, goals, focus areas, how, where and on which days the user trains, equipment, body weight, height and measurements; synced with the backup; workout numbers, these training answers, height and weight sent to DeepSeek with AI requests) | Yes | **Yes** (DeepSeek) | Optional | No | App functionality, Personalization |
 
 ### Messages
 
@@ -62,7 +62,7 @@ If you think the AI chat fits "Other user-generated content" better (some develo
 | Data type | Collected | Shared | Optional? | Processed ephemerally? | Purposes |
 |---|---|---|---|---|---|
 | **App interactions** (AI usage counts: which AI feature, when, how many tokens; used for daily limits and the spending cap) | Yes | No | Optional | No | App functionality, Fraud prevention, security and compliance |
-| **Other user-generated content** (support messages; reported AI replies with the user's note; the words typed to describe a program, sent to DeepSeek) | Yes | **Yes** (DeepSeek: the program description only) | Optional | No | App functionality, Developer communications |
+| **Other user-generated content** (support messages; the optional goal note in the profile, synced with the backup and never sent to DeepSeek; reported AI replies with the user's note; the words typed to describe a program, sent to DeepSeek) | Yes | **Yes** (DeepSeek: the program description only) | Optional | No | App functionality, Developer communications |
 
 ### App info and performance
 

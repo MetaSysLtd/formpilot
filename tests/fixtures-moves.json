@@ -1,0 +1,1231 @@
+[
+{
+"file": "moves-strength.js",
+"id": "db_floor_press",
+"name": "Dumbbell floor press",
+"g": "chest",
+"s": "press",
+"role": "main",
+"lvl": 1,
+"needs": [
+[
+"dumbbells"
+]
+],
+"style": "weights",
+"avoid": [
+"shoulders"
+]
+},
+{
+"file": "moves-strength.js",
+"id": "db_floor_fly",
+"name": "Dumbbell floor fly",
+"g": "chest",
+"s": "fly",
+"role": "acc",
+"lvl": 2,
+"needs": [
+[
+"dumbbells"
+]
+],
+"style": "weights",
+"avoid": [
+"shoulders"
+]
+},
+{
+"file": "moves-strength.js",
+"id": "db_squeeze_press",
+"name": "Dumbbell squeeze press (floor)",
+"g": "chest",
+"s": "fly",
+"role": "acc",
+"lvl": 1,
+"needs": [
+[
+"dumbbells"
+]
+],
+"style": "weights",
+"avoid": [
+"shoulders"
+]
+},
+{
+"file": "moves-strength.js",
+"id": "db_row",
+"name": "One-arm dumbbell row",
+"g": "back",
+"s": "horizontal",
+"role": "main",
+"lvl": 1,
+"needs": [
+[
+"dumbbells"
+]
+],
+"style": "weights",
+"avoid": [],
+"type": "perSide"
+},
+{
+"file": "moves-strength.js",
+"id": "db_reverse_fly",
+"name": "Bent-over reverse fly",
+"g": "shoulders",
+"s": "rear",
+"role": "acc",
+"lvl": 2,
+"needs": [
+[
+"dumbbells"
+]
+],
+"style": "weights",
+"lumbar": true,
+"avoid": []
+},
+{
+"file": "moves-strength.js",
+"id": "db_kneeling_press",
+"name": "Half-kneeling dumbbell press",
+"g": "shoulders",
+"s": "press",
+"role": "main",
+"lvl": 1,
+"needs": [
+[
+"dumbbells"
+]
+],
+"style": "weights",
+"avoid": [
+"shoulders",
+"neck",
+"knees"
+],
+"type": "perSide"
+},
+{
+"file": "moves-strength.js",
+"id": "db_rdl",
+"name": "Dumbbell Romanian deadlift",
+"g": "legs",
+"s": "ham",
+"role": "main",
+"lvl": 2,
+"needs": [
+[
+"dumbbells"
+]
+],
+"style": "weights",
+"lumbar": true,
+"avoid": []
+},
+{
+"file": "moves-strength.js",
+"id": "db_split_squat",
+"name": "Dumbbell split squat",
+"g": "legs",
+"s": "quad",
+"role": "main",
+"lvl": 2,
+"needs": [
+[
+"dumbbells"
+]
+],
+"style": "weights",
+"avoid": [
+"knees"
+],
+"type": "perSide"
+},
+{
+"file": "moves-strength.js",
+"id": "db_floor_triceps",
+"name": "Lying dumbbell triceps extension",
+"g": "arms",
+"s": "triceps",
+"role": "acc",
+"lvl": 1,
+"needs": [
+[
+"dumbbells"
+]
+],
+"style": "weights",
+"avoid": []
+},
+{
+"file": "moves-strength.js",
+"id": "band_row",
+"name": "Band row",
+"g": "back",
+"s": "horizontal",
+"role": "main",
+"lvl": 1,
+"needs": [
+[
+"bands"
+]
+],
+"style": "weights",
+"avoid": []
+},
+{
+"file": "moves-strength.js",
+"id": "band_pulldown",
+"name": "Band pulldown",
+"g": "back",
+"s": "vertical",
+"role": "main",
+"lvl": 1,
+"needs": [
+[
+"bands"
+]
+],
+"style": "weights",
+"avoid": [
+"shoulders"
+]
+},
+{
+"file": "moves-strength.js",
+"id": "band_pull_apart",
+"name": "Band pull-apart",
+"g": "back",
+"s": "upper",
+"role": "acc",
+"lvl": 1,
+"needs": [
+[
+"bands"
+]
+],
+"style": "weights",
+"avoid": []
+},
+{
+"file": "moves-strength.js",
+"id": "band_chest_press",
+"name": "Band chest press",
+"g": "chest",
+"s": "press",
+"role": "main",
+"lvl": 1,
+"needs": [
+[
+"bands"
+]
+],
+"style": "weights",
+"avoid": []
+},
+{
+"file": "moves-strength.js",
+"id": "band_curl",
+"name": "Band curl",
+"g": "arms",
+"s": "biceps",
+"role": "acc",
+"lvl": 1,
+"needs": [
+[
+"bands"
+]
+],
+"style": "weights",
+"avoid": []
+},
+{
+"file": "moves-strength.js",
+"id": "band_pressdown",
+"name": "Band pressdown",
+"g": "arms",
+"s": "triceps",
+"role": "acc",
+"lvl": 1,
+"needs": [
+[
+"bands"
+]
+],
+"style": "weights",
+"avoid": []
+},
+{
+"file": "moves-strength.js",
+"id": "band_side_step",
+"name": "Band side step",
+"g": "glutes",
+"s": "abd",
+"role": "acc",
+"lvl": 1,
+"needs": [
+[
+"bands"
+]
+],
+"style": "weights",
+"type": "perSide",
+"avoid": []
+},
+{
+"file": "moves-upper.js",
+"id": "incline_push_up",
+"name": "Incline push-up (hands on a table)",
+"g": "chest",
+"s": "press",
+"role": "main",
+"lvl": 1,
+"needs": [],
+"style": "calisthenics",
+"avoid": [
+"wrists"
+]
+},
+{
+"file": "moves-upper.js",
+"id": "knee_push_up",
+"name": "Knee push-up",
+"g": "chest",
+"s": "press",
+"role": "main",
+"lvl": 1,
+"needs": [],
+"style": "calisthenics",
+"avoid": [
+"shoulders",
+"wrists",
+"knees"
+]
+},
+{
+"file": "moves-upper.js",
+"id": "wide_push_up",
+"name": "Wide push-up",
+"g": "chest",
+"s": "press",
+"role": "main",
+"lvl": 2,
+"needs": [],
+"style": "calisthenics",
+"avoid": [
+"shoulders",
+"wrists"
+]
+},
+{
+"file": "moves-upper.js",
+"id": "decline_push_up",
+"name": "Decline push-up (feet raised)",
+"g": "chest",
+"s": "press",
+"role": "main",
+"lvl": 3,
+"needs": [],
+"style": "calisthenics",
+"avoid": [
+"shoulders",
+"wrists",
+"neck"
+]
+},
+{
+"file": "moves-upper.js",
+"id": "diamond_push_up",
+"name": "Diamond push-up",
+"g": "arms",
+"s": "triceps",
+"role": "acc",
+"lvl": 2,
+"needs": [],
+"style": "calisthenics",
+"avoid": [
+"shoulders",
+"wrists"
+]
+},
+{
+"file": "moves-upper.js",
+"id": "pike_push_up",
+"name": "Pike push-up",
+"g": "shoulders",
+"s": "press",
+"role": "main",
+"lvl": 2,
+"needs": [],
+"style": "calisthenics",
+"avoid": [
+"shoulders",
+"wrists",
+"neck"
+]
+},
+{
+"file": "moves-upper.js",
+"id": "wall_shoulder_tap",
+"name": "Wall shoulder tap",
+"g": "shoulders",
+"s": "press",
+"role": "acc",
+"lvl": 1,
+"needs": [],
+"style": "calisthenics",
+"type": "perSide",
+"avoid": [
+"wrists"
+]
+},
+{
+"file": "moves-upper.js",
+"id": "bar_dip",
+"name": "Dip (parallel bars)",
+"g": "chest",
+"s": "press",
+"role": "main",
+"lvl": 3,
+"needs": [
+[
+"dip_bars"
+]
+],
+"style": "calisthenics",
+"avoid": [
+"shoulders",
+"wrists"
+]
+},
+{
+"file": "moves-upper.js",
+"id": "dip_support",
+"name": "Dip bar support hold",
+"g": "arms",
+"s": "triceps",
+"role": "acc",
+"lvl": 2,
+"needs": [
+[
+"dip_bars"
+]
+],
+"style": "calisthenics",
+"type": "time",
+"avoid": [
+"shoulders",
+"wrists"
+]
+},
+{
+"file": "moves-upper.js",
+"id": "dead_hang",
+"name": "Dead hang",
+"g": "back",
+"s": "vertical",
+"role": "acc",
+"lvl": 1,
+"needs": [
+[
+"pullup_bar"
+]
+],
+"style": "calisthenics",
+"type": "time",
+"avoid": [
+"shoulders"
+]
+},
+{
+"file": "moves-upper.js",
+"id": "scap_pull_up",
+"name": "Shoulder-blade pull-up",
+"g": "back",
+"s": "vertical",
+"role": "acc",
+"lvl": 1,
+"needs": [
+[
+"pullup_bar"
+]
+],
+"style": "calisthenics",
+"avoid": [
+"shoulders"
+]
+},
+{
+"file": "moves-upper.js",
+"id": "negative_pull_up",
+"name": "Slow lowering pull-up",
+"g": "back",
+"s": "vertical",
+"role": "main",
+"lvl": 2,
+"needs": [
+[
+"pullup_bar"
+]
+],
+"style": "calisthenics",
+"avoid": [
+"shoulders"
+]
+},
+{
+"file": "moves-upper.js",
+"id": "chin_up",
+"name": "Chin-up",
+"g": "back",
+"s": "vertical",
+"role": "main",
+"lvl": 3,
+"needs": [
+[
+"pullup_bar"
+]
+],
+"style": "calisthenics",
+"avoid": [
+"shoulders"
+]
+},
+{
+"file": "moves-upper.js",
+"id": "pull_up",
+"name": "Pull-up",
+"g": "back",
+"s": "vertical",
+"role": "main",
+"lvl": 3,
+"needs": [
+[
+"pullup_bar"
+]
+],
+"style": "calisthenics",
+"avoid": [
+"shoulders",
+"neck"
+]
+},
+{
+"file": "moves-upper.js",
+"id": "inverted_row",
+"name": "Inverted row (under low bars)",
+"g": "back",
+"s": "horizontal",
+"role": "main",
+"lvl": 2,
+"needs": [
+[
+"dip_bars"
+]
+],
+"style": "calisthenics",
+"avoid": []
+},
+{
+"file": "moves-upper.js",
+"id": "towel_row",
+"name": "Seated towel row",
+"g": "back",
+"s": "horizontal",
+"role": "main",
+"lvl": 1,
+"needs": [],
+"style": "calisthenics",
+"avoid": []
+},
+{
+"file": "moves-upper.js",
+"id": "prone_y_raise",
+"name": "Face-down Y raise",
+"g": "back",
+"s": "upper",
+"role": "acc",
+"lvl": 1,
+"needs": [],
+"style": "calisthenics",
+"avoid": [
+"shoulders",
+"neck"
+]
+},
+{
+"file": "moves-upper.js",
+"id": "reverse_snow_angel",
+"name": "Reverse snow angel",
+"g": "back",
+"s": "upper",
+"role": "acc",
+"lvl": 1,
+"needs": [],
+"style": "calisthenics",
+"avoid": [
+"shoulders",
+"neck"
+]
+},
+{
+"file": "moves-lower.js",
+"id": "bodyweight_squat",
+"name": "Bodyweight squat",
+"g": "legs",
+"s": "quad",
+"role": "main",
+"lvl": 1,
+"needs": [],
+"style": "calisthenics",
+"avoid": [
+"knees"
+]
+},
+{
+"file": "moves-lower.js",
+"id": "chair_squat",
+"name": "Chair squat (sit and stand)",
+"g": "legs",
+"s": "quad",
+"role": "main",
+"lvl": 1,
+"needs": [],
+"style": "calisthenics",
+"avoid": []
+},
+{
+"file": "moves-lower.js",
+"id": "reverse_lunge",
+"name": "Reverse lunge",
+"g": "legs",
+"s": "quad",
+"role": "main",
+"lvl": 2,
+"needs": [],
+"style": "calisthenics",
+"avoid": [
+"knees"
+],
+"type": "perSide"
+},
+{
+"file": "moves-lower.js",
+"id": "step_up",
+"name": "Step-up",
+"g": "legs",
+"s": "quad",
+"role": "main",
+"lvl": 1,
+"needs": [],
+"style": "calisthenics",
+"avoid": [
+"knees"
+],
+"type": "perSide"
+},
+{
+"file": "moves-lower.js",
+"id": "bulgarian_split_squat",
+"name": "Rear-foot-raised split squat",
+"g": "legs",
+"s": "quad",
+"role": "main",
+"lvl": 3,
+"needs": [],
+"style": "calisthenics",
+"avoid": [
+"knees"
+],
+"type": "perSide"
+},
+{
+"file": "moves-lower.js",
+"id": "single_leg_chair_squat",
+"name": "One-leg chair squat",
+"g": "legs",
+"s": "quad",
+"role": "main",
+"lvl": 3,
+"needs": [],
+"style": "calisthenics",
+"avoid": [
+"knees"
+],
+"type": "perSide"
+},
+{
+"file": "moves-lower.js",
+"id": "wall_sit",
+"name": "Wall sit",
+"g": "legs",
+"s": "quadiso",
+"role": "acc",
+"lvl": 1,
+"needs": [],
+"style": "calisthenics",
+"type": "time",
+"avoid": [
+"knees"
+]
+},
+{
+"file": "moves-lower.js",
+"id": "hamstring_walkout",
+"name": "Hamstring walkout",
+"g": "legs",
+"s": "ham",
+"role": "acc",
+"lvl": 1,
+"needs": [],
+"style": "calisthenics",
+"avoid": []
+},
+{
+"file": "moves-lower.js",
+"id": "single_leg_bridge",
+"name": "One-leg glute bridge",
+"g": "glutes",
+"s": "hinge",
+"role": "main",
+"lvl": 2,
+"needs": [],
+"style": "calisthenics",
+"avoid": [],
+"type": "perSide"
+},
+{
+"file": "moves-lower.js",
+"id": "side_leg_raise",
+"name": "Side-lying leg raise",
+"g": "glutes",
+"s": "abd",
+"role": "acc",
+"lvl": 1,
+"needs": [],
+"style": "calisthenics",
+"type": "perSide",
+"avoid": []
+},
+{
+"file": "moves-lower.js",
+"id": "single_leg_calf_raise",
+"name": "One-leg calf raise",
+"g": "legs",
+"s": "calf",
+"role": "acc",
+"lvl": 2,
+"needs": [],
+"style": "calisthenics",
+"type": "perSide",
+"avoid": []
+},
+{
+"file": "moves-lower.js",
+"id": "crunch",
+"name": "Crunch",
+"g": "core",
+"s": "core",
+"role": "acc",
+"lvl": 1,
+"needs": [],
+"style": "calisthenics",
+"avoid": [
+"neck"
+]
+},
+{
+"file": "moves-lower.js",
+"id": "reverse_crunch",
+"name": "Reverse crunch",
+"g": "core",
+"s": "core",
+"role": "acc",
+"lvl": 1,
+"needs": [],
+"style": "calisthenics",
+"avoid": []
+},
+{
+"file": "moves-lower.js",
+"id": "leg_raise",
+"name": "Lying leg raise",
+"g": "core",
+"s": "core",
+"role": "acc",
+"lvl": 2,
+"needs": [],
+"style": "calisthenics",
+"lumbar": true,
+"avoid": []
+},
+{
+"file": "moves-lower.js",
+"id": "bicycle_crunch",
+"name": "Slow bicycle crunch",
+"g": "core",
+"s": "core",
+"role": "acc",
+"lvl": 2,
+"needs": [],
+"style": "calisthenics",
+"type": "perSide",
+"avoid": [
+"neck"
+]
+},
+{
+"file": "moves-lower.js",
+"id": "hollow_hold",
+"name": "Hollow hold",
+"g": "core",
+"s": "core",
+"role": "acc",
+"lvl": 2,
+"needs": [],
+"style": "calisthenics",
+"type": "time",
+"lumbar": true,
+"avoid": [
+"neck"
+]
+},
+{
+"file": "moves-lower.js",
+"id": "mountain_climber",
+"name": "Slow mountain climber",
+"g": "core",
+"s": "core",
+"role": "acc",
+"lvl": 1,
+"needs": [],
+"style": "calisthenics",
+"type": "perSide",
+"avoid": [
+"wrists",
+"shoulders"
+]
+},
+{
+"file": "moves-lower.js",
+"id": "plank_shoulder_tap",
+"name": "Plank shoulder tap",
+"g": "core",
+"s": "core",
+"role": "acc",
+"lvl": 2,
+"needs": [],
+"style": "calisthenics",
+"type": "perSide",
+"avoid": [
+"wrists",
+"shoulders"
+]
+},
+{
+"file": "moves-lower.js",
+"id": "hanging_knee_raise",
+"name": "Hanging knee raise",
+"g": "core",
+"s": "core",
+"role": "acc",
+"lvl": 2,
+"needs": [
+[
+"pullup_bar"
+]
+],
+"style": "calisthenics",
+"avoid": [
+"shoulders"
+]
+},
+{
+"file": "moves-cardio.js",
+"id": "brisk_walk",
+"name": "Brisk walk",
+"g": "cardio",
+"s": "steady",
+"role": "main",
+"lvl": 1,
+"needs": [
+[
+"outdoors"
+],
+[
+"treadmill"
+]
+],
+"style": "cardio",
+"type": "cardio",
+"avoid": []
+},
+{
+"file": "moves-cardio.js",
+"id": "walk_run",
+"name": "Walk and run",
+"g": "cardio",
+"s": "interval",
+"role": "main",
+"lvl": 1,
+"needs": [
+[
+"outdoors"
+],
+[
+"treadmill"
+]
+],
+"style": "cardio",
+"type": "cardio",
+"avoid": [
+"knees"
+],
+"iv": "required"
+},
+{
+"file": "moves-cardio.js",
+"id": "easy_run",
+"name": "Easy run",
+"g": "cardio",
+"s": "steady",
+"role": "main",
+"lvl": 2,
+"needs": [
+[
+"outdoors"
+],
+[
+"treadmill"
+]
+],
+"style": "cardio",
+"type": "cardio",
+"avoid": [
+"knees"
+]
+},
+{
+"file": "moves-cardio.js",
+"id": "run_intervals",
+"name": "Run intervals",
+"g": "cardio",
+"s": "interval",
+"role": "main",
+"lvl": 3,
+"needs": [
+[
+"outdoors"
+],
+[
+"treadmill"
+]
+],
+"style": "cardio",
+"type": "cardio",
+"avoid": [
+"knees",
+"back"
+],
+"iv": "required"
+},
+{
+"file": "moves-cardio.js",
+"id": "bike_intervals",
+"name": "Bike intervals",
+"g": "cardio",
+"s": "interval",
+"role": "main",
+"lvl": 2,
+"needs": [
+[
+"bike"
+]
+],
+"style": "cardio",
+"type": "cardio",
+"avoid": [],
+"iv": "required"
+},
+{
+"file": "moves-cardio.js",
+"id": "row_intervals",
+"name": "Rowing intervals",
+"g": "cardio",
+"s": "interval",
+"role": "main",
+"lvl": 2,
+"needs": [
+[
+"rower"
+]
+],
+"style": "cardio",
+"type": "cardio",
+"lumbar": true,
+"avoid": [],
+"iv": "required"
+},
+{
+"file": "moves-cardio.js",
+"id": "jump_rope",
+"name": "Jump rope rounds",
+"g": "cardio",
+"s": "interval",
+"role": "main",
+"lvl": 2,
+"needs": [
+[
+"rope"
+]
+],
+"style": "cardio",
+"type": "cardio",
+"avoid": [
+"knees",
+"back"
+],
+"iv": "required"
+},
+{
+"file": "moves-cardio.js",
+"id": "indoor_march",
+"name": "Indoor march",
+"g": "cardio",
+"s": "steady",
+"role": "main",
+"lvl": 1,
+"needs": [],
+"style": "cardio",
+"type": "cardio",
+"avoid": []
+},
+{
+"file": "moves-cardio.js",
+"id": "low_impact_circuit",
+"name": "Low-impact cardio rounds",
+"g": "cardio",
+"s": "interval",
+"role": "main",
+"lvl": 1,
+"needs": [],
+"style": "cardio",
+"type": "cardio",
+"avoid": [],
+"iv": "required"
+},
+{
+"file": "moves-cardio.js",
+"id": "shadow_boxing",
+"name": "Shadow boxing rounds",
+"g": "cardio",
+"s": "interval",
+"role": "main",
+"lvl": 1,
+"needs": [],
+"style": "cardio",
+"type": "cardio",
+"avoid": [
+"shoulders",
+"knees"
+],
+"iv": "required"
+},
+{
+"file": "moves-cardio.js",
+"id": "hiit_circuit",
+"name": "Fast bodyweight rounds",
+"g": "cardio",
+"s": "interval",
+"role": "main",
+"lvl": 3,
+"needs": [],
+"style": "cardio",
+"type": "cardio",
+"avoid": [
+"knees",
+"wrists",
+"shoulders",
+"back"
+],
+"iv": "required"
+},
+{
+"file": "moves-cardio.js",
+"id": "cat_cow",
+"name": "Cat-cow",
+"g": "mobility",
+"s": "spine",
+"role": "acc",
+"lvl": 1,
+"needs": [],
+"style": "mobility",
+"avoid": [
+"wrists",
+"knees"
+]
+},
+{
+"file": "moves-cardio.js",
+"id": "childs_pose",
+"name": "Child's pose",
+"g": "mobility",
+"s": "spine",
+"role": "acc",
+"lvl": 1,
+"needs": [],
+"style": "mobility",
+"type": "time",
+"avoid": [
+"knees"
+]
+},
+{
+"file": "moves-cardio.js",
+"id": "thoracic_rotation",
+"name": "Upper-back rotation",
+"g": "mobility",
+"s": "spine",
+"role": "acc",
+"lvl": 1,
+"needs": [],
+"style": "mobility",
+"type": "perSide",
+"avoid": []
+},
+{
+"file": "moves-cardio.js",
+"id": "hip_flexor_stretch",
+"name": "Kneeling hip flexor stretch",
+"g": "mobility",
+"s": "hips",
+"role": "acc",
+"lvl": 1,
+"needs": [],
+"style": "mobility",
+"type": "time",
+"avoid": [
+"knees"
+],
+"sides": true
+},
+{
+"file": "moves-cardio.js",
+"id": "hamstring_stretch",
+"name": "Lying hamstring stretch",
+"g": "mobility",
+"s": "hips",
+"role": "acc",
+"lvl": 1,
+"needs": [],
+"style": "mobility",
+"type": "time",
+"avoid": [],
+"sides": true
+},
+{
+"file": "moves-cardio.js",
+"id": "hip_switch",
+"name": "Seated hip switch",
+"g": "mobility",
+"s": "hips",
+"role": "acc",
+"lvl": 1,
+"needs": [],
+"style": "mobility",
+"type": "perSide",
+"avoid": [
+"knees"
+]
+},
+{
+"file": "moves-cardio.js",
+"id": "deep_squat_hold",
+"name": "Deep squat hold",
+"g": "mobility",
+"s": "hips",
+"role": "acc",
+"lvl": 2,
+"needs": [],
+"style": "mobility",
+"type": "time",
+"avoid": [
+"knees"
+]
+},
+{
+"file": "moves-cardio.js",
+"id": "down_dog",
+"name": "Downward dog",
+"g": "mobility",
+"s": "whole",
+"role": "acc",
+"lvl": 1,
+"needs": [],
+"style": "mobility",
+"type": "time",
+"avoid": [
+"wrists",
+"shoulders",
+"neck"
+]
+},
+{
+"file": "moves-cardio.js",
+"id": "wall_angel",
+"name": "Wall angel",
+"g": "mobility",
+"s": "shoulders",
+"role": "acc",
+"lvl": 1,
+"needs": [],
+"style": "mobility",
+"avoid": []
+},
+{
+"file": "moves-cardio.js",
+"id": "doorway_stretch",
+"name": "Doorway chest stretch",
+"g": "mobility",
+"s": "shoulders",
+"role": "acc",
+"lvl": 1,
+"needs": [],
+"style": "mobility",
+"type": "time",
+"avoid": [
+"shoulders"
+],
+"sides": true
+},
+{
+"file": "moves-cardio.js",
+"id": "ankle_rock",
+"name": "Ankle rock",
+"g": "mobility",
+"s": "ankles",
+"role": "acc",
+"lvl": 1,
+"needs": [],
+"style": "mobility",
+"type": "perSide",
+"avoid": []
+},
+{
+"file": "moves-cardio.js",
+"id": "single_leg_balance",
+"name": "One-leg balance",
+"g": "mobility",
+"s": "balance",
+"role": "acc",
+"lvl": 1,
+"needs": [],
+"style": "mobility",
+"type": "time",
+"avoid": [],
+"sides": true
+}
+]

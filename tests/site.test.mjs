@@ -17,7 +17,7 @@ const jsonld = (html) => [...html.matchAll(/<script type="application\/ld\+json"
 
 const data = (() => {
   const window = {};
-  for (const f of ['data.js', 'videos.js', 'templates.js']) new Function('window', read(f))(window);
+  for (const f of ['data.js', 'moves-strength.js', 'moves-upper.js', 'moves-lower.js', 'moves-cardio.js', 'videos.js', 'templates.js']) new Function('window', read(f))(window);
   return window;
 })();
 
@@ -111,8 +111,8 @@ describe('facts on the public pages match the code', () => {
   });
 
   test('llms.txt names every ready-made plan', () => {
-    assert.equal(data.FP_TEMPLATES.length, 4);
-    for (const t of data.FP_TEMPLATES) assert.ok(llms.includes(`(${t.daysPerWeek} days)`), t.name);
+    assert.equal(data.FP_TEMPLATES.length, 10);
+    for (const t of data.FP_TEMPLATES) assert.ok(llms.toLowerCase().includes(`${t.name.split(',')[0].toLowerCase()} (${t.daysPerWeek} days)`), t.name);
   });
 
   test('no placeholders, em dashes, emoji or TM on public pages; the company is named in full', () => {

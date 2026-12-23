@@ -1,15 +1,16 @@
 # FormPilot: monetization and launch plan
 
-Written 2026-12-10. Status: proposal, waiting on the owner's go-ahead on the four decisions at the bottom.
+Written 2026-12-10 (what we sell updated 2026-12-23: training anywhere, not only at the gym). Status: proposal, waiting on the owner's go-ahead on the four decisions at the bottom.
 
 ## 1. What we are selling
 
-A personal trainer in your pocket for people who are new to the gym or coming back from an injury. Its selling points:
+A personal trainer in your pocket for home, the gym or outdoors: weights, calisthenics, cardio and mobility, alone or mixed. It is for people who are new to training or coming back after a break or an injury. Its selling points:
 
-- Real-looking video demos for every exercise, checked for safe form.
+- One plan that fits real life: up to three goals, any mix of ways to train, and home, gym or outdoors by day.
+- A form demo for all 117 exercises: video for many, a clear animation for the rest.
 - A recorded coach voice that counts the tempo and runs the rest timer.
 - Safety built in: a "something hurts" button, joint-friendly limits, and warnings for exercises that load the lower back.
-- Works offline at the gym, on iPhone and Android, without an App Store install.
+- Works offline, on iPhone and Android, without an App Store install.
 
 The brother's plan becomes the first ready-made plan ("Back-friendly beginner, 6 days").
 
@@ -20,6 +21,7 @@ Safety features are never paywalled.
 | | Free | Pro |
 |---|---|---|
 | Ready-made plans | 1 active plan | All plans, switch any time |
+| Plan made from your answers | Yes, any number of days | Yes |
 | Build your own plan | 1 plan, up to 4 days | Unlimited plans and days |
 | Video demos and angle views | All | All |
 | Set logging, rest timer, pain button, safety limits | Yes | Yes |
@@ -53,8 +55,8 @@ iPhone gets one more advantage: because FormPilot is a web app (PWA), payments g
 ## 5. Accounts, profile and planning (to build)
 
 1. **Sign up / log in:** email magic link plus "Sign in with Google". You can use the app without an account; an account is needed for Pro and sync.
-2. **Profile:** name, units (kg or lb), experience level, goal (strength, fat loss, general fitness), days per week, minutes per session, equipment available (full gym, dumbbells only, home), and limitations (lower back, knees, shoulders, neck). Limitations switch on the matching safety warnings and caps, so the brother's back rules become a setting anyone can turn on.
-3. **Onboarding quiz:** 6 questions pick a starting plan from the templates.
+2. **Profile:** name, units (kg or lb), experience level, up to three goals (from muscle and fat loss to stamina, a skill, mobility or a habit), ways to train, places, equipment, training days, minutes per session, focus areas, and limitations (lower back, knees, shoulders, neck, wrists). Limitations switch on the matching safety warnings and caps, so the brother's back rules become a setting anyone can turn on.
+3. **Onboarding quiz:** a few short questions build a plan for that person.
 4. **Plan templates at launch:**
    - Back-friendly beginner, 6 days (the brother's)
    - Full body, 3 days

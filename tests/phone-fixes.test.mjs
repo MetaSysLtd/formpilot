@@ -79,7 +79,7 @@ describe('weight moved', () => {
     const b = boot();
     put(b, { farmers_walk: [{ w: 10, r: 30, e: 2, t: 1 }] });
     let h = b.render('#/progress?ex=farmers_walk');
-    assert.match(h, /Log your first set and each week adds a bar here/);
+    assert.match(h, /Sets a week/);
     assert.match(h, /Sets \(seconds\)/); assert.ok(!h.includes('<th>Volume'));
     put(b, { db_bench_press: [{ w: 10, r: 8, e: 2, t: 2 }] });
     h = b.render('#/progress');
@@ -129,51 +129,53 @@ test('a message stays on the screen it belongs to', async () => {
 });
 
 describe('first run: the plan that matches the answers', () => {
-  const run = (answers) => {
+  const run = ({ days = [1, 3, 5], minutes = 45, limits = ['none'], places = ['gym'], kit = [] }) => {
     const b = boot({ onboarded: false, sessions: {}, created: TODAY, startDate: TODAY });
     const box = {}; box.classList = { add() {} }; box.setAttribute = () => {}; box.querySelector = () => null; box.scrollTo = () => {};
     b.app.modal = (html, mount) => mount({ dataset: {}, querySelector: () => box });
     b.window.FPProfile.onboardingQuiz(() => {});
     const tap = (q, d) => box.onclick({ target: { closest: () => ({ dataset: Object.assign({ q }, d) }) } });
-    tap('next');
-    for (const [k, v] of Object.entries(answers)) if (k !== 'limits') tap('pick', { k, v });
-    (answers.limits || ['none']).forEach((v) => tap('limit', { v }));
-    for (let i = 0; i < 6; i++) tap('next');
+    const pick = (k, list) => list.forEach((v) => tap('pick', { k, v: String(v) }));
+    tap('next'); pick('goals', ['general']); tap('next'); pick('styles', ['weights']); tap('next');
+    pick('places', places); pick('kit', kit); tap('next'); tap('next'); tap('next');
+    pick('trainDays', days.filter((d) => ![1, 3, 5].includes(d))); pick('trainDays', [1, 3, 5].filter((d) => !days.includes(d)));
+    pick('minutes', [minutes]); tap('next');
+    limits.forEach((v) => tap('limit', { v })); tap('next');
     return { b, tap, html: () => String(box.innerHTML) };
   };
   const trainDays = (S) => { const c = S.plans.custom[S.plans.active.slice(7)]; return Object.values(c.days).filter((d) => !d.rest); };
   test('3 days, 45 minutes and a lower back limit start a 3-day plan, not the 6-day one', () => {
-    const r = run({ days: '3', mins: '45', limits: ['back'] });
+    const r = run({ limits: ['back'] });
     assert.match(r.html(), /class="fpo-pname">General fitness, 3 days</);
-    assert.match(r.html(), /3 days a week · About 45 min/);
-    assert.match(r.html(), /data-q="plan" data-v="back_friendly_6">Use Back-friendly beginner, 6 days</);
-    r.tap('sheet', { v: 'why' }); assert.match(r.html(), /because of your lower-back limit/); r.tap('close');
+    assert.match(r.html(), /3 days a week · about \d+ min/); assert.match(r.html(), /Careful with your lower back/);
+    assert.match(r.html(), /because of your lower-back limit/, 'under "Why this plan"');
     r.tap('next');
     const S = r.b.saved();
-    assert.match(S.plans.active, /^custom:/);
-    assert.equal(S.plans.firstChoice, 'tpl:back_friendly_6', 'the ready-made plan stays free');
+    assert.equal(S.plans.active, 'custom:setup');
     const days = trainDays(S);
     assert.equal(days.length, 3);
     for (const d of days) for (const it of d.items) assert.equal(r.b.window.FPProgram.allowed(it.ex, S.profile).ok, true, it.ex);
     // first-run answers never win over an account's own plan at the next sync
-    assert.equal(S.plans._u, 0); assert.equal(S.plans.custom[S.plans.active.slice(7)]._u, 0);
+    assert.equal(S.plans._u, 0); assert.equal(S.plans.custom.setup._u, 0);
     assert.ok(!S._clk || !S._clk['plans.active']);
   });
-  test('the 6-day plan is one tap away, and one tap back', () => {
-    const r = run({ days: '3', mins: '45', limits: ['back'] });
-    r.tap('plan', { v: 'back_friendly_6' });
+  test('a ready-made plan is two taps away, and so is the way back', () => {
+    const r = run({ limits: ['back'] });
+    r.tap('sheet', { v: 'plans' });
+    assert.match(r.html(), /data-q="plan" data-v="back_friendly_6"/);
+    r.tap('plan', { v: 'back_friendly_6' }); r.tap('close');
     assert.match(r.html(), /class="fpo-pname">Back-friendly beginner, 6 days</);
-    assert.match(r.html(), /data-v="fit">Use the plan that fits: 3 days, 45 min</);
-    r.tap('next');
+    assert.match(r.html(), /Train the 3 days you can/);
+    r.tap('plan', { v: 'made' });
+    assert.match(r.html(), /class="fpo-pname">General fitness, 3 days</);
+    r.tap('plan', { v: 'back_friendly_6' }); r.tap('next');
     assert.equal(r.b.saved().plans.active, 'tpl:back_friendly_6');
     assert.deepEqual(Object.keys(r.b.saved().plans.custom), []);
   });
-  test('5 days keeps the ready-made plan; a ready-made plan that matches is used as it is', () => {
-    const five = run({ days: '5', mins: '60', limits: ['back'] });
-    assert.match(five.html(), /class="fpo-pname">Back-friendly beginner, 6 days</);
-    assert.match(five.html(), /data-q="fit">Make one that fits: 5 days, 60 min</);
-    const three = run({ days: '3', mins: '60' });
-    assert.match(three.html(), /class="fpo-pname">Full body, 3 days</);
-    assert.ok(!three.html().includes('fpo-foot two'));
+  test('5 days start a 5-day plan, also for free', () => {
+    const r = run({ days: [1, 2, 3, 4, 5], minutes: 60 });
+    r.tap('next');
+    assert.equal(r.b.saved().plans.active, 'custom:setup');
+    assert.equal(trainDays(r.b.saved()).length, 5);
   });
 });
