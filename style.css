@@ -398,8 +398,10 @@ details > summary::-webkit-details-marker { display: none; }
 [hidden] { display: none !important; }
 
 /* realistic video demos */
-.stage.isvid .svgw { background: #151C21; }
-.stage .svgw video.demo { width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 60%; }
+.stage.isvid .svgw { background: linear-gradient(180deg, #2E3236, #3B3C3F); } /* the tone of the clips' own wall */
+/* the whole person, head to feet: most clips are nearly square, so they stand in the middle with soft side edges */
+.stage.isvid .svgw { display: flex; justify-content: center; }
+.stage .svgw video.demo { width: auto; height: 100%; max-width: 100%; display: block; object-fit: contain; -webkit-mask: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); mask: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
 .stage.isvid .tempo { background: linear-gradient(transparent, rgba(0,0,0,.55)); }
 .ex .thumb img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; display: block; }
 

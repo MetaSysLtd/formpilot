@@ -147,8 +147,8 @@ body.hurt-on .fp-go-set .fp-go-foot, body.hurt-on .fp-exfoot { padding-right: 14
 .fp-go-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .fp-go-stage > svg { width: 100%; height: 100%; display: block; }
 .fp-go-stage > svg.fp-mo { width: 180px; height: 172px; }
-/* the clip takes its own shape (16:9) and melts into the panel at the sides, so no picture edge shows */
-.fp-go-stage video.demo { width: auto; height: 100%; max-width: 100%; aspect-ratio: 16 / 9; object-fit: contain; display: block; -webkit-mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
+/* the clip takes its own shape (16:9 until it is known) and melts into the panel at the sides, so no picture edge shows */
+.fp-go-stage video.demo { width: auto; height: 100%; max-width: 100%; aspect-ratio: auto 16 / 9; object-fit: contain; display: block; -webkit-mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
 .fp-clock { position: absolute; left: 14px; bottom: 14px; padding: 6px 10px; border-radius: var(--radius-pill); background: rgba(15, 20, 24, 0.80); color: #F5F8F9; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .fp-go-meta { margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .fp-go-set-t { font-family: var(--font-head); font-weight: 800; font-size: 28px; letter-spacing: -0.04em; line-height: 1.1; }
@@ -473,3 +473,6 @@ body.fp-gomode #toast, body.fp-exmode #toast { bottom: calc(92px + var(--safe-b)
 }
 /* a one-digit number is still a full finger wide */
 .fp-in { min-width: 56px; }
+/* a filmed demo keeps its height on short phones, so the person is not tiny */
+.stage.isvid .svgw { aspect-ratio: 16 / 10; }
+@media (max-width: 340px) { body.hurt-on #tabs a { font-size: 10px; letter-spacing: -0.02em; } }
