@@ -449,6 +449,12 @@
     return id || (list[0] ? list[0].id : 'back_friendly_6');
   }
 
+  /** The recommended plan when it can carry the word "Recommended": no more days than the person trains, and in a place they have. '' otherwise. */
+  function recommendTag(profile) {
+    const p = sanitize(profile || get()), id = recommend(p), t = templateInfo(id);
+    return t && (t.daysPerWeek || 0) <= p.daysPerWeek && !missingFor(p, t) ? id : '';
+  }
+
   /** Ready-made plans, best fit first; plans that need something the person does not have come last. */
   function rankedTemplates(p, rec) {
     const score = (t) => {
@@ -881,11 +887,11 @@
             : row('code', 'key', 'Use a move code', 'From the old FormPilot address')}</div>
           <button type="button" class="fpo-link" data-q="close">Back</button>`;
       } else if (q.sheet === 'plans') {
-        const p = answers(), r = madePlan(), rec = recommend(p), cur = q.plan || (r ? 'made' : rec);
+        const p = answers(), r = madePlan(), rec = recommend(p), tag = recommendTag(p), cur = q.plan || (r ? 'made' : rec);
         const row = (v, name, meta) => `<button type="button" class="fpo-card row slim${v === cur ? ' on' : ''}" role="radio" aria-checked="${v === cur}" data-q="plan" data-v="${esc(v)}"><span class="fpo-lb">${esc(name)}<small>${esc(meta)}</small></span>${tick(v === cur)}</button>`;
         inner = `<h2 id="fpo-sheet-t" tabindex="-1">Pick a plan</h2><p class="fpo-sheet-p">${esc(r ? 'Yours was made from your answers. These ready-made plans are the closest, best fit first.' : recommendWhy(p, rec))}</p>
           <div class="fpo-list" role="radiogroup" aria-labelledby="fpo-sheet-t">${r ? row('made', r.name || 'My plan', 'Made from your answers') : ''}${rankedTemplates(p, rec).map((t) =>
-            row(t.id, t.name, [t.daysPerWeek ? `${t.daysPerWeek} days` : '', missingFor(p, t) || templateNeeds(t), t.id === rec ? 'Recommended' : ''].filter(Boolean).join(' · '))).join('')}</div>
+            row(t.id, t.name, [t.daysPerWeek ? `${t.daysPerWeek} days` : '', missingFor(p, t) || templateNeeds(t), t.id === tag ? 'Recommended' : ''].filter(Boolean).join(' · '))).join('')}</div>
           <p class="fpo-fine">Free includes one ready-made plan. You can build your own later in Plans.</p>
           <div class="fpo-sfoot"><button type="button" class="fpo-cta" data-q="close">Done</button></div>`;
       } else if (q.sheet === 'start') {
@@ -1562,7 +1568,7 @@
 
   window.FPProfile = {
     get, set, limits, units, fmtW, fromKg, toKg, capsActive,
-    recommend, recommendWhy, templateInfo,
+    recommend, recommendTag, recommendWhy, templateInfo,
     normalize, answersHtml, mountAnswers,
     onboardingQuiz, opensBeforeSetup, ensureProfileForExisting, maybeHomeSheet,
     viewProfile, mountProfile,

@@ -1059,7 +1059,7 @@
     if (!st || typeof st !== 'object') return '';
     const rows = [];
     const tw = st.thisWeek || {};
-    if (num(tw.done) !== null && num(tw.planned) !== null) rows.push(['Sessions this week', `${tw.done} of ${tw.planned}`]);
+    if (num(tw.done) !== null && num(tw.planned) !== null) rows.push(['Sessions, last 7 days', `${tw.done} of ${tw.planned}`]);
     const pct = num(st.volumeChangePct);
     if (pct !== null) rows.push(['Training volume', st.volumeTrend === 'up' ? `Up ${Math.abs(pct)}% on last week` : st.volumeTrend === 'down' ? `Down ${Math.abs(pct)}% on last week` : 'About the same as last week']);
     const best = arr(st.bestSets).filter((b) => b && X()[b.ex] && num(b.kg) !== null).slice(0, 3);

@@ -357,3 +357,138 @@ describe('review fixes: urgent signs, import, odd numbers, rest timer', () => {
     assert.equal(late.timerOn(), false); assert.equal(late.store.has('formpilot.rest'), false);
   });
 });
+
+describe('cardio that outlives the app being closed, and the slim timer', () => {
+  const cardio = (now, more) => {
+    const b = boot(Object.assign({ state: brother({ [MON]: day(1, {}) }), now }, more));
+    b.window.FP.days[1].items = [{ ex: 'low_impact_circuit', minutes: 15 }];
+    return b;
+  };
+  const sheet = (b) => String(b.el('#sheet').innerHTML);
+  const reopen = (b, secs) => {
+    const again = boot({ store: b.store, now: b.clock.now + secs * 1000 });
+    again.window.FP.days[1].items = [{ ex: 'low_impact_circuit', minutes: 15 }];
+    return again;
+  };
+  const started = () => { const b = cardio(at(MON, '10:00')); b.render('#/go/0'); b.app.guided.timer(); return b; };
+  test('reopened in the middle: the right phase, the right time left, and it logs the whole session at the end', () => {
+    const b = started(); b.run(130);
+    const again = reopen(b, 95);
+    assert.ok(again.timerOn());
+    assert.match(sheet(again), /Low-impact cardio rounds/); assert.match(sheet(again), /11:15/);
+    assert.match(again.render('#/'), /Continue workout/); assert.doesNotMatch(again.render('#/'), /Start workout/);
+    again.render('#/go/0');
+    assert.match(sheet(again), /Round 2 of 11[\s\S]*11:15 left in total/);
+    again.run(676);
+    assert.equal(again.timerOn(), false);
+    assert.equal(again.saved().sessions[MON].sets.low_impact_circuit[0].r, 15);
+  });
+  test('over while the app was closed: it asks, and logs only on yes', () => {
+    const b = started(); b.run(60);
+    const again = reopen(b, 3600);
+    assert.equal(again.timerOn(), false); assert.match(again.modal(), /Log 15 min/);
+    assert.ok(!(again.saved().sessions[MON].sets.low_impact_circuit || []).length);
+    again.el('#modal').querySelector('[data-x=yes]').onclick();
+    assert.equal(again.saved().sessions[MON].sets.low_impact_circuit[0].r, 15);
+    assert.equal(again.store.has('formpilot.rest'), false);
+  });
+  test('the next day, or after a pain stop, nothing comes back', () => {
+    const b = started(); b.run(60);
+    const next = reopen(b, 86400);
+    assert.equal(next.timerOn(), false); assert.equal(next.modal(), '');
+    const c = started(); c.run(120); c.tapHurt('back', 'sharp');
+    const after = reopen(c, 5);
+    assert.equal(after.timerOn(), false); assert.equal(after.modal(), '');
+    assert.equal(after.saved().sessions[MON].sets.low_impact_circuit[0].r, 2, 'the minutes done before the pain are kept');
+  });
+  test('on Today the timer is a slim bar with one button, on the set screen it is the big one again', () => {
+    const b = started(); b.run(20);
+    b.render('#/'); assert.match(sheet(b), /fp-slimbtn/); assert.doesNotMatch(sheet(b), /data-t="skip"/);
+    b.render('#/plan'); assert.match(sheet(b), /fp-slimbtn/);
+    b.render('#/go/0'); assert.match(sheet(b), /data-t="skip"/); assert.ok(b.timerOn());
+  });
+  test('finishing the workout from another screen logs the cardio still running', () => {
+    const b = started(); b.run(300); b.render('#/');
+    b.app.guided.finish();
+    assert.equal(b.timerOn(), false); assert.equal(b.saved().sessions[MON].sets.low_impact_circuit[0].r, 5);
+  });
+  test('a skipped warm-up is not asked again the same day, and is the next day', () => {
+    const b = cardio(at(MON, '10:00')); b.app.guided.warmDone();
+    assert.equal(JSON.parse(b.store.get('formpilot.steps')).warm, true);
+    const same = reopen(b, 60); assert.match(same.render('#/go'), /fp-go-set/);
+    const later = boot({ store: b.store, now: at(NEXT_MON, '10:00') });
+    assert.doesNotMatch(later.render('#/go'), /fp-go-set/);
+  });
+});
+
+describe('pounds, recommendations and the attendance grid', () => {
+  const lb = (sessions, more) => boot({ state: brother(sessions, Object.assign({ profile: { units: 'lb', level: 'new', goal: 'general', daysPerWeek: 3, minutes: 45, equipment: 'gym', limits: { back: true } } }, more)), now: at(MON, '10:00') });
+  const pounds = (b, kg) => b.window.FPProfile.fromKg(kg);
+  test('suggested weights exist in lb and never pass the safety cap', () => {
+    const b = lb({}), X = b.window.FP.exercises;
+    for (const id of Object.keys(X)) {
+      if (!b.app.usesWeight(id)) continue;
+      const w = b.app.prefill(id, 0, null).w; if (!w) continue;
+      assert.equal((pounds(b, w) * 10) % 25, 0, `${id}: ${pounds(b, w)} lb`);
+      const cap = X[id].cap && b.app.S().settings.caps[X[id].cap];
+      if (typeof cap === 'number') assert.ok(w <= cap + 1e-6, `${id}: ${w} kg over the ${cap} kg cap`);
+    }
+  });
+  test('+ and - land on the next real weight; a weight typed in lb comes back as typed', () => {
+    const b = lb({ '2026-12-07': day(1, { db_curl: [set(9.979, 10)] }) });
+    assert.equal(pounds(b, b.app.prefill('db_curl', 0, null).w), 22);
+    b.window.FP.days[1].items = [{ ex: 'db_curl' }]; b.render('#/go/0');
+    const step = (from, d) => { b.app.guided.set('w', from); b.app.guided.step('w', d); return b.app.guided.state().w; };
+    const s = step(0, 1);
+    assert.ok(s === 2.5 || s === 5); assert.equal(step(13, 1), 15); assert.equal(step(13, -1), s === 5 ? 10 : 12.5); assert.equal(step(15, 1), 15 + s);
+  });
+  test('kilos stay exactly as they were', () => {
+    const b = boot({ state: brother({ '2026-12-07': day(1, { db_curl: [set(7, 10)] }) }), now: at(MON, '10:00') });
+    assert.equal(b.app.prefill('db_curl', 0, null).w, 7);
+  });
+  test('"Recommended" never means more days than the person trains, or a place they do not have', () => {
+    const P = boot({ state: brother({}), now: at(MON, '10:00') }).window.FPProfile;
+    const p = (o) => Object.assign({ level: 'new', goals: ['general'], styles: ['weights'], places: ['gym'], kit: [], trainDays: [1, 3, 5], minutes: 60, limits: {} }, o);
+    assert.equal(P.recommendTag(p({ limits: { back: true } })), '', 'six gym days for somebody with three');
+    assert.equal(P.recommendTag(p({ limits: { back: true }, trainDays: [1, 2, 3, 4, 5, 6] })), 'back_friendly_6');
+    assert.equal(P.recommendTag(p({})), 'full_body_3');
+  });
+  test('days before the first day are blank, days to come are outlined', () => {
+    const b = boot({ state: brother({}, { created: '2026-12-16', startDate: '2026-12-14' }), now: at('2026-12-16', '10:00') });
+    const cells = [...b.render('#/progress').matchAll(/<i class="([a-z0-9]*)" title="([\d-]+)">/g)].reduce((o, m) => { o[m[2]] = m[1]; return o; }, {});
+    assert.equal(cells['2026-12-07'], 'off'); assert.equal(cells['2026-12-15'], 'off');
+    assert.equal(cells['2026-12-16'], 'todo'); assert.equal(cells['2026-12-20'], 'rest');
+    const old = boot({ state: brother({}), now: at('2026-12-16', '10:00') });
+    assert.match(old.render('#/progress'), /<i class="" title="2026-12-15">/, 'a training day nobody logged still shows');
+  });
+});
+
+test('"Hurts to walk": rest and stretching first, a doctor line, and movement only folded away', () => {
+  const b = boot({ state: brother({ [MON]: day(1, {}, { mode: 'light', soreness: 5, checks: {} }) }), now: at(MON, '10:00') });
+  for (const hash of ['#/', '#/extras']) {
+    const h = b.render(hash);
+    assert.match(h, /see a doctor/); assert.doesNotMatch(h, /steps<\/button>/);
+    assert.ok(h.indexOf('data-cardio') > h.indexOf('Walking feels comfortable again?'), hash);
+  }
+  assert.match(b.render('#/'), /class="fp-start" href="#\/extras"/);
+});
+
+test('plan builder: the reason a plan was not saved is in the bar with the button, and takes the focus', () => {
+  const heard = {}, focused = [], root = { innerHTML: '', dataset: {}, contains: () => true, addEventListener: (t, f) => { (heard[t] = heard[t] || []).push(f); }, querySelector: (s) => ({ focus: () => focused.push(s), scrollIntoView() { focused.push('scroll ' + s); } }) };
+  const S = { onboarded: true, sessions: {}, settings: {}, profile: { units: 'kg' } };
+  const w = {
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} }, location: { hash: '#/plans/new' }, addEventListener() {},
+    document: { getElementById: (id) => (id === 'fpp-b' ? root : null), querySelector: () => null, addEventListener() {} },
+    FPApp: { S: () => S, save() {}, route() {}, toast() {} }, FPAccount: { isPro: () => true }, console, setTimeout, clearTimeout,
+  };
+  w.window = w; vm.createContext(w);
+  for (const f of ['data.js', 'templates.js', 'profile.js', 'plans.js']) SRC[f].runInContext(w);
+  root.innerHTML = w.FPPlans.viewBuilder('new'); w.FPPlans.mountBuilder('new');
+  const tap = (d) => { const b = { dataset: d, disabled: false, closest: () => b }; heard.click.forEach((f) => f({ target: b })); };
+  const bar = () => root.innerHTML.slice(root.innerHTML.lastIndexOf('fpp-savebar'));
+  tap({ a: 'save' });
+  assert.match(bar(), /role="alert"[^>]*>Pick at least one training day\./); assert.ok(focused.includes('#fpp-err'));
+  tap({ a: 'toggle', d: '1' }); assert.doesNotMatch(bar(), /role="alert"/);
+  tap({ a: 'save' });
+  assert.match(bar(), /role="alert"[^>]*>Add at least one exercise to Monday, or make it a rest day\./); assert.ok(focused.includes('scroll .fpp-tabs'));
+});

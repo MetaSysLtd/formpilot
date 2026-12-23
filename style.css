@@ -295,7 +295,6 @@ body.sheet-open #hurt { display: none; }
 
 /* sheet & modal */
 #sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--sheet); border: 0; border-radius: 34px 34px 0 0; padding: 24px 20px calc(18px + var(--safe-b)); box-shadow: var(--rim), var(--shadow-3); -webkit-backdrop-filter: blur(28px) saturate(170%); backdrop-filter: blur(28px) saturate(170%); animation: up .38s var(--ease); max-width: 640px; margin: 0 auto; max-height: 96vh; overflow: auto; }
-#sheet::before { content: ""; position: absolute; top: 8px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 9px; background: var(--line2); }
 @keyframes up { from { transform: translateY(100%); } }
 #modal { position: fixed; inset: 0; z-index: 50; background: var(--scrim); display: flex; align-items: flex-end; justify-content: center; padding: calc(12px + var(--safe-t)) 10px calc(10px + var(--safe-b)); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 #modal .box { background: var(--glass-solid); border: 0; border-radius: 30px; padding: 24px 20px 20px; width: 100%; max-width: 520px; max-height: 100%; overflow: auto; overscroll-behavior: contain; animation: up .38s var(--ease); box-shadow: var(--rim), var(--shadow-2); }
@@ -342,7 +341,10 @@ body.sheet-open #hurt { display: none; }
 .heat.cal i { aspect-ratio: 1.5; border-radius: 10px; }
 .fp-hd { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 6px; text-align: center; font-size: 12px; font-weight: 600; color: var(--mute); }
 .heat i.l2 { background: var(--acc); }
-.heat i.rest { background: transparent; border: 1px dashed var(--line2); }
+.heat i.rest { background: transparent; border: 1px dashed var(--dash); }
+.heat i.todo { background: transparent; border: 1.5px solid color-mix(in srgb, var(--acc) 55%, transparent); }
+.heat i.off { opacity: .3; }
+.heat { --dash: color-mix(in srgb, var(--mute) 55%, transparent); }
 .chart svg { width: 100%; height: auto; display: block; }
 .fp-charts { margin-top: 12px; display: grid; gap: 12px 20px; }
 @media (min-width: 612px) { .fp-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -1072,3 +1074,7 @@ body.fp-build .fpp-savebar { bottom: calc(10px + var(--safe-b)); }
 body.fp-build #app .top { position: static; }
 .fpp-freenote a { display: inline-block; min-width: 46px; text-align: center; padding: 14px 8px; margin: -14px -10px -14px -11px; }
 .fpai-ex { display: inline-block; padding: 12px 0; margin: -12px 0; }
+/* why the plan was not saved: a full row in the bar, above the buttons */
+.fpp-savebar.has-err { flex-wrap: wrap; border-radius: 28px; }
+.fpp-saveerr { flex: 1 0 100%; padding: 8px 12px 4px; font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--text); outline: none; }
+.fpp-saveerr::before { content: ""; display: inline-block; width: 18px; height: 18px; margin-right: 8px; vertical-align: -3px; background: var(--bad); -webkit-mask: var(--i-hurt) center / contain no-repeat; mask: var(--i-hurt) center / contain no-repeat; }

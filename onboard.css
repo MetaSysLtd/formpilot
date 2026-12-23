@@ -244,9 +244,9 @@
 .fpo-chip { min-height: 44px; padding: 0 16px; border: 1px solid var(--line2); border-radius: var(--radius-pill); background: var(--card); color: var(--text); font-size: 15px; font-weight: 600; }
 .fpo-chip.on { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); background: linear-gradient(var(--fpo-on), var(--fpo-on)), var(--card); color: var(--acc); }
 .fpo-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-.fpo-day { min-height: 60px; padding: 0; border: 1px solid var(--fpo-edge); border-radius: var(--radius-md); background: var(--card); color: var(--text); font-family: var(--font-head) !important; font-weight: 700; font-size: 14px; letter-spacing: -0.02em; }
+.fpo-day { min-height: 60px; min-width: 0; padding: 0; border: 1px solid var(--fpo-edge); border-radius: var(--radius-md); background: var(--card); color: var(--text); font-family: var(--font-head) !important; font-weight: 700; font-size: 14px; letter-spacing: -0.02em; }
 .fpo-day.on { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); background: linear-gradient(var(--fpo-on), var(--fpo-on)), var(--card); color: var(--acc); }
-@media (min-width: 351px) and (max-width: 430px) { .fpo-days { margin: 0 -14px; gap: 4px; } }
+@media (min-width: 351px) and (max-width: 430px) { .fpo-days { gap: 2px; } }
 .fpo-nums.five { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 @media (max-width: 350px) { .fpo-days { grid-template-columns: repeat(4, minmax(0, 1fr)); } .fpo-day { min-height: 48px; } }
 
@@ -279,11 +279,11 @@
 .fpn-l { font-size: var(--fs-note); font-weight: 500; color: var(--mute); margin: 0 0 8px; }
 .fpn .fpf-chips { margin-top: 0; }
 .fpn-days { display: grid !important; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px !important; }
-.fpn-days .fpf-chip { padding: 0; min-width: 0; font-size: 13px; }
-@media (min-width: 351px) and (max-width: 430px) { .fpn-days { margin: 0 -15px; gap: 2px !important; } }
+.fpn-days .fpf-chip { padding: 0; min-width: 0; font-size: 14px; }
+/* inside a card seven 44 px chips do not fit on a phone: Monday to Thursday, then the rest */
+@media (max-width: 430px) { .fpn-days { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px !important; } }
 .fpn-own input { width: 100%; min-width: 0; box-sizing: border-box; }
 .fpn input[type=date] { min-height: 48px; border-radius: var(--radius-md); border: 1px solid var(--line2); background: var(--field); color: var(--text); font-family: inherit; font-size: 16px; padding: 0 12px; -webkit-appearance: none; appearance: none; color-scheme: light dark; }
 @media (max-width: 430px) { .fpn-own { grid-template-columns: 1fr; gap: 0; } }
-@media (max-width: 350px) { .fpn-days { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .fpn-update { position: sticky; bottom: calc(88px + var(--safe-b)); z-index: 19; margin-top: 16px; padding: 8px; border-radius: 34px; background: var(--glass); box-shadow: var(--rim), var(--shadow-2); -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .fpn-update { background: var(--glass-solid); } }

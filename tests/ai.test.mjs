@@ -1006,7 +1006,7 @@ describe('computeReview (6.2, 6.3)', () => {
     const { stats, candidates } = computeReview(input);
     assert.equal(
       templatedSummary(input, stats, candidates),
-      'You trained 3 of 3 planned days this week. Your training volume is about the same as last week. New best: Barbell row 55 kg x 7. Tap a suggestion below to use it.',
+      'You trained 3 of 3 planned days in the last 7 days. Your training volume is about the same as last week. New best: Barbell row 55 kg x 7. Tap a suggestion below to use it.',
     );
     const empty = reviewInput({ today: T, week: 3, ex: EX, plan: [], sessions: [{ date: day(30), done: true, sets: { bench: [[60, 10]] } }] });
     const r = computeReview(empty);
@@ -1042,7 +1042,7 @@ describe('POST review', () => {
     assert.equal(r.status, 200);
     assert.equal(r.body.ai, true);
     assert.equal(r.body.reason, null);
-    assert.equal(r.body.summary, 'You trained 3 of 3 planned days this week.');
+    assert.equal(r.body.summary, 'You trained 3 of 3 planned days in the last 7 days.');
     assert.deepEqual(r.body.picks, ['c1']);
     assert.equal(r.body.candidates.length, 3);
     assert.equal(r.body.stats.thisWeek.planned, 3);
@@ -1054,7 +1054,7 @@ describe('POST review', () => {
     assert.equal(r.body.ai, false);
     assert.equal(r.body.reason, 'too_soon');
     assert.deepEqual(r.body.picks, ['c1', 'c2']);
-    assert.ok(r.body.summary.startsWith('You trained 3 of 3 planned days this week.'));
+    assert.ok(r.body.summary.startsWith('You trained 3 of 3 planned days in the last 7 days.'));
     assert.ok(r.body.nextAutoAt);
 
     r = await post(u.cookie, { op: 'review', refresh: true, input: reviewFixture() });

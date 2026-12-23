@@ -18,6 +18,9 @@
 .fp-mo-t { fill: var(--mo-acc); font-family: var(--font-body); font-size: 12px; font-weight: 600; }
 
 .stage .svgw { aspect-ratio: 16 / 10; }
+/* the demo stage is dark in both themes, like the panel of the guided set: the figure and its labels read best there */
+.stage { background: linear-gradient(180deg, #2E3236, #3B3C3F);
+  --fig: #7cf5c4; --fig2: #3f7d68; --eq: #3B4E58; --metal: #c8d0dc; --bg: #18252C; --text: #F5F8F9; --mute: #A6AFB5; --line: rgba(255, 255, 255, 0.07); --line2: rgba(255, 255, 255, 0.14); color: #F5F8F9; }
 
 /* shared pieces */
 .fp-label { font-family: var(--font-body); font-size: var(--fs-small); font-weight: 600; color: var(--mute); line-height: 1.4; }
@@ -144,8 +147,9 @@ body.hurt-on .fp-go-set .fp-go-foot, body.hurt-on .fp-exfoot { padding-right: 14
 .fp-go-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .fp-go-stage > svg { width: 100%; height: 100%; display: block; }
 .fp-go-stage > svg.fp-mo { width: 180px; height: 172px; }
-.fp-go-stage video.demo { width: 100%; height: 100%; object-fit: contain; display: block; }
-.fp-clock { position: absolute; left: 14px; bottom: 14px; padding: 6px 10px; border-radius: var(--radius-pill); background: rgba(0, 0, 0, 0.45); color: #F5F8F9; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* the clip takes its own shape (16:9) and melts into the panel at the sides, so no picture edge shows */
+.fp-go-stage video.demo { width: auto; height: 100%; max-width: 100%; aspect-ratio: 16 / 9; object-fit: contain; display: block; -webkit-mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
+.fp-clock { position: absolute; left: 14px; bottom: 14px; padding: 6px 10px; border-radius: var(--radius-pill); background: rgba(15, 20, 24, 0.80); color: #F5F8F9; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .fp-go-meta { margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .fp-go-set-t { font-family: var(--font-head); font-weight: 800; font-size: 28px; letter-spacing: -0.04em; line-height: 1.1; }
 .fp-go-exn { appearance: none; background: none; border: 0; padding: 0; min-height: 44px; font: inherit; font-size: var(--fs-small); color: var(--mute); cursor: pointer; white-space: nowrap; }
@@ -187,6 +191,7 @@ body.hurt-on .fp-go-set .fp-go-foot, body.hurt-on .fp-exfoot { padding-right: 14
   .stage .svgw { aspect-ratio: 16 / 8.6; }
 }
 .fp-go-done { margin-top: 18px; }
+.fp-go-done .fp-num { width: 52px; white-space: nowrap; }
 /* check-in before the first set */
 .fp-go-check .fp-h1 { margin-top: 28px; margin-bottom: 20px; }
 .fp-go-check .fp-pills { flex-direction: column; }
@@ -219,6 +224,23 @@ body.hurt-on .fp-go-set .fp-go-foot, body.hurt-on .fp-exfoot { padding-right: 14
 .fp-tbtns .btn { flex: 1; min-height: 54px; padding: 0 8px; font-size: 16px; white-space: nowrap; }
 .fp-tbtns .btn.pri { flex: 1.4; }
 
+/* the same timer on another screen: a slim bar above the tabs (or above that screen's own button) */
+#sheet.fp-slim { left: 12px; right: 12px; bottom: calc(86px + var(--safe-b)); z-index: 22; max-width: 600px; padding: 0; border-radius: 26px; background: var(--glass-solid); box-shadow: var(--rim), var(--shadow-2); overflow: hidden; }
+.fp-slimbtn { width: 100%; min-height: 56px; padding: 8px 14px 8px 18px; display: flex; align-items: center; gap: 12px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
+.fp-slimbtn:active { background: var(--well); }
+.fp-slimbtn:focus-visible { outline: 2px solid var(--acc); outline-offset: -4px; border-radius: 24px; }
+.fp-slimbtn .grow { min-width: 0; display: flex; flex-direction: column; }
+.fp-slimbtn .grow b { font-size: 15px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-slimbtn small { font-size: var(--fs-note); color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-slim-t { font-family: var(--font-head); font-size: 22px; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.fp-slim-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--acc); animation: fp-slim 1.6s ease-in-out infinite; }
+@keyframes fp-slim { 50% { opacity: .35; } }
+body.timer-slim #app { padding-bottom: 72px; }
+body.timer-slim .fpn-update { bottom: calc(152px + var(--safe-b)); }
+body.timer-slim.fp-build .fpp-savebar { bottom: calc(76px + var(--safe-b)); }
+body.timer-slim.fp-build #sheet.fp-slim { bottom: calc(10px + var(--safe-b)); }
+body.timer-slim.fp-gomode #sheet.fp-slim, body.timer-slim.fp-exmode #sheet.fp-slim { bottom: calc(92px + var(--safe-b)); }
+
 /* ---------- exercise screen (Dark_09 in the round 2 look) ---------- */
 .fp-extop { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; margin: 10px 0 12px; }
 .fp-extitle { flex: 1; min-width: 0; margin: 0; text-align: center; font-family: var(--font-head); font-size: 18px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
@@ -226,15 +248,19 @@ body.hurt-on .fp-go-set .fp-go-foot, body.hurt-on .fp-exfoot { padding-right: 14
 .fp-pos { width: 44px; flex: none; text-align: right; font-size: var(--fs-small); color: var(--mute); white-space: nowrap; }
 .fp-extop + .warncard { margin-top: 0; }
 .stage .ctrls { top: 12px; left: 12px; right: 12px; align-items: flex-start; }
-.fp-tchip { display: inline-flex; align-items: baseline; gap: 8px; padding: 6px 12px; border-radius: var(--radius-pill); background: rgba(15, 20, 24, 0.55); color: #6BE0D0; font-family: var(--font-head); font-size: 13px; font-weight: 700; letter-spacing: 0.02em; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.fp-tchip { display: inline-flex; align-items: baseline; gap: 8px; padding: 6px 12px; border-radius: var(--radius-pill); background: rgba(15, 20, 24, 0.86); color: #6BE0D0; font-family: var(--font-head); font-size: 13px; font-weight: 700; letter-spacing: 0.02em; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .fp-tchip #tcount { font-variant-numeric: tabular-nums; }
 .fp-tchip:has(#tlabel:empty) { visibility: hidden; }
 .fp-ctl { display: flex; gap: 6px; }
-.fp-ctl button { min-width: 44px; height: 44px; padding: 0 10px; border-radius: var(--radius-pill); border: 0; background: rgba(15, 20, 24, 0.50); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22); color: #F5F8F9; font: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.fp-ctl button { min-width: 44px; height: 44px; padding: 0 10px; border-radius: var(--radius-pill); border: 0; background: rgba(15, 20, 24, 0.80); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22); color: #F5F8F9; font: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .fp-ctl button.on { color: #6BE0D0; box-shadow: inset 0 0 0 1.5px #4AD6C4; }
 .fp-ctl .ico { width: 18px; height: 18px; }
 .fp-playbtn { position: absolute; right: 14px; bottom: 14px; width: 48px; height: 48px; border-radius: var(--radius-pill); border: 0; background: rgba(245, 248, 249, 0.92); color: #0F1418; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: var(--shadow-1); }
 .fp-playbtn .ico { width: 18px; height: 18px; }
+/* the words of a drawing, under the figure and beside the play button */
+.fp-caps { position: absolute; left: 14px; right: 72px; bottom: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; pointer-events: none; }
+.fp-caps span { padding: 4px 10px; border-radius: 12px; background: rgba(15, 20, 24, 0.86); color: #F5F8F9; font-size: 12px; font-weight: 600; line-height: 1.25; text-align: center; }
+.fp-caps span::first-letter { text-transform: uppercase; }
 .stage .tbar { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; gap: 2px; }
 .stage .tbar div { height: 3px; border-radius: 0; }
 .stage.isvid .tbar div { background: rgba(255, 255, 255, 0.18); }
@@ -376,7 +402,7 @@ body.fp-exmode .fp-exlog + .fp-exfoot, body.fp-exmode .fp-more + .fp-exfoot { ma
 .fp-chip .ico { width: 15px; height: 15px; color: var(--acc); }
 .fp-chip:active { transform: scale(.95); }
 .fp-chip:focus-visible, .fp-formbtn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
-.fp-formbtn { position: absolute; right: 12px; bottom: 12px; min-height: 44px; padding: 0 15px 0 12px; display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: var(--radius-pill); font: inherit; font-size: 14px; font-weight: 600; color: #F5F8F9; background: rgba(15, 20, 24, 0.55); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); cursor: pointer; }
+.fp-formbtn { position: absolute; right: 8px; top: 8px; min-height: 44px; padding: 0 13px 0 10px; display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: var(--radius-pill); font: inherit; font-size: 14px; font-weight: 600; color: #F5F8F9; background: rgba(15, 20, 24, 0.80); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); cursor: pointer; }
 .fp-formbtn .ico { width: 18px; height: 18px; }
 #modal .fp-cues + h3 { margin-top: 18px; }
 #modal .fp-cues ~ h3 + p { margin-top: 4px; }

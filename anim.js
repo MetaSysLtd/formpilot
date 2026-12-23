@@ -350,7 +350,6 @@
         const d = ang(from, J.head);
         const end = add(J.head, d, 16), start = g.from === 'ankle' ? from : add(J.hip, d, -6);
         s += `<line class="gspine" x1="${f1(start[0])}" y1="${f1(start[1])}" x2="${f1(end[0])}" y2="${f1(end[1])}"/>`;
-        if (g.label && !view.quietLabels) s += pill(end[0], end[1] - 12, g.label, 'ok');
       } else if (g.t === 'angle' || g.t === 'fangle') {
         let a, j, b;
         if (g.t === 'fangle') {
@@ -365,16 +364,17 @@
         s += pill(A2.label[0], A2.label[1], Math.round(v) + '°', ok && g.target !== undefined ? 'ok' : 'warn');
       } else if (g.t === 'line') {
         s += `<line class="gline" x1="${g.a[0]}" y1="${g.a[1]}" x2="${g.b[0]}" y2="${g.b[1]}"/>`;
-        if (g.label && !view.quietLabels) s += pill((g.a[0] + g.b[0]) / 2, Math.min(g.a[1], g.b[1]) - 10, g.label, 'info');
       } else if (g.t === 'path' && pathPts && pathPts[g.j]) {
         s += `<polyline class="gpath" points="${pathPts[g.j].map(P).join(' ')}"/>`;
-      } else if (g.t === 'text' && !view.quietLabels) {
-        s += pill(VB.x + VB.w / 2, VB.y + VB.h * 0.2, g.label, 'info');
       }
     });
     return s;
   }
 
+  /** What the picture says in words ("back long and flat"), for the caption under the figure. */
+  function captions(view) {
+    return (view.guides || []).filter((g) => g.label && (g.t === 'spine' || g.t === 'line' || g.t === 'text')).map((g) => String(g.label).replace(/\s*\u2014\s*/g, ', '));
+  }
   function guideLabels(view) {
     return (view.guides || []).filter((g) => g.label && (g.t === 'angle' || g.t === 'fangle' || g.t === 'path')).map((g) => g.label);
   }
@@ -407,6 +407,9 @@
         for (let i = 0; i <= n; i++) { const pose = mix(view.frames[0], view.frames[1], i / n); pts.push(J(pose)[g.j]); }
         this.paths[g.j] = pts;
       });
+      // the words that belong to the picture stand under the feet (the screen draws them, see captions()): keep room there
+      const words = this.mini || this.opts.quiet ? 0 : captions(view).join('').length;
+      this.capH = words ? (words > 38 ? 62 : 36) : 0;
       // auto-fit: frame the body across all poses
       const pts = [];
       const samples = view.cycle ? [0, 0.25, 0.5, 0.75].map((t) => poseAt(view, this.tl, t * this.tl.total).pose) : view.frames;
@@ -418,7 +421,7 @@
       if (w / h < AR) { const nw = h * AR; x0 -= (nw - w) / 2; w = nw; } else { const nh = w / AR; y0 -= (nh - h) / 2 + 0; h = nh; if (y0 + h < 254) y0 = 254 - h; }
       if (w < 170) { const sc = 170 / w; const cx = x0 + w / 2, by = y0 + h; w = 170; h = h * sc; x0 = cx - w / 2; y0 = by - h; }
       if (w > 300) { x0 = 0; y0 = 0; w = 300; h = 260; }
-      this.vb = this.mini ? { x: x0 + w * 0.04, y: y0, w: w * 0.92, h } : { x: x0, y: y0, w, h };
+      this.vb = this.mini ? { x: x0 + w * 0.04, y: y0, w: w * 0.92, h } : { x: x0, y: y0, w, h: h + this.capH };
       el.innerHTML = '';
       if (this.mini && near) { el.fpAnim = this; this.off = true; near.observe(el); }
       live.add(this);
@@ -441,7 +444,7 @@
       s += props(this.view.scene || [], J, this.front, 'front');
       s += `<g filter="url(#glow)">${hotZones(J, this.view.hot || [], this.front, pulse)}</g>`;
       VB = this.vb;
-      if (!this.mini) s += guides(this.opts.quiet ? Object.assign({}, this.view, { quietLabels: true }) : this.view, J, this.front, this.paths);
+      if (!this.mini) s += guides(this.view, J, this.front, this.paths);
       const v = this.vb;
       this.el.innerHTML = `<svg viewBox="${f1(v.x)} ${f1(v.y)} ${f1(v.w)} ${f1(v.h)}" preserveAspectRatio="xMidYMid meet">${s}</svg>`;
       if (st.stepIdx !== this.lastStep) { this.lastStep = st.stepIdx; if (this.onStep) this.onStep(st.step, this.tl.steps, st.stepIdx); }
@@ -449,5 +452,5 @@
     }
   }
 
-  window.FPAnim = { Animator, guideLabels, buildTimeline };
+  window.FPAnim = { Animator, guideLabels, captions, buildTimeline };
 })();

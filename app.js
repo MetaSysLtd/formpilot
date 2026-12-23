@@ -71,6 +71,18 @@
   const fromKg = (kg) => { const v = tryMod('FPProfile', (P) => P.fromKg(kg), undefined); return v === undefined ? (kg == null || kg === '' ? null : Math.round(Number(kg) * 10) / 10) : v; };
   const fmtW = (kg, opt) => { const v = tryMod('FPProfile', (P) => P.fmtW(kg, opt), undefined); if (v !== undefined) return v; const n = fromKg(kg); return n === null ? '' : opt && opt.unit === false ? String(n) : n + ' kg'; };
   const toKg = (v) => { const r = tryMod('FPProfile', (P) => P.toKg(v), undefined); if (r !== undefined) return r; const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
+  // Pounds: dumbbells and plates come in steps of 2.5 or 5 lb, so weights the app suggests land on one. Only for lb users.
+  const LB = 2.20462, lbStep = (ex) => Math.max(2.5, Math.round(((ex.inc || 1) * LB) / 2.5) * 2.5);
+  /** A suggested weight (kg) moved to a weight that exists in lb. down: never up. cap (kg): never above it. */
+  function realWeight(ex, kg, cap, down) {
+    if (units() !== 'lb' || !(kg > 0)) return kg;
+    const st = lbStep(ex), n = (kg * LB) / st;
+    let v = Math.max(st, (down ? Math.floor(n + 1e-3) : Math.round(n)) * st);
+    if (cap !== null && cap !== undefined) while (v > 0 && (toKg(v) || 0) > cap + 1e-6) v -= st;
+    return v > 0 ? toKg(v) : kg;
+  }
+  // a weight typed in lb comes back as typed: only one that was logged in kg is moved to a real lb weight
+  const typedLb = (kg) => { const v = kg * LB; return Math.abs(v - Math.round(v * 2) / 2) < 0.01; };
   const wv = (kg) => (units() === 'lb' ? kg * 2.20462 : kg); // a kg total (volume) in display units
   const adSlot = (placement) => tryMod('FPAds', (A) => A.slot(placement), '') || '';
   const migrateBanner = () => tryMod('FPAccount', (A) => A.maybeMigrateBanner(), '') || '';
@@ -93,7 +105,7 @@
   }
   // "Erase everything": all workout data on this phone, including the spare copy from the last import, the sync
   // bookkeeping (a stale copy made the emptied phone look freshly edited, and win over the cloud) and the AI chat.
-  const ERASE = [KEY, KEY + '.bak', 'formpilot.sync', 'formpilot.edits', 'formpilot.ai', 'formpilot.aichat', 'formpilot.planDraft', 'formpilot.supportDraft', 'formpilot.rest', 'formpilot.planAnswers'];
+  const ERASE = [KEY, KEY + '.bak', 'formpilot.sync', 'formpilot.edits', 'formpilot.ai', 'formpilot.aichat', 'formpilot.planDraft', 'formpilot.supportDraft', 'formpilot.rest', 'formpilot.steps', 'formpilot.planAnswers'];
   let erased = false; // set just before the reload: nothing may write the old data back
   /** Save state. opts.fromSync: account.js writing merged data (no stamps, no new sync). */
   function save(opts) {
@@ -214,7 +226,7 @@
         s.done = own.done === true;
       }
     }
-    if (!keepTicks) { delete goWarm[todayKey()]; todayAll = false; }
+    if (!keepTicks) { delete goWarm[todayKey()]; keepSteps(); todayAll = false; }
     G = null;
     save();
   }
@@ -267,9 +279,9 @@
   const capFor = (ex) => (ex.cap && capsOn() ? S.settings.caps[ex.cap] : null);
   const capText = (cap) => (cap ? fmtW(cap) : 'bodyweight only');
   // exercise notes are written in kg: show them in pounds for lb users ("6–8 kg each" -> "13–18 lb each")
-  const kgText = (t) => (units() !== 'lb' ? String(t) : String(t).replace(/(\d+(?:\.\d+)?)(\s*[–-]\s*(\d+(?:\.\d+)?))?\s*kg\b/g, (m, a, r, b) => {
-    const lb = (x) => Math.round(Number(x) * 2.20462);
-    return b ? `${lb(a)}–${lb(b)} lb` : `${lb(a)} lb`;
+  const kgText = (t, step) => (units() !== 'lb' ? String(t) : String(t).replace(/(\d+(?:\.\d+)?)(\s*[–-]\s*(\d+(?:\.\d+)?))?\s*kg\b/g, (m, a, r, b) => {
+    const lb = (x) => (step ? Math.max(step, Math.round((Number(x) * LB) / step) * step) : Math.round(Number(x) * LB)); // step: a starting weight, in weights that exist
+    return b && lb(a) !== lb(b) ? `${lb(a)}–${lb(b)} lb` : `${lb(b || a)} lb`;
   }));
   // the "Capped at" note shows the person's real cap, and only when caps apply to them
   function cautionsFor(ex) {
@@ -312,6 +324,8 @@
     if (adj) w = tryMod('FPAI', (A) => A.reviewWeight(w, ex.inc || 2.5, prev ? prev.date : null, adj), w);
     if (item && item.lighter && normal.length && w > 0) { const inc = ex.inc || 2.5; w = Math.max(0, Math.min(roundTo(w * item.lighter, inc), w - inc)); }
     const cap = capFor(ex); if (cap !== null && cap !== undefined && w > cap) w = cap;
+    const chosen = adj && typeof adj.kg === 'number'; // the weight on the review's own button stays exactly that
+    if (!chosen && !(lastSet && w === lastSet.w && typedLb(w))) w = realWeight(ex, w, cap, !!(adj && adj.deload) || !!(item && item.lighter));
     return { w, r };
   }
   function progression(exId, item) {
@@ -324,7 +338,7 @@
     if (!hit) return null;
     const lastW = Math.max(...h[1].sets.map((s) => s.w || 0));
     if (!lastW && !ex.start) return null; // a bodyweight move (calf raise): adding weight is the person's own choice
-    const next = Math.round((lastW + (ex.inc || 1)) * 100) / 100;
+    const st = lbStep(ex), next = units() === 'lb' ? toKg((Math.floor((lastW * LB) / st + 0.02) + 1) * st) : Math.round((lastW + (ex.inc || 1)) * 100) / 100;
     const cap = capFor(ex);
     if (cap !== null && cap !== undefined && next > cap) return { capped: true, cap, lastW };
     return { next, lastW };
@@ -433,16 +447,19 @@
   // style.css knows the bars; a sheet or dialog has its own height, so that is measured here.
   function placeToast() {
     const el = $('#toast'); if (!el || !el.style) return;
-    const over = timer ? $('#sheet') : modalOpen() ? $('#modal .box') : null;
+    const over = timer && !timer.slim ? $('#sheet') : modalOpen() ? $('#modal .box') : null;
     if (over && over.matches && over.matches('.fpo-box')) { el.style.bottom = '118px'; return; }
     const h = over ? Number(over.offsetHeight) || 0 : 0;
     if (!h) {
+      // a floating bar with a button in it (Update my plan, Save plan) or the slim timer: above that
+      const tops = ['.fpn-update', '.fpp-savebar', '.fp-go-end .fp-go-foot', 'body.timer-slim #sheet'].map((q) => { const b = $(q); return b && b.getBoundingClientRect ? Number(b.getBoundingClientRect().top) || 0 : 0; }).filter((y) => y > 120 && y < window.innerHeight);
+      if (tops.length) { el.style.bottom = `${Math.round(window.innerHeight - Math.min(...tops) + 10)}px`; return; }
       // the set screen: over the lower edge of the demo picture, never on the numbers it may be about
       const pic = $('.fp-go-set .fp-go-panel'), at = pic && pic.getBoundingClientRect ? Number(pic.getBoundingClientRect().bottom) || 0 : 0;
       el.style.bottom = at > 90 && at < window.innerHeight - 90 ? `${Math.round(window.innerHeight - at + 8)}px` : '';
       return;
     }
-    const room = window.innerHeight - h, low = timer || window.innerWidth < 680 ? h + 20 : room / 2 + h + 10;
+    const room = window.innerHeight - h, low = (timer && !timer.slim) || window.innerWidth < 680 ? h + 20 : room / 2 + h + 10;
     el.style.bottom = `${Math.max(12, Math.min(low, window.innerHeight - 76))}px`;
   }
   // A message about the last screen does not follow to the next one. One raised by the same tap that changes the
@@ -450,7 +467,7 @@
   let toastHash = null, toastTravels = false;
   function clearToast() { const keep = toastTravels || toastHash === null || toastHash === location.hash; toastTravels = false; if (!keep) { clearTimeout(toastT); $('#toast').hidden = true; } }
   /** travels: the screen change this message belongs to comes a moment later (history.back). */
-  function toast(t, travels) { placeToast(); toastHash = null; toastTravels = travels === true; Promise.resolve().then(() => { toastHash = location.hash; }); const el = $('#toast'), ok = / ✓$/.test(t); el.textContent = ok ? t.slice(0, -2) : t; if (el.classList) el.classList.toggle('ok', ok); el.hidden = true; void el.offsetWidth; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (el.hidden = true), 2600); }
+  function toast(t, travels) { placeToast(); toastHash = null; toastTravels = travels === true; Promise.resolve().then(() => { toastHash = location.hash; }); const el = $('#toast'), ok = / ✓$/.test(t); el.textContent = ok ? t.slice(0, -2) : t; if (el.classList) el.classList.toggle('ok', ok); el.hidden = true; void el.offsetWidth; el.hidden = false; requestAnimationFrame(placeToast); clearTimeout(toastT); toastT = setTimeout(() => (el.hidden = true), 2600); }
   // A double tap must not answer a sheet the person has not read yet: Done, then "Hard" as the sheet slides in under
   // the finger. For a moment after a dialog or the timer sheet opens, taps on it do nothing (on the backdrop a little
   // longer, since a tap there closes it). Event times count, so a slow phone is covered too.
@@ -542,30 +559,69 @@
   let timer = null;
   function startTimer(secs, title, opts) {
     opts = opts || {};
+    // another timer while cardio still runs in the slim bar: the minutes done so far are logged, never lost
+    if (timer && timer.cardioEx) { const mins = keepCardio(); if (mins) toast(`${mins} min of cardio logged ✓`); }
     stopTimer(true);
     audio(); preloadVoice();
     const ph = opts.phases && opts.phases.length ? opts.phases : null; // intervals: the ring runs one phase at a time
     if (ph) secs = ph[0].secs;
-    timer = { end: Date.now() + secs * 1000, total: secs, title, sides: opts.sides ? 2 : 1, side: 1, next: opts.next || '', onDone: opts.onDone, t0: Date.now(), held: 0, paused: 0, phases: ph, pi: 0 };
-    const sh = $('#sheet'); sh.hidden = false; document.body.classList.add('sheet-open'); openedAt.sheet = clockNow();
-    renderTimer(); placeToast(); timer.iv = setInterval(tickTimer, 250);
-    if (ph) phaseCue(ph[0], ph[1]);
+    timer = { end: Date.now() + secs * 1000, total: secs, title, sides: opts.sides ? 2 : 1, side: 1, next: opts.next || '', onDone: opts.onDone, t0: Date.now(), held: 0, paused: 0, phases: ph, pi: 0, at: opts.at || location.hash || '#/', slim: false };
+    $('#sheet').hidden = false; openedAt.sheet = clockNow();
+    layTimer(); renderTimer(); placeToast(); timer.iv = setInterval(tickTimer, 250);
+    if (ph && !opts.quiet) phaseCue(ph[0], ph[1]);
     keepRest();
   }
-  // Phones drop a web app that is in the background (music, a message). The rest timer is written down, so opening
-  // FormPilot again during the rest carries on with it. Rest timers only: holds and cardio start again.
+  // The big sheet belongs to the part of the app the timer was started in. Anywhere else it is a slim bar above the
+  // tabs, so Today and the plan stay usable; a tap on it goes back to the big one.
+  const partOf = (h) => (String(h || '').replace(/^#\/?/, '').split(/[/?]/)[0] || '');
+  function layTimer() {
+    const on = !!timer;
+    if (on) { const slim = partOf(timer.at) !== partOf(location.hash); if (slim !== timer.slim) { timer.slim = slim; timer.drawn = null; openedAt.sheet = clockNow(); } }
+    const slim = on && timer.slim, sh = $('#sheet');
+    if (sh && sh.classList) sh.classList.toggle('fp-slim', slim);
+    document.body.classList.toggle('sheet-open', on && !slim);
+    document.body.classList.toggle('timer-slim', slim);
+  }
+  // Phones drop a web app that is in the background (music, a message). The rest timer and the cardio timer are written
+  // down, so opening FormPilot again carries on with them. Holds start again: they last seconds.
   const REST_KEY = 'formpilot.rest';
   function keepRest() {
-    if (erased || !timer || timer.title !== 'Rest') return;
-    try { localStorage.setItem(REST_KEY, JSON.stringify({ end: timer.end, total: timer.total, next: timer.next })); } catch (e) { /* no room: the timer still runs */ }
+    if (erased || !timer || (timer.title !== 'Rest' && !timer.cardio)) return;
+    const t = timer, o = { end: t.end, total: t.total, next: t.next };
+    if (t.cardio) Object.assign(o, { cardio: t.cardio, k: t.k, pi: t.pi, t0: t.t0, held: t.held, at: t.at });
+    try { localStorage.setItem(REST_KEY, JSON.stringify(o)); } catch (e) { /* no room: the timer still runs */ }
   }
   function restoreRest() {
     let r = null;
     try { r = JSON.parse(localStorage.getItem(REST_KEY) || 'null'); localStorage.removeItem(REST_KEY); } catch (e) { return; }
-    const s = peekSession(), left = r && typeof r.end === 'number' ? (r.end - Date.now()) / 1000 : 0;
-    if (!(left > 1 && left <= 900) || !S.onboarded || !s || s.mode === 'stopped') return;
-    startTimer(left, 'Rest', { next: typeof r.next === 'string' ? r.next.slice(0, 80) : '' });
+    const s = peekSession();
+    if (!r || typeof r.end !== 'number' || !S.onboarded || !s || s.mode === 'stopped') return;
+    if (r.cardio) { restoreCardio(r, s); return; }
+    const left = (r.end - Date.now()) / 1000;
+    if (!(left > 1 && left <= 900)) return;
+    startTimer(left, 'Rest', { next: typeof r.next === 'string' ? r.next.slice(0, 80) : '', at: '#/go' });
     timer.end = r.end; timer.total = Math.max(left, Number(r.total) || 0); timer.drawn = null;
+    renderTimer(); keepRest();
+  }
+  /** Cardio that was running when the app was closed: carries on in the right phase, or offers to log it when its time is up. */
+  function restoreCardio(r, s) {
+    const c = r.cardio, exId = c && c.ex, mins = Number(c && c.mins), now = Date.now();
+    if (r.k !== todayKey() || !X[exId] || !isCardio(X[exId]) || !(mins > 0 && mins <= 240) || typeof r.t0 !== 'number') return;
+    if (s.stopped[exId] || (c.from === 'day' ? s.checks.cardio : (s.sets[exId] || []).length)) return; // done or ended already
+    const ph = ivPhases(X[exId], mins), num = (v) => (typeof v === 'number' && isFinite(v) ? v : 0);
+    let pi = ph ? Math.max(0, Math.min(ph.length - 1, Math.floor(num(r.pi)))) : 0, end = r.end, total = Math.max(5, num(r.total));
+    while (ph && pi < ph.length - 1 && now >= end) { pi++; total = ph[pi].secs; end += total * 1000; }
+    const from = ['go', 'ex', 'day'].includes(c.from) ? c.from : 'go', i = Math.max(0, Math.floor(num(c.i)));
+    if (now >= end) {
+      modal(`<h2>Did you finish the cardio?</h2><p>Your ${esc(shortName(X[exId]))} timer ran out while FormPilot was closed.</p><div class="fp-stack"><button type="button" class="btn pri block" data-x="yes">Log ${mins} min</button><button type="button" class="btn block" data-x="no">I stopped earlier</button></div>`, (m) => {
+        $('[data-x=no]', m).onclick = () => { closeModal(); offGuard(() => { location.hash = from === 'day' ? '#/extras' : `#/go/${i}`; }); };
+        $('[data-x=yes]', m).onclick = () => { closeModal(); cardioEnd(from, exId, i, mins)(); };
+      });
+      return;
+    }
+    cardioTimer(exId, mins, { from, i, at: typeof r.at === 'string' && r.at.startsWith('#/') ? r.at : `#/go/${i}`, quiet: true });
+    Object.assign(timer, { end, total, pi, t0: r.t0, held: num(r.held), drawn: null });
+    if (timer.slim && todayShown) route(); // Today says "Continue workout" while it runs
     renderTimer(); keepRest();
   }
   /**
@@ -602,17 +658,35 @@
     const w = ph.find((p) => p.kind === 'work'), r = ph.find((p) => p.kind === 'rest');
     return `${w.rounds} round${w.rounds === 1 ? '' : 's'}: ${w.name.toLowerCase()} ${durText(w.secs)}${r ? `, ${r.name.toLowerCase()} ${durText(r.secs)}` : ''}`;
   }
-  /** The cardio timer: phase by phase for intervals, one plain countdown for everything else. */
-  function cardioTimer(exId, mins, onDone, inList) {
+  /**
+   * The cardio timer: phase by phase for intervals, one plain countdown for everything else.
+   * o.from: 'go' (guided), 'ex' (exercise page) or 'day' (the extra cardio of a day); o.i: its place in today's list.
+   */
+  function cardioTimer(exId, mins, o) {
     const ph = X[exId] ? ivPhases(X[exId], mins) : null;
-    startTimer(mins * 60, ph ? shortName(X[exId]) : 'Cardio', { phases: ph, onDone });
-    if (inList) timer.cardioEx = exId; // one of today's exercises: a pain stop keeps the minutes done
+    startTimer(mins * 60, ph ? shortName(X[exId]) : 'Cardio', { phases: ph, onDone: cardioEnd(o.from, exId, o.i || 0, mins), at: o.at, quiet: o.quiet });
+    timer.cardio = { from: o.from, ex: exId, i: o.i || 0, mins }; timer.k = todayKey();
+    if (o.from !== 'day') timer.cardioEx = exId; // one of today's exercises: a pain stop keeps the minutes done
+    keepRest();
   }
-  /** A pain stop ends the timer. Cardio already done still counts: a minute or more is logged first. */
+  /** What happens when the cardio timer ends or "Done" is tapped (then with the seconds really done). */
+  function cardioEnd(from, exId, i, mins) {
+    return (secs) => {
+      const got = timedMins(mins, secs); if (!got) { if (todayShown) route(); return; }
+      if (from === 'day') { session().checks.cardio = true; save(); route(); return; }
+      logCardio(session(), exId, got);
+      if (from === 'go' && partOf(location.hash) === 'go') { goAfterExercise(todayModel(), i, X[exId], false); return; }
+      if (from === 'go') toast('Cardio logged ✓');
+      route();
+    };
+  }
+  /** A pain stop ends the timer. Cardio already done still counts: a minute or more is logged first. Returns the minutes logged. */
   function keepCardio() {
-    const t = timer; if (!t || !t.cardioEx) return;
-    const secs = Math.round(((t.paused || Date.now()) - t.t0 - t.held) / 1000);
-    if (secs >= 60) logCardio(session(), t.cardioEx, Math.round(secs / 60));
+    const t = timer; if (!t || !t.cardioEx) return 0;
+    const secs = Math.round(((t.paused || Date.now()) - t.t0 - t.held) / 1000), mins = Math.round(secs / 60);
+    if (secs < 60) return 0;
+    logCardio(session(), t.cardioEx, mins);
+    return mins;
   }
   // the change of phase must be clear without looking: its own tone and buzz, then a few spoken words
   function phaseCue(p, next) {
@@ -629,7 +703,7 @@
     ['b1', 'b2', 'b3', 't10'].forEach((k) => delete t[k]);
     t.drawn = null;
     phaseCue(t.phases[t.pi], t.phases[t.pi + 1]);
-    renderTimer();
+    renderTimer(); keepRest();
     return true;
   }
   // everything still to come, for "12:30 left in total"
@@ -643,6 +717,7 @@
     const C = 2 * Math.PI * 38, frac = left / timer.total;
     const mm = Math.floor(left / 60), ss = pad(left % 60);
     const sh = $('#sheet');
+    if (timer.slim) { renderSlim(left); return; }
     // after the first draw only the ring and the time change, so a tap on a button is never lost to a redraw
     const key = `${timer.side}/${timer.total}/${timer.pi}`;
     if (timer.drawn === key) {
@@ -674,6 +749,16 @@
       if (v === 'skip') return doneEarly();
       timer.end += Number(v) * 1000; timer.total = Math.max(timer.total + Number(v), 5); timer.drawn = null; renderTimer(); keepRest();
     }));
+  }
+  // the slim bar: what is running, the time left, and one tap back to it
+  function renderSlim(left) {
+    const sh = $('#sheet'), t = timer, ph = t.phases && t.phases[t.pi], all = left + (ph ? t.phases.slice(t.pi + 1).reduce((a, p) => a + p.secs, 0) : 0);
+    const time = `${Math.floor(all / 60)}:${pad(all % 60)}`, what = t.cardio ? shortName(X[t.cardio.ex]) : t.title, sub = ph && ph.round ? `Round ${ph.round} of ${ph.rounds}` : t.next ? `Next: ${t.next}` : 'Timer running';
+    const key = `slim/${t.pi}`;
+    if (t.drawn === key) { const b = sh.querySelector('.fp-slim-t'); if (b) b.textContent = time; return; }
+    t.drawn = key;
+    sh.innerHTML = `<button type="button" class="fp-slimbtn" data-t="open" aria-label="Open the timer: ${esc(what)}, ${esc(sub)}"><span class="fp-slim-dot" aria-hidden="true"></span><span class="grow"><b>${esc(what)}</b><small>${esc(sub)}</small></span><b class="fp-slim-t">${time}</b>${I.chev}</button>`;
+    $$('#sheet [data-t]').forEach((b) => (b.onclick = () => { if (timer) location.hash = timer.at; }));
   }
   // "Done" before the time is up: onDone gets the seconds really done. Under 5 seconds counts as a wrong tap.
   function doneEarly() {
@@ -707,7 +792,7 @@
     }
     renderTimer();
   }
-  function stopTimer(silent) { if (timer && timer.iv) clearInterval(timer.iv); if (timer) { try { localStorage.removeItem(REST_KEY); } catch (e) { /* ignore */ } } timer = null; const sh = $('#sheet'); sh.hidden = true; sh.innerHTML = ''; document.body.classList.remove('sheet-open'); void silent; }
+  function stopTimer(silent) { if (timer && timer.iv) clearInterval(timer.iv); if (timer) { try { localStorage.removeItem(REST_KEY); } catch (e) { /* ignore */ } } timer = null; const sh = $('#sheet'); sh.hidden = true; sh.innerHTML = ''; layTimer(); void silent; }
   const sidesFrom = (dose) => /side/i.test(dose || '');
 
   // ---------------- wake lock ----------------
@@ -821,6 +906,8 @@
     app.innerHTML = html;
     window.scrollTo(0, 0);
     mount(p, a, b);
+    if (timer) { layTimer(); renderTimer(); }
+    if ($('#toast').hidden === false) placeToast(); // a message still showing keeps clear of this screen's bars
   }
   // sub-pages: the strip behind the back button shows only while something is scrolled under it
   window.addEventListener('scroll', () => document.body.classList.toggle('scrolled', window.scrollY > 6), { passive: true });
@@ -1018,6 +1105,8 @@
     const done = m.items.filter((it) => itemFull(m.s, it)).length, stopped = m.items.filter((it) => m.s.stopped[it.ex] && !itemFull(m.s, it)).length;
     return { done, stopped, over: stopped > 0 && stopped === m.items.length };
   }
+  // cardio from today's list is on the timer right now: the workout has started, even with nothing logged yet
+  const running = (m) => !!(timer && timer.cardioEx && m.items.some((it) => it.ex === timer.cardioEx));
   const anyLogged = (m) => m.items.some((it) => (m.s.sets[it.ex] || []).length);
   // no fixed number of reps: the same words everywhere ("2 sets, stop 2 reps early")
   const amrapText = (n) => `set${n === 1 ? '' : 's'}, stop 2 reps early`;
@@ -1086,7 +1175,7 @@
     if (m.cool) bits.push(rest || m.light ? 'Stretch' : 'Cool-down');
     bits.push('Daily basics');
     const sub = due.length ? `<em class="fp-due">${esc(due.join(' · '))}</em> · ${esc(bits.slice(0, 2).join(' · '))}` : esc(bits.join(' · '));
-    return `<a class="fp-quiet" href="#/extras"><span class="grow"><b>${rest ? 'Stretch and more' : 'Warm-up and more'}</b><span>${sub}</span></span>${I.chev}</a>`;
+    return `<a class="fp-quiet" href="#/extras"><span class="grow"><b>${rest || m.light ? 'Stretch and more' : 'Warm-up and more'}</b><span>${sub}</span></span>${I.chev}</a>`;
   }
   // "Train something else today": a quiet row under it, also on rest days (not after a back-pain stop or on a recovery day)
   function mixRow(m) {
@@ -1098,6 +1187,13 @@
     if (m.s.day === undefined) return '';
     const ids = Object.keys(m.s.sets || {}).filter((id) => X[id] && (m.s.sets[id] || []).length && !m.items.some((it) => it.ex === id));
     return ids.length ? `<p class="fp-note">Also logged today: ${esc(ids.map((id) => shortName(X[id])).join(', '))}</p>` : '';
+  }
+  // "Hurts to walk": rest comes first. Easy movement is only offered folded away, for when walking is comfortable again.
+  const WALK_DOCTOR = 'If the pain is sharp, there is swelling, or it is not easing in a few days, see a doctor.';
+  function easyLater(m) {
+    const c = m.cardio, cx = c && X[c.ex]; if (!cx) return '';
+    if (m.s.checks.cardio) return `<p class="fp-note">${esc(shortName(cx))}, ${c.minutes} min: done.</p>`;
+    return `<details class="fp-more"><summary>Walking feels comfortable again?</summary><p class="small"><b>${esc(shortName(cx))}</b>, up to ${c.minutes} min. ${esc(c.line)} Stop if it starts to hurt.</p><button type="button" class="btn sm" data-cardio="${c.minutes}" aria-label="Start the ${c.minutes} minute ${esc(cx.name)} timer">${I.play}Start ${c.minutes} min</button></details>`;
   }
   let todayAll = false, todayShown = false;
   function viewToday() {
@@ -1115,18 +1211,14 @@
         <button class="btn block fp-gap" data-act="unstop">I was wrong, resume the session</button></div>`;
     }
     if (m.light) {
-      const c = m.cardio, cx = c && X[c.ex];
-      h += `<h1 class="fp-h1">Recovery day</h1><p class="fp-note">${esc(c.line)}</p>`;
-      if (cx) h += startCard({ attrs: `data-cardio="${c.minutes}"`, aria: `Start the ${c.minutes} minute ${cx.name} timer`, cta: s.checks.cardio ? 'Done' : 'Start timer', label: shortName(cx), big: `${c.minutes} min`, sub: s.checks.cardio ? 'Done' : 'Recovery only', done: !!s.checks.cardio });
-      if (m.cool) {
-        const n = m.cool.items.length;
-        h += `<div class="fp-sec"><div class="fp-label">Stretches</div><a class="fp-link" href="#/extras">${n > 3 ? `See all ${n}` : 'Open'}</a></div><div class="fp-rows">`;
-        h += m.cool.items.slice(0, 3).map((w, i) => fpRow(num2(i), w.name, s.checks['k' + i] ? `${I.check}Done` : esc(w.dose), '#/extras', s.checks['k' + i] ? 'done' : '')).join('') + '</div>';
-      }
+      const n = m.cool ? m.cool.items.length : 0, doneN = m.cool ? m.cool.items.filter((_, i) => s.checks['k' + i]).length : 0;
+      h += `<h1 class="fp-h1">Recovery day</h1><p class="fp-note">Rest is the plan today. No training, and no long walks while walking hurts. Skip any stretch that hurts too.</p>`;
+      if (m.cool) h += startCard({ href: '#/extras', aria: 'Open the gentle stretch', cta: doneN === n ? 'Done' : 'Open the stretch', label: 'Gentle stretch, optional', big: `${m.cool.mins || 5} min`, sub: doneN === n ? 'Done' : `${n} slow stretches`, done: doneN === n });
+      h += `<p class="fp-note">${WALK_DOCTOR}</p>` + easyLater(m);
       return h + quietRow(m) + `<div class="fp-after">${finishLink(m)}<button class="fp-textbtn" data-act="unlight">Undo, train normally</button></div></div>`;
     }
     const all = m.items.length > 0 && m.items.every((it) => itemDone(s, it));
-    const started = anyLogged(m);
+    const started = anyLogged(m) || running(m);
     h += `<h1 class="fp-h1">${dayState(m).over ? 'Stopped for today' : s.done ? 'Workout done' : all ? (m.cardioOnly ? 'All done' : 'All sets done') : started ? 'Keep it going' : 'Ready when you are'}</h1>`;
     // one calm line for today's special state (very sore, an easier week, low energy)
     let note = '';
@@ -1141,7 +1233,7 @@
     const where = PLACE_NAME[D.place] && (m.own || me().places.length > 1) ? ` · ${PLACE_NAME[D.place]}` : '';
     const nEx = m.items.length, left = m.items.filter((it) => !itemDone(s, it)).length, mins = todayMins(m);
     if (s.done) h += startCard({ href: '#/go/done', aria: 'Workout done. See the summary', label: D.name, big: dayTotals(m).big, sub: dayTotals(m).sub, done: true, cta: 'See summary' });
-    else if (nEx) h += startCard({ href: '#/go', aria: `${started ? 'Continue' : 'Start'} the workout: ${D.name}`, cta: started ? 'Continue workout' : 'Start workout', label: D.name, big: mins ? `${mins} min` : `${nEx} exercises`, sub: (started && left ? `${left} of ${nEx} left` : mins ? `${nEx} exercise${nEx === 1 ? '' : 's'}` : D.focus || '') + where });
+    else if (nEx) h += startCard({ href: running(m) ? timer.at : all ? '#/go/done' : '#/go', aria: `${all ? 'Finish' : started ? 'Continue' : 'Start'} the workout: ${D.name}`, cta: all ? 'Finish workout' : started ? 'Continue workout' : 'Start workout', label: D.name, big: mins ? `${mins} min` : `${nEx} exercises`, sub: (started && left ? `${left} of ${nEx} left` : mins ? `${nEx} exercise${nEx === 1 ? '' : 's'}` : D.focus || '') + where });
     else h += startCard({ href: '#/extras', aria: `Open today: ${D.name}`, cta: 'Open today', label: D.name, big: mins ? `${mins} min` : D.focus || 'Today', sub: m.cardio ? 'Cardio and stretching' : '' });
     if (nEx) {
       const order = m.items.map((it, i) => ({ it, i, done: itemDone(s, it) }));
@@ -1160,7 +1252,7 @@
       if (m.skipped.length) h += `<p class="fp-note">Skipped today: ${esc(m.skipped.map((id) => (X[id] ? X[id].name : id)).join(', '))}</p>`;
     }
     h += alsoLogged(m) + quietRow(m) + mixRow(m) + goalLine();
-    const fin = finishLink(m);
+    const fin = all ? '' : finishLink(m); // then the big card's own button is the finish
     // also after a finished today-only workout, or the planned one looks gone (nothing to go back to on a rest day)
     const picked = dow !== fromKey(m.k).getDay(), restPlan = !!(dayOf(dow) || {}).rest;
     if (m.own ? !(s.done && restPlan) : !s.done && !started && picked) h += `<div class="fp-after"><button type="button" class="fp-textbtn" data-act="undoday">${m.own && picked ? `Go back to ${esc((dayOf(dow) || {}).name || 'your workout')}` : 'Go back to today’s own plan'}</button></div>`;
@@ -1212,7 +1304,7 @@
     }
     // stopped: only the advice, no warm-up, cardio or finisher
     if (s.mode === 'stopped') return h + `<p class="fp-note fp-note-bad">${stopLine(s)}</p>${stopKind(s) === 'chest' ? `<div class="fp-stopnote">${urgentText()}</div>` : doctorMore()}`;
-    if (m.light) h += `<div class="yellowcard small"><b>Recovery day.</b> Soreness that limits walking means your muscles are still repairing. Normal training resumes when walking feels normal. <button class="fp-textbtn" data-act="unlight">Undo, train normally</button></div>`;
+    if (m.light) h += `<div class="yellowcard small"><b>Recovery day.</b> Soreness that limits walking means your body still needs rest. Normal training resumes when walking feels normal. ${WALK_DOCTOR} <button class="fp-textbtn" data-act="unlight">Undo, train normally</button></div>`;
     else {
       // check-in: soreness, then energy (FPPersonal), with its notes in one quiet line
       h += `<div class="section-h"><h2>Check-in</h2></div>`;
@@ -1229,9 +1321,9 @@
     if (D.note && !m.light) h += `<div class="infocard small">${esc(D.note)}</div>`;
     h += checklist(m.warm, 'w', s, 'Warm-up');
     if (!m.light && m.leg) h += suggestionBlock(dow);
-    if (m.cardio) {
+    if (m.cardio && !m.light) {
       const ex = X[m.cardio.ex];
-      h += `<div class="section-h"><h2>${m.light ? 'Easy cardio' : 'Cardio finish'}</h2></div><div class="card tight"><div class="check ${s.checks.cardio ? 'done' : ''}">
+      h += `<div class="section-h"><h2>Cardio finish</h2></div><div class="card tight"><div class="check ${s.checks.cardio ? 'done' : ''}">
         <button class="tick ${s.checks.cardio ? 'on' : ''}" data-check="cardio" aria-label="Tick ${esc(ex.name)}" aria-pressed="${!!s.checks.cardio}"></button>
         <div class="grow"><div class="nm"><b>${esc(ex.name)}</b> <span class="mute">${m.cardio.minutes}${m.cardio.minutesMax ? '–' + m.cardio.minutesMax : ''} min${m.cardio.optional ? ', optional' : ''}</span></div></div>
         <button class="btn sm tbtn" data-cardio="${m.cardio.minutes}" aria-label="Start the cardio timer">${I.play}${m.cardio.minutes} min</button>${m.cardio.note || ivText(ex, m.cardio.minutes) ? `<div class="tip">${esc(m.cardio.note || ivText(ex, m.cardio.minutes))}</div>` : ''}</div></div>`;
@@ -1241,8 +1333,9 @@
       h += `<div class="section-h"><h2>Optional finisher</h2></div><div class="fp-rows">${fpRow('+', fw.name, logged ? `${I.check}Logged` : esc(`3 × 30–40 s · ${fmtW(prefill(FP.finisher, 0).w)} each`), `#/ex/${FP.finisher}/f`, logged ? 'done' : '')}</div>`;
     }
     h += checklist(m.cool, 'k', s, m.light ? 'Gentle stretch' : 'Cool-down');
+    if (m.light) h += easyLater(m);
     h += tryMod('FPPersonal', (P) => P.lateTip(), '') || '';
-    h += dailyHabits();
+    h += dailyHabits(m.light);
     h += aiReview('today');
     h += tryMod('FPPersonal', (P) => P.targetsCard('today'), '') || '';
     h += `<p class="small mute" style="margin-top:24px">Not medical advice. Stop and see a doctor if you have worrying pain.</p>`;
@@ -1254,8 +1347,23 @@
   // S.sessions structure, rest timer, voice cues and pain flow as the exercise screen.
   let G = null; // the set on screen: { k, exId, i, setIdx, wd (display units), r, t0 }
   let goEx = null; // the exercise on screen (for the pain flow)
-  const goSkip = {}; // check-in skipped, per day, this visit only
-  const goWarm = {}; // the warm-up step, per day, this visit only: 'show' until Start or Skip, then 'done'
+  const goSkip = {}; // check-in skipped, per day
+  const goWarm = {}; // the warm-up step, per day: 'show' until Start or Skip, then 'done'
+  // both are written down for the day: a phone that drops the app in the middle of a workout must not ask again
+  const STEPS_KEY = 'formpilot.steps';
+  function keepSteps() {
+    if (erased) return;
+    const k = todayKey();
+    try { localStorage.setItem(STEPS_KEY, JSON.stringify({ k, skip: goSkip[k] === true, warm: goWarm[k] === 'done' })); } catch (e) { /* asked again after a reload, no more */ }
+  }
+  function restoreSteps() {
+    try {
+      const r = JSON.parse(localStorage.getItem(STEPS_KEY) || 'null');
+      if (!r || r.k !== todayKey()) return;
+      if (r.skip === true) goSkip[r.k] = true;
+      if (r.warm === true) goWarm[r.k] = 'done';
+    } catch (e) { /* asked again */ }
+  }
   function go(h) { if ((location.hash || '') === h) { route(); return; } offGuard(() => { try { location.replace(h); } catch (e) { location.hash = h; } }); }
   function replaceHash(h) { offGuard(() => { try { window.history.replaceState(null, '', h); } catch (e) { /* not available */ } }); }
   // the next exercise still to do after item i (wrapping round), or -1
@@ -1263,7 +1371,7 @@
     for (let k = 1; k <= m.items.length; k++) { const j = (i + k) % m.items.length; if (!itemDone(m.s, m.items[j])) return j; }
     return -1;
   }
-  const goTop = (title, right) => `<div class="fp-go-top"><a class="fp-ic" href="#/" aria-label="End workout">${I.close}</a><span class="fp-go-title">${esc(title)}</span>${right || '<span class="fp-ic" aria-hidden="true"></span>'}</div>`;
+  const goTop = (title, right) => `<div class="fp-go-top"><a class="fp-ic" href="#/" aria-label="Leave the workout">${I.close}</a><span class="fp-go-title">${esc(title)}</span>${right || '<span class="fp-ic" aria-hidden="true"></span>'}</div>`;
   const voiceBtn = () => `<button type="button" class="fp-ic" data-act="govoice" aria-pressed="${S.settings.voice ? 'true' : 'false'}" aria-label="Voice cues ${S.settings.voice ? 'on' : 'off'}">${S.settings.voice ? I.volOn : I.volOff}</button>`;
   function viewGo(a) {
     const m = todayModel(), s = m.s;
@@ -1273,7 +1381,7 @@
     // nothing to guide today: back to Today (rest day, recovery day, a stopped session, no exercises)
     if (m.D.rest || m.light || s.mode === 'stopped' || !m.items.length) { replaceHash('#/'); G = null; return viewToday(); }
     // a quick check-in before the first set (soreness protects from training through real soreness)
-    if (!s.done && !anyLogged(m) && !goSkip[m.k] && a === undefined) {
+    if (!s.done && !anyLogged(m) && !goSkip[m.k] && a === undefined && !running(m)) {
       if (s.soreness === null) {
         return `<div class="fp-go fp-go-check">${goTop('Check-in')}<h1 class="fp-h1">How sore are you?</h1>${sorePills()}
           <button type="button" class="fp-textbtn" data-act="goskip">Skip</button></div>`;
@@ -1285,10 +1393,11 @@
       }
     }
     // then the warm-up, once, unless it was started on the extras page already
-    if (!s.done && !anyLogged(m) && a === undefined && m.warm) {
+    if (!s.done && !anyLogged(m) && a === undefined && m.warm && !running(m)) {
       if (!goWarm[m.k]) goWarm[m.k] = m.warm.items.some((_, k) => s.checks['w' + k]) ? 'done' : 'show';
       if (goWarm[m.k] === 'show') return goWarmView(m);
     }
+    if (a === undefined && running(m)) a = String(m.items.findIndex((it) => it.ex === timer.cardioEx));
     let i = a !== undefined && a !== '' && /^\d+$/.test(String(a)) ? Number(a) : -1;
     if (!(i >= 0 && i < m.items.length)) { i = m.items.findIndex((it) => !itemDone(s, it)); if (i < 0) return goDoneView(m); }
     return goSetView(m, i);
@@ -1329,11 +1438,11 @@
     h += `<div class="fp-segs">${Array.from({ length: n }, (_, k) => `<i class="${k < logged ? 'on' : k === logged && !complete ? 'now' : ''}"></i>`).join('')}</div>`;
     if (stopped) {
       return h + `<p class="fp-note fp-note-bad">${esc(stopped)}</p><button type="button" class="fp-textbtn" data-act="unstopEx">Resume this exercise</button>
-        <div class="fp-go-foot"><button type="button" class="btn pri block" data-act="gonext">Next exercise</button></div></div>`;
+        <div class="fp-go-foot"><button type="button" class="btn pri block" data-act="gonext">${nextIdx(m, i) < 0 ? 'Finish' : 'Next exercise'}</button></div></div>`;
     }
     if (complete) {
       h += `<div class="fp-rows fp-go-done">${list.map((x, k) => fpRow(`Set ${k + 1}`, cardio ? `${x.r} min` : setText(ex, x), `${I.check}`, `#/ex/${exId}/${i}`).replace('<a ', cardio ? '<a ' : `<a data-goedit="${k}" aria-label="Change set ${k + 1}: ${esc(setText(ex, x))}" `)).join('')}</div>`;
-      return h + `<div class="fp-go-foot"><button type="button" class="btn pri block" data-act="gonext">Next exercise</button></div></div>`;
+      return h + `<div class="fp-go-foot"><button type="button" class="btn pri block" data-act="gonext">${nextIdx(m, i) < 0 ? 'Finish' : 'Next exercise'}</button></div></div>`;
     }
     // what to aim for, and what was lifted last time
     const lastTime = cardio ? null : visHistory(exId).filter((x) => x.date < m.k).pop();
@@ -1392,7 +1501,8 @@
       <div class="tiles fp-end-tiles">${lifts ? tiles : ''}
       ${tile(streak(), 'day streak')}${!lifts ? tile(`${Math.round(progressOf(m) * 100)}%`, "of today's plan") : mins ? tile(`${mins} min`, 'first to last set') : ''}</div>`;
     const coolLeft = m.cool && m.cool.items.some((_, i) => !s.checks['k' + i]);
-    if ((m.cardio && !s.checks.cardio) || coolLeft) h += `<a class="fp-quiet" href="#/extras"><span class="grow"><b>${m.cardio && !s.checks.cardio ? 'Cardio and cool-down' : 'Cool-down'}</b><span>${m.cardio && !s.checks.cardio ? `${esc(X[m.cardio.ex].name)} · ${m.cardio.minutes} min` : `${esc(m.cool.name)}${m.cool.mins ? ` · ${m.cool.mins} min` : ''}`}</span></span>${I.chev}</a>`;
+    const cardioLeft = m.cardio && !m.light && !s.checks.cardio; // never a nudge to move on a "hurts to walk" day
+    if (cardioLeft || coolLeft) h += `<a class="fp-quiet" href="#/extras"><span class="grow"><b>${cardioLeft ? 'Cardio and cool-down' : m.light ? 'Gentle stretch' : 'Cool-down'}</b><span>${cardioLeft ? `${esc(X[m.cardio.ex].name)} · ${m.cardio.minutes} min` : `${esc(m.cool.name)}${m.cool.mins ? ` · ${m.cool.mins} min` : ''}`}</span></span>${I.chev}</a>`;
     h += `<p class="fp-note">Water, protein and sleep do the rest.</p>`;
     h += `<div class="fp-go-foot">${s.done ? '<a class="btn pri block" href="#/">Back to today</a>' : `<button type="button" class="btn pri block" data-act="finish">Finish ${lifts ? 'workout' : 'for today'}</button>`}${!s.done && lifts && !all ? '<a class="fp-textbtn" href="#/go">Keep training</a>' : !s.done && !lifts ? '<a class="fp-textbtn" href="#/">Not yet</a>' : ''}</div></div>`;
     return h;
@@ -1450,7 +1560,7 @@
     const cap = capFor(ex);
     if (cap !== null && cap !== undefined && w > cap) { w = cap; G.wd = fromKg(cap) || 0; showNumber('w', G.wd); toast(`Capped at ${capText(cap)} for safety.`); }
     if (!r) return askNumber('r', isCardio(ex) ? 'Enter minutes first' : ex.type === 'time' ? 'Enter seconds first' : 'Enter reps first');
-    if (isCardio(ex)) { checkNumbers(exId, 0, r, () => { logCardio(s, exId, r); toast('Cardio logged ✓'); goAfterExercise(m, i, ex, false); }); return; }
+    if (isCardio(ex)) { checkNumbers(exId, 0, r, () => { logCardio(s, exId, r); if (nextIdx(m, i) >= 0) toast('Cardio logged ✓'); goAfterExercise(m, i, ex, false); }); return; }
     const commit = (e) => {
       logSet(s, exId, { w, r, e, t: Date.now() }, 0);
       const n = planSets(ex, item), doneN = s.sets[exId].length;
@@ -1483,9 +1593,10 @@
   // AI coach entry points (FPAI): empty when the module is missing or AI is not configured on the server
   const aiTile = () => tryMod('FPAI', (A) => A.coachTile(), '') || '';
   const aiReview = (placement) => tryMod('FPAI', (A) => A.reviewCard(placement), '') || '';
-  function dailyHabits() {
+  // resting: a step goal would tell somebody with sore legs to walk
+  function dailyHabits(resting) {
     const d = S.daily[todayKey()] || {};
-    return `<div class="section-h"><h2>Daily basics</h2></div><div class="row wrap" style="gap:8px">${FP.daily.map((x) => `<button class="fpe-chip fp-daily${d[x.id] ? ' on' : ''}" aria-pressed="${!!d[x.id]}" data-daily="${x.id}">${d[x.id] ? I.check : ''}${esc(x.name)}</button>`).join('')}</div>`;
+    return `<div class="section-h"><h2>Daily basics</h2></div><div class="row wrap" style="gap:8px">${FP.daily.filter((x) => !resting || x.id !== 'steps').map((x) => `<button class="fpe-chip fp-daily${d[x.id] ? ' on' : ''}" aria-pressed="${!!d[x.id]}" data-daily="${x.id}">${d[x.id] ? I.check : ''}${esc(x.name)}</button>`).join('')}</div>`;
   }
 
   // rotation
@@ -1560,6 +1671,7 @@
       <div class="ctrls"><span class="fp-tchip"><b id="tlabel">&nbsp;</b><span id="tcount"></span></span>
         <span class="fp-ctl"><button type="button" data-ctl="speed" aria-label="Speed">1×</button><button type="button" data-ctl="coach" class="${coachOn() ? 'on' : ''}" aria-label="Voice coach">${I.volOn}</button></span></div>
       <button type="button" class="fp-playbtn" data-ctl="play" aria-label="Pause or play">${I.pause}</button>
+      <div class="fp-caps" id="stagecaps"></div>
       <div class="tbar" id="tbar"></div></div>
       <div class="seg fp-views" id="views"${views.length > 1 ? '' : ' hidden'}>${views.map((v, i) => `<button type="button" data-view="${v[0]}" class="${i === 0 ? 'on' : ''}">${esc(v[1])}</button>`).join('')}</div>`;
   }
@@ -1575,7 +1687,7 @@
   }
   /** The starting weight as a sentence: "Start with 2 to 3 kg in each hand.", "Start light, with a weight you could lift 14 times." */
   function startText(ex) {
-    const t = kgText(ex.startNote).replace(/(\d)\s*–\s*(\d)/g, '$1 to $2').replace('–', ' to ').replace(/ each$/, ' in each hand')
+    const t = kgText(ex.startNote, 2.5).replace(/(\d)\s*–\s*(\d)/g, '$1 to $2').replace('–', ' to ').replace(/ each$/, ' in each hand')
       .replace(/^Light: (find )?a weight/, 'Light, with a weight').replace(/^Do /, 'By doing ').replace(/^(\d.*) dumbbell$/, 'one dumbbell of $1');
     return `Start ${/^(very )?light|^by /i.test(t) ? '' : 'with '}${t.charAt(0).toLowerCase()}${t.slice(1)}.`;
   }
@@ -1880,8 +1992,11 @@
     const now = weeks[weeks.length - 1], unit = { kg: units(), sets: now.sets === 1 ? 'set' : 'sets', mins: 'min' }[by];
     const byTitle = { kg: `Weekly volume, ${units()}`, sets: 'Sets a week', mins: 'Cardio minutes a week' }[by], per = { kg: 'y', sets: 'sets', mins: 'mins' }[by];
     const heatWeeks = pro ? 12 : 4;
+    // before the first day with FormPilot nothing was missed: those days stay blank
+    const firstDay = [S.created, att[0]].filter((x) => /^\d{4}-\d{2}-\d{2}/.test(String(x || ''))).map((x) => String(x).slice(0, 10)).sort()[0] || S.startDate || '';
     let heat = ''; const start = addDays(mon, -7 * (heatWeeks - 1));
-    for (let i = 0; i < heatWeeks * 7; i++) { const k = addDays(start, i); const s = S.sessions[k]; const D = days[fromKey(k).getDay()]; const cls = k > todayKey() ? '' : attended(s) ? (s.done ? 'l2' : 'l1') : D && D.rest ? 'rest' : ''; heat += `<i class="${cls}" title="${k}"></i>`; }
+    for (let i = 0; i < heatWeeks * 7; i++) { const k = addDays(start, i); const s = S.sessions[k]; const D = days[fromKey(k).getDay()]; const cls = attended(s) ? (s.done ? 'l2' : 'l1') : k < firstDay ? 'off' : D && D.rest ? 'rest' : k >= todayKey() ? 'todo' : ''; heat += `<i class="${cls}" title="${k}"></i>`; }
+    const heatN = att.filter((k) => k >= start).length, heatLabel = `${heatN} workout${heatN === 1 ? '' : 's'} in the last ${heatWeeks} weeks`;
     // a month's name over the first week that starts in it (not over the last column: no room for the word)
     let months = '', prevM = -1;
     for (let i = 0; i < heatWeeks; i++) { const d = fromKey(addDays(start, i * 7)), mo = d.getMonth(); if (mo !== prevM && i < heatWeeks - 1 && (i || d.getDate() <= 21)) months += `<span style="grid-column:${i + 1}">${d.toLocaleDateString(undefined, { month: 'short' })}</span>`; prevM = mo; }
@@ -1903,7 +2018,7 @@
     let h = `<h1>Progress</h1><div class="mute">Week ${week()} of your plan</div>${aiReview('progress')}
       <div class="tiles" style="margin-top:12px"><div class="tile"><b>${streak()}</b><span>day streak</span></div><div class="tile"><b>${thisWeek}/${perWeek}</b><span>this week</span></div>
       <div class="tile"><b>${att.length}</b><span>workouts</span></div><div class="tile"><b>${Math.round(now[per]).toLocaleString()}</b><span>${unit} this week</span></div></div>
-      ${sLabel(`Last ${heatWeeks} weeks`, 'heat')}<div class="fp-psec">${heatWeeks === 4 ? '<div class="fp-hd" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>' : ''}${heatWeeks === 4 ? `<div class="heat cal">${heat}</div>` : `<div class="fp-heat12"><div class="fp-hm" aria-hidden="true">${months}</div><div class="fp-hw" aria-hidden="true"><span>M</span><span></span><span>W</span><span></span><span>F</span><span></span><span></span></div><div class="heat">${heat}</div></div>`}</div>
+      ${sLabel(`Last ${heatWeeks} weeks`, 'heat')}<div class="fp-psec">${heatWeeks === 4 ? '<div class="fp-hd" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>' : ''}${heatWeeks === 4 ? `<div class="heat cal" role="img" aria-label="${heatLabel}">${heat}</div>` : `<div class="fp-heat12"><div class="fp-hm" aria-hidden="true">${months}</div><div class="fp-hw" aria-hidden="true"><span>M</span><span></span><span>W</span><span></span><span>F</span><span></span><span></span></div><div class="heat" role="img" aria-label="${heatLabel}">${heat}</div></div>`}</div>
       ${sLabel(byTitle)}<div class="fp-psec">${weeks.some((w) => w[per] > 0) ? barChart(weeks.map((w) => ({ x: w.x, y: w[per] }))) : '<div class="mute small">Log your first set and each week adds a bar here.</div>'}</div>
       ${sLabel('Exercise history')}<div class="fp-psec"><select id="exsel" aria-label="Exercise">${exIds.length ? exIds.map((id) => `<option value="${id}" ${id === sel ? 'selected' : ''}>${esc(X[id].name)}</option>`).join('') : '<option>No exercises logged yet</option>'}</select><div style="margin-top:10px">${exChart}</div></div>`;
     const soon = staticEdition();
@@ -1947,7 +2062,7 @@
     caps: () => ['Leg weight caps', capsOn() ? "Safety limits for your legs. The app won't suggest going above these until you raise them here yourself." : 'Off, because your profile has no lower-back or knee limits. Turn one on in your profile to use these caps.'],
     data: () => { const sync = tryMod('FPAccount', (A) => A.syncStatus(), null), synced = !!(sync && sync.enabled); const last = synced && sync.syncedAt ? ` Last backup: ${new Date(sync.syncedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}.` : ''; return ['Your data', synced ? `Saved on this phone and backed up to your account automatically.${last}` : 'Everything is stored only on this phone. Export a backup now and then so nothing is lost.']; },
     program: () => ['Program', `You're in week ${week()}. Weeks 1 and 2 use 2 sets per exercise.`],
-    heat: () => ['Attendance', `${isPro() ? 'Each column is a week, Monday at the top.' : 'Each row is a week, Monday to Sunday.'} Bright: finished. Dim: partly done. Dashed: a rest day, which never breaks your streak.`],
+    heat: () => ['Attendance', `${isPro() ? 'Each column is a week, Monday at the top.' : 'Each row is a week, Monday to Sunday.'} Bright: finished. Dim: partly done. Grey: a training day you did not log. Outline: a training day still to come. Dashed: a rest day, which never breaks your streak. Blank: before you started.`],
   };
   function viewSettings() {
     const st = S.settings, u = units();
@@ -2113,7 +2228,9 @@
     const start = (key) => {
       if (cur) cur.destroy();
       $('.stage').classList.toggle('isvid', key === 'video'); const lg = $('.legend'); if (lg) lg.hidden = key === 'video';
-      cur = key === 'video' ? new VideoDemo(el, VIDS[exId]) : new FPAnim.Animator(el, pick(key), { tempo: ex.tempo }); cur.setSpeed(speed); anims.push(cur);
+      cur = key === 'video' ? new VideoDemo(el, VIDS[exId]) : new FPAnim.Animator(el, pick(key), { tempo: ex.tempo });
+      const caps = $('#stagecaps'); if (caps) caps.innerHTML = key === 'video' ? '' : FPAnim.captions(pick(key)).map((t) => `<span>${esc(t)}</span>`).join('');
+      cur.setSpeed(speed); anims.push(cur);
       if (key === 'video') {
         const mine = cur;
         cur.onFail = () => {
@@ -2149,7 +2266,10 @@
   // ---------- logging sets: shared by the exercise screen and the guided set screen ----------
   /** Weight stepper in display units: the exercise's step, never above the safety cap. */
   function stepWeight(ex, cur, d) {
-    let v = Math.max(0, Math.round((Number(String(cur || 0).replace(',', '.')) + d * wStep(ex)) * 100) / 100);
+    const at = Number(String(cur || 0).replace(',', '.')) || 0, st = wStep(ex);
+    // in lb the buttons land on real weights: 13, then 15, then 17.5
+    const to = units() === 'lb' ? (d > 0 ? Math.floor(at / st + 1e-6) + d : Math.ceil(at / st - 1e-6) + d) * st : at + d * st;
+    let v = Math.max(0, Math.round(to * 100) / 100);
     const cap = capFor(ex);
     if (cap !== null && cap !== undefined && (toKg(v) || 0) > cap + 1e-6) { v = fromKg(cap) || 0; toast(`Safety cap: ${capText(cap)}. Raise it in Settings when ready.`); }
     return v;
@@ -2239,8 +2359,7 @@
   }
   // weight stepper jump in display units: the exercise's kg increment, or a round lb jump
   function wStep(ex) {
-    const inc = ex.inc || 1;
-    return units() === 'lb' ? Math.max(1, Math.round((inc * 2.20462) / 2.5) * 2.5) : inc;
+    return units() === 'lb' ? lbStep(ex) : ex.inc || 1;
   }
   // a hold has no reps left, only time (the saved values stay the same)
   const HOLD_SUB = { 4: '15 s or more left', 2: '5 to 10 s left', 1: 'A few seconds left', 0: 'Could not hold on' };
@@ -2264,12 +2383,12 @@
       const list = k[0] === 'w' ? m.warm : m.cool; const it = list && list.items[Number(k.slice(1))]; if (!it) return;
       startTimer(it.secs, it.name, { sides: sidesFrom(it.dose), onDone: () => { const s = session(); s.checks[k] = true; save(); route(); restoreScroll(); } });
     }));
-    $$('[data-cardio]', app).forEach((btn) => (btn.onclick = () => { const mins = Number(btn.dataset.cardio); keepAwake(); const cid = p === 'ex' ? a : (todayModel().cardio || {}).ex; cardioTimer(cid, mins, (secs) => { const got = timedMins(mins, secs); if (!got) return; const s = session(); if (p === 'ex') { s.sets[a] = [{ w: 0, r: got, e: 2, t: Date.now() }]; s.checks['c_' + a] = true; } else s.checks.cardio = true; save(); route(); }, p === 'ex'); }));
+    $$('[data-cardio]', app).forEach((btn) => (btn.onclick = () => { const mins = Number(btn.dataset.cardio); keepAwake(); const cid = p === 'ex' ? a : (todayModel().cardio || {}).ex; cardioTimer(cid, mins, { from: p === 'ex' ? 'ex' : 'day', i: exCtx && p === 'ex' ? Number(exCtx.idx) || 0 : 0 }); }));
     $$('[data-daily]', app).forEach((btn) => (btn.onclick = () => { const k = todayKey(); S.daily[k] = S.daily[k] || {}; S.daily[k][btn.dataset.daily] = !S.daily[k][btn.dataset.daily]; save(); route(); restoreScroll(); }));
     $$('[data-sore]', app).forEach((btn) => (btn.onclick = () => {
       const s = session(), v = Number(btn.dataset.sore); s.soreness = v; if (v === 5) { s.mode = 'light'; logEvent('light_day', { soreness: v }); }
       save(); route();
-      if (v === 5) toast('Switched to a recovery day'); keepAwake();
+      keepAwake();
     }));
     $$('[data-rot]', app).forEach((btn) => (btn.onclick = () => { const slot = btn.dataset.rot, next = btn.dataset.next; logEvent('rotation', { slot, from: S.rot[slot] || null, to: next }); S.rot[slot] = next; S.rotStart[slot] = todayKey(); save(); toast('Swapped ✓'); route(); }));
     $$('[data-rotkeep]', app).forEach((btn) => (btn.onclick = () => { const slot = btn.dataset.rotkeep; S.rotStart[slot] = todayKey(); logEvent('rotation_keep', { slot }); save(); toast(`OK, I'll ask again in ${S.settings.rotWeeks} weeks`); route(); }));
@@ -2483,6 +2602,7 @@
   const actions = {
     // the summary was on the finish screen (#/go/done) already: save, a short chime, back to Today
     finish() {
+      keepCardio(); stopTimer(true); // cardio still running in the slim bar counts too
       const s = session(); s.done = true; save();
       beep(784, 0.12); setTimeout(() => beep(988, 0.12), 120); setTimeout(() => beep(1318, 0.3), 240); setTimeout(() => speak('complete'), 600);
       toast('Workout saved ✓');
@@ -2500,9 +2620,9 @@
     },
     godone() { goDone(); },
     gonext() { const m = todayModel(), i = G ? G.i : exCtx && Number(exCtx.idx) || 0, j = nextIdx(m, i); G = null; go(j < 0 ? '#/go/done' : '#/go/' + j); },
-    goskip() { goSkip[todayKey()] = true; route(); },
-    gowarm() { goWarm[todayKey()] = 'done'; route(); },
-    gowarmskip() { goWarm[todayKey()] = 'done'; route(); },
+    goskip() { goSkip[todayKey()] = true; keepSteps(); route(); },
+    gowarm() { goWarm[todayKey()] = 'done'; keepSteps(); route(); },
+    gowarmskip() { goWarm[todayKey()] = 'done'; keepSteps(); route(); },
     govoice() {
       S.settings.voice = !S.settings.voice; save();
       if (S.settings.voice) { audio(); preloadVoice(); toast('Voice cues on'); } else { try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) { /* ignore */ } toast('Voice cues off'); }
@@ -2515,7 +2635,7 @@
       if (isCardio(ex)) {
         const mins = Math.max(1, Number(G.r) || 1);
         keepAwake();
-        cardioTimer(exId, mins, (secs) => { const got = timedMins(mins, secs); if (!got) return; logCardio(session(), exId, got); goAfterExercise(todayModel(), i, ex, false); }, true);
+        cardioTimer(exId, mins, { from: 'go', i, at: `#/go/${i}` });
         return;
       }
       const secs = Math.max(5, Number(G.r) || 30);
@@ -2747,6 +2867,7 @@
   tryMod('FPAI', (A) => A.refresh(), null);
   // signed in, out or Pro changed: the cached AI status (10 minutes) is out of date
   window.addEventListener('fpaccount:change', () => tryMod('FPAI', (A) => A.refresh(true), null));
+  restoreSteps();
   route();
   if (onGuard()) guard = true; // reloaded with a dialog open: its extra history entry is still there
   onboarding();

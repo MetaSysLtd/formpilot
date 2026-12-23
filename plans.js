@@ -557,7 +557,7 @@
     const actDays = actR ? (actR.kind === 'template' ? actR.days : days()) : FPD().days;
     const fc = firstTemplateChoice(P);
     let rec = null;
-    try { const pf = profile(); if (pf && window.FPProfile.recommend) rec = 'tpl:' + window.FPProfile.recommend(pf); } catch (e) { rec = null; }
+    try { const pf = profile(); if (pf && window.FPProfile.recommend) rec = window.FPProfile.recommendTag ? 'tpl:' + window.FPProfile.recommendTag(pf) : null; } catch (e) { rec = null; }
 
     let h = `<div class="fpp" id="fpp-plans"><div class="top"><a class="back" href="#/plan">Plan</a></div>
       <h1>Plans</h1><div class="mute">Switching keeps your logged workouts.</div>`;
@@ -676,8 +676,8 @@
       h += `<div class="fpp-tabs" role="tablist" aria-label="Edit day">${tdays.map((k) => `<button type="button" role="tab" class="fpp-tab${k === d.sel ? ' on' : ''}" aria-selected="${k === d.sel ? 'true' : 'false'}" data-a="sel" data-d="${k}"><b>${DAYN[k]}</b><small>${d.days[k].items.length ? d.days[k].items.length + ' ex' : 'empty'}</small></button>`).join('')}</div>`;
       h += dayEditor(d.sel, fp);
     }
-    if (d.err) h += `<div class="warncard small" role="alert">${esc(d.err)}</div>`;
-    h += `<div class="fpp-savebar"><button type="button" class="btn pri grow" data-a="save">Save plan</button>${isDirty(d) ? '<button type="button" class="btn ghost" data-a="discard">Discard</button>' : ''}${existing ? '<button type="button" class="btn ghost fpp-del" data-a="delete">Delete</button>' : ''}</div>`;
+    // the reason a plan was not saved sits in the bar with the button, so it is on screen wherever the page is scrolled
+    h += `<div class="fpp-savebar${d.err ? ' has-err' : ''}">${d.err ? `<div class="fpp-saveerr" id="fpp-err" role="alert" tabindex="-1">${esc(d.err)}</div>` : ''}<button type="button" class="btn pri grow" data-a="save">Save plan</button>${isDirty(d) ? '<button type="button" class="btn ghost" data-a="discard">Discard</button>' : ''}${existing ? '<button type="button" class="btn ghost fpp-del" data-a="delete">Delete</button>' : ''}</div>`;
     return h;
   }
   function weekTips(tdays) {
@@ -752,6 +752,12 @@
     root.innerHTML = builderInner();
     if (focusSel) { const el = root.querySelector(focusSel); if (el && !el.disabled) { try { el.focus({ preventScroll: true }); } catch (e) { /* ignore */ } } }
   }
+  /** Redraw with the message in the save bar, focused, and bring the part to fix into view. */
+  function showError(sel) {
+    renderBuilder('#fpp-err');
+    const root = document.getElementById('fpp-b'), el = root && root.querySelector(sel);
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' });
+  }
   function stepItem(D, kind, i, dir) {
     const it = D.items[i]; if (!it) return;
     const ex = EX()[it.ex]; if (!ex) return;
@@ -773,9 +779,9 @@
     const d = draft, P = ensure(); if (!d || !P) return;
     d.name = cleanText(d.name, 40);
     const tdays = WEEK.filter((k) => d.days[k]);
-    if (!tdays.length) { d.err = 'Pick at least one training day.'; renderBuilder(); return; }
+    if (!tdays.length) { d.err = 'Pick at least one training day.'; showError('.fpp-week'); return; }
     const empty = tdays.find((k) => !d.days[k].items.length);
-    if (empty !== undefined) { d.sel = empty; d.err = `Add at least one exercise to ${DAYF[empty]}, or make it a rest day.`; renderBuilder(); return; }
+    if (empty !== undefined) { d.sel = empty; d.err = `Add at least one exercise to ${DAYF[empty]}, or make it a rest day.`; showError('.fpp-tabs'); return; }
     const pro = isPro(), isNew = !has(P.custom, d.id);
     if (!pro && tdays.length > freeDaysFor(d.id)) { paywall('builder'); return; }
     if (!pro && isNew && ownList().length >= FREE_CUSTOM) { paywall('builder'); return; }
