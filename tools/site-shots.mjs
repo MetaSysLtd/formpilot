@@ -86,6 +86,8 @@ async function shots(theme) {
   // the first exercise of the day that has a video
   const i = await page.evaluate(() => window.FPApp.planDays()[new Date().getDay()].items.findIndex((it) => window.FP_VIDEOS[it.ex]));
   await go(page, `#/go/${Math.max(0, i)}`);
+  // the clip's own still picture stands in for the moving clip (see the route above)
+  await page.evaluate(() => document.querySelectorAll('video.demo').forEach((v) => { v.poster = v.getAttribute('src').replace(/mp4$/, 'jpg'); }));
   await save('set');
   await page.evaluate(() => document.getElementById('hurt').click()); await page.waitForTimeout(300);
   await tap(page, '[data-w=joint]'); await tap(page, '[data-k=dull]');

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<title>Page not found | FormPilot</title>
+<!-- Shown for any wrong address, at any folder depth, so everything is inside this file and the links are full
+     addresses (written by tools/site-url.mjs). -->
+<style>
+  :root { --page: #EDF2F4; --scene: #CFE4EA; --text: #0E2230; --mute: #4B5F6C; --acc: #0B7285; --btn: linear-gradient(180deg, #1A7D90, #0B7285 55%, #09647A); --ink: #fff; --ring: rgba(11, 114, 133, .22); color-scheme: light; }
+  @media (prefers-color-scheme: dark) { :root { --page: #0F1418; --scene: #1D3038; --text: #F5F8F9; --mute: #ADB8BE; --acc: #4FD9C8; --btn: linear-gradient(180deg, #5BE3D3, #2DCDBF 55%, #1FB9BE); --ink: #06222B; --ring: rgba(79, 217, 200, .22); color-scheme: dark; } }
+  * { box-sizing: border-box; margin: 0; }
+  body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; justify-content: center; max-width: 480px; margin: 0 auto; padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom)); color: var(--text); font: 18px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  html { background: linear-gradient(180deg, var(--scene), var(--page) 70%) fixed var(--page); }
+  svg { width: 210px; height: 210px; margin: 0 0 20px -22px; fill: none; }
+  h1 { font: 800 clamp(38px, 11vw, 52px)/1.03 Manrope, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: -.045em; }
+  p { margin-top: 14px; color: var(--mute); }
+  a { color: var(--acc); }
+  a.btn { display: flex; align-items: center; justify-content: center; min-height: 58px; margin-top: 30px; border-radius: 99px; font-weight: 600; text-decoration: none; color: var(--ink); background: var(--btn); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .42), 0 14px 26px -12px rgba(8, 70, 84, .8); }
+  a.btn:active { transform: scale(.98); }
+  a.quiet { display: flex; align-items: center; justify-content: center; min-height: 52px; margin-top: 8px; }
+  :focus-visible { outline: 3px solid var(--acc); outline-offset: 3px; border-radius: 99px; }
+</style>
+</head>
+<body>
+<main>
+  <svg viewBox="0 0 240 240" aria-hidden="true"><g stroke="var(--ring)" stroke-width="1.4"><circle cx="120" cy="120" r="104"/><circle cx="120" cy="120" r="70"/></g><path d="M100 42C120 64 132 92 128 120" stroke="var(--acc)" stroke-width="3.500" stroke-linecap="round"/><path d="M128 120C124 146 112 170 104 192" stroke="var(--acc)" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 10"/><g fill="var(--page)" stroke="var(--acc)" stroke-width="3"><circle cx="100" cy="42" r="5"/><circle cx="118" cy="78" r="5"/></g><circle cx="128" cy="120" r="8" fill="var(--acc)"/></svg>
+  <h1>This page is not here</h1>
+  <p>The address may be mistyped or the page has moved. Your workouts are safe on your phone.</p>
+  <a class="btn" href="https://metasysltd.github.io/formpilot/">Open FormPilot</a>
+  <a class="quiet" href="mailto:support@metasysltd.com">Email support</a>
+</main>
+</body>
+</html>

@@ -2,7 +2,7 @@
   "id": "/",
   "name": "FormPilot: Personal Trainer",
   "short_name": "FormPilot",
-  "description": "Guided workouts with animated form demos, set logging, rest timers and progress. Works offline.",
+  "description": "Guided workouts with a form demo for every exercise, set logging, rest timers, progress and safety limits. Works offline.",
   "categories": [
     "health",
     "fitness",
@@ -30,6 +30,70 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "lang": "en",
+  "dir": "ltr",
+  "screenshots": [
+    {
+      "src": "img/app-today-dark.webp",
+      "sizes": "780x1688",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "Today's workout"
+    },
+    {
+      "src": "img/app-set-dark.webp",
+      "sizes": "780x1688",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "A set with its form demo"
+    },
+    {
+      "src": "img/app-hurts-dark.webp",
+      "sizes": "780x1688",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "The Something hurts check"
+    },
+    {
+      "src": "img/app-progress-dark.webp",
+      "sizes": "780x1688",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "Your progress"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Today's workout",
+      "url": "./#/",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Progress",
+      "url": "./#/progress",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Exercise library",
+      "url": "./#/lib",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }

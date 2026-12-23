@@ -5,9 +5,14 @@
    - links to the welcome page (which shows web prices) go back to the app instead;
    - the welcome page itself opens the app;
    - anything marked data-web-only is hidden, and anything marked data-app-only (hidden by default) is shown.
-   On the website nothing changes. An external file, because the Content-Security-Policy blocks inline scripts. */
+   On the website nothing changes, except that the page follows the light or dark theme picked in the app.
+   An external file, because the Content-Security-Policy blocks inline scripts. */
 (function () {
   'use strict';
+  try {
+    var theme = ((JSON.parse(window.localStorage.getItem('formpilot.v1')) || {}).settings || {}).theme;
+    if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+  } catch (e) { /* nothing saved yet */ }
   var inApp = false;
   try { inApp = window.sessionStorage.getItem('formpilot.twa') === '1'; } catch (e) { /* private mode */ }
   try { if (!inApp && new URLSearchParams(location.search).get('source') === 'twa') inApp = true; } catch (e) { /* old browsers */ }

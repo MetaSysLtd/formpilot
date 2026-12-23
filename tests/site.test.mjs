@@ -1,0 +1,147 @@
+// The public site: addresses, search and sharing data, true facts, links, and the 404 page.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { FILES, PAGES_HOME, outdated, pageUrl, rewrite, site, sitemap } from '../tools/site-url.mjs';
+import { TRIAL_DAYS } from '../lib/server/billing/checkout.js';
+
+const at = (f) => new URL(`../${f}`, import.meta.url);
+const read = (f) => readFileSync(at(f), 'utf8');
+const PAGES = ['index.html', 'welcome.html', 'privacy.html', 'terms.html', 'delete-account.html'];
+const meta = (html, key) => (html.match(new RegExp(`<meta (?:name|property)="${key}" content="([^"]*)"`)) || [])[1];
+const jsonld = (html) => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+
+const data = (() => {
+  const window = {};
+  for (const f of ['data.js', 'videos.js', 'templates.js']) new Function('window', read(f))(window);
+  return window;
+})();
+
+describe('public address', () => {
+  test('every page, the sitemap, robots.txt and llms.txt match newHomeLive in config.js', () => {
+    assert.deepEqual(Object.keys(outdated()), [], 'run: npm run site:url');
+  });
+
+  test('switching to the new home and back changes every address and loses nothing', () => {
+    const now = site(), live = { ...now, live: true }, old = { ...now, live: false };
+    for (const f of FILES) {
+      const start = rewrite(f, read(f), old), there = rewrite(f, start, live);
+      assert.ok(!there.includes(PAGES_HOME), `${f} has no old address left`);
+      assert.equal(rewrite(f, there, old), start, `${f} comes back the same`);
+    }
+    assert.equal(pageUrl('privacy', live), 'https://formpilot.metasysltd.com/privacy'); // cleanUrls on Vercel
+    assert.equal(pageUrl('privacy', old), 'https://metasysltd.github.io/formpilot/privacy.html');
+    assert.equal(pageUrl('welcome', old), PAGES_HOME, 'the static edition opens the app instead of the welcome page');
+    assert.match(rewrite('welcome.html', read('welcome.html'), live), /rel="canonical" href="https:\/\/formpilot\.metasysltd\.com\/welcome"/);
+    assert.ok(sitemap(live).includes('/welcome<') && !sitemap(old).includes('welcome'));
+  });
+});
+
+describe('search and sharing', () => {
+  test('each page has one title, one description, a canonical, a language and share data', () => {
+    const titles = new Set(), descriptions = new Set();
+    for (const f of PAGES) {
+      const html = read(f), title = html.match(/<title>([^<]+)<\/title>/)[1], d = meta(html, 'description');
+      assert.match(html, /<html lang="en">/, f);
+      assert.equal(html.match(/<title>/g).length, 1, f);
+      assert.equal(html.match(/rel="canonical"/g).length, 1, f);
+      assert.ok(title.length >= 15 && title.length <= 65, `${f} title: ${title.length}`);
+      assert.ok(d.length >= 70 && d.length <= 200, `${f} description: ${d.length}`);
+      for (const k of ['og:title', 'og:description', 'og:url', 'og:image', 'og:image:alt']) assert.ok(meta(html, k), `${f} ${k}`);
+      assert.equal(meta(html, 'twitter:card'), 'summary_large_image', f);
+      titles.add(title); descriptions.add(d);
+    }
+    assert.equal(titles.size, PAGES.length); assert.equal(descriptions.size, PAGES.length);
+  });
+
+  test('the share picture is a real 1200 x 630 JPEG', () => {
+    const b = readFileSync(at('img/share.jpg'));
+    assert.equal(b.readUInt16BE(0), 0xffd8);
+    let i = 2; while (!(b[i + 1] >= 0xc0 && b[i + 1] <= 0xc2)) i += 2 + b.readUInt16BE(i + 2);
+    assert.deepEqual([b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)], [1200, 630]);
+    assert.ok(b.length < 300_000);
+  });
+
+  test('JSON-LD parses, names the company, and has no ratings or reviews', () => {
+    for (const f of ['index.html', 'welcome.html']) {
+      const [d, ...more] = jsonld(read(f));
+      assert.equal(more.length, 0); assert.equal(d['@type'], 'WebApplication');
+      assert.equal(d.publisher.name, 'MetaSys Solutions LLC');
+      assert.ok(!/aggregateRating|reviewRating|"review"/i.test(JSON.stringify(d)), f);
+      assert.equal(d.description, meta(read(f), 'description'), f);
+    }
+    // Pro cannot be bought in the static edition, so the app page only offers what is free everywhere
+    assert.equal(jsonld(read('index.html'))[0].offers.price, '0');
+  });
+});
+
+describe('facts on the public pages match the code', () => {
+  const welcome = read('welcome.html'), llms = read('llms.txt');
+  const total = Object.keys(data.FP.exercises).length, withVideo = Object.keys(data.FP.exercises).filter((k) => data.FP_VIDEOS[k]).length;
+
+  test('exercise and video counts', () => {
+    assert.ok(welcome.includes(`All ${total} exercises come with a demo`));
+    assert.ok(welcome.includes(`${withVideo} have a video, the other ${total - withVideo} have a clear animation`));
+    assert.ok(llms.includes(`all ${total} exercise demos (${withVideo} videos, ${total - withVideo} animations)`));
+  });
+
+  test('prices are the ones on the Pro screen, and the trial length is the one the checkout gives', () => {
+    const account = read('account.js');
+    for (const p of ['$19.99', '$2.99', '$39']) { assert.ok(welcome.includes(`<b>${p}</b>`), p); assert.ok(account.includes(p), p); assert.ok(llms.includes(p), p); }
+    assert.deepEqual(jsonld(welcome)[0].offers.map((o) => Number(o.price)), [0, 2.99, 19.99, 39]);
+    assert.ok(welcome.includes(`${TRIAL_DAYS}-day free trial`));
+  });
+
+  test('llms.txt names every ready-made plan', () => {
+    assert.equal(data.FP_TEMPLATES.length, 4);
+    for (const t of data.FP_TEMPLATES) assert.ok(llms.includes(`(${t.daysPerWeek} days)`), t.name);
+  });
+
+  test('no placeholders, em dashes, emoji or TM on public pages; the company is named in full', () => {
+    for (const f of [...PAGES, '404.html', 'llms.txt', 'manifest.webmanifest']) {
+      const s = read(f);
+      assert.ok(!/—|&mdash;|™|&trade;|\[(COMPANY|COUNTRY)|lorem/i.test(s), f);
+      assert.ok(!/\p{Extended_Pictographic}/u.test(s.replace(/©/g, '')), `${f} emoji`);
+    }
+    for (const f of ['welcome.html', 'privacy.html', 'terms.html', 'delete-account.html']) assert.match(read(f), /2026 <a href="https:\/\/metasysltd\.com" rel="noopener">MetaSys Solutions LLC/, f);
+  });
+});
+
+describe('links and files', () => {
+  test('every local link, picture and contents entry exists, under any folder', () => {
+    for (const f of PAGES) {
+      const html = read(f), ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+      const refs = [...html.matchAll(/\s(?:href|src|srcset)="([^"]+)"/g)].map((m) => m[1]);
+      for (const r of refs) {
+        if (/^(https?:|mailto:|data:)/.test(r)) continue;
+        if (r.startsWith('#')) { if (f !== 'index.html') assert.ok(ids.has(r.slice(1)), `${f} ${r}`); continue; }
+        // twa-web-only.js corrects this one link on GitHub Pages; every other link must be relative
+        if (r === '/delete-account') continue;
+        assert.ok(!r.startsWith('/'), `${f}: ${r} would break under /formpilot/`);
+        const [path, hash] = r.split('#');
+        if (path !== './') assert.ok(existsSync(at(path)), `${f}: ${r}`);
+        if (hash && path.endsWith('.html')) assert.ok(read(path).includes(`id="${hash}"`), `${f}: ${r}`);
+      }
+    }
+  });
+
+  test('manifest: relative addresses, and every icon, screenshot and shortcut exists', () => {
+    const m = JSON.parse(read('manifest.webmanifest')), app = read('app.js');
+    assert.equal(m.id, '/', 'changing the id would make installed copies a different app');
+    assert.equal(m.start_url, './'); assert.equal(m.scope, './');
+    for (const x of [...m.icons, ...m.screenshots]) assert.ok(existsSync(at(x.src)), x.src);
+    for (const s of m.shortcuts) { assert.match(s.url, /^\.\/#\//); const p = s.url.split('#/')[1]; if (p) assert.ok(app.includes(`'${p}'`), s.url); }
+  });
+
+  test('404.html needs no other file, no script, and stays out of search', () => {
+    const html = read('404.html');
+    assert.match(html, /<meta name="robots" content="noindex">/);
+    assert.ok(!/<script|<link|\ssrc=/.test(html));
+    for (const [, h] of html.matchAll(/href="([^"]+)"/g)) assert.match(h, /^(https:|mailto:)/);
+  });
+
+  test('robots.txt keeps crawlers out of admin and the API only', () => {
+    const r = read('robots.txt');
+    assert.deepEqual([...r.matchAll(/^Disallow: (.*)$/gm)].map((m) => m[1]), ['/admin', '/api/']);
+  });
+});

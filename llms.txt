@@ -1,0 +1,19 @@
+# FormPilot
+
+> A personal trainer web app for the phone, made by MetaSys Solutions LLC. Guided gym and home workouts for beginners, a form demo for every exercise, set logging, a rest timer and safety limits. It works offline and can be added to the home screen.
+
+- Free, no account: one ready-made plan or your own plan with up to 4 training days, all 41 exercise demos (32 videos, 9 animations), form cues, set logging, rest timer with voice, the "Something hurts" button, weight limits for a sore lower back or knees, the last 4 weeks of history on screen, and export.
+- Ready-made plans: back-friendly beginner (6 days), full body (3 days), upper/lower (4 days), dumbbells at home (3 days).
+- Pro: every ready-made plan, unlimited custom plans, the full tempo voice coach, full history, body measurements, weight suggestions, cloud backup and sync, no ads. US$2.99 a month, US$19.99 a year, or US$39 once for the first 200 buyers. Pro needs an account. Where the app says Pro is coming soon, it cannot be bought yet.
+- Data: workouts stay on the phone unless a person signs in and turns on cloud backup.
+- For adults aged 18 and over. FormPilot is a training guide, not medical advice and not a medical device.
+
+## Pages
+
+- [Open the app](https://metasysltd.github.io/formpilot/)
+- [Privacy policy](https://metasysltd.github.io/formpilot/privacy.html)
+- [Terms of use](https://metasysltd.github.io/formpilot/terms.html)
+
+## Contact
+
+support@metasysltd.com
