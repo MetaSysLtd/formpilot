@@ -2,7 +2,7 @@
 // Takes the real app screenshots used by welcome.html, manifest.webmanifest and the share picture (img/).
 // Run it again whenever the app's main screens change, then look at the pictures before committing them.
 //
-//   AI_FAKE=1 PORT=5190 node dev-server.mjs            (in one terminal)
+//   PORT=5190 node dev-server.mjs                      (in one terminal)
 //   node tools/site-shots.mjs http://localhost:5190    (in another)
 //
 // Needs Playwright (npm i -g playwright, then npx playwright install chromium); it is not a project dependency.
@@ -39,7 +39,8 @@ async function open(theme) {
   await page.clock.setFixedTime(NOW);
   // leave the clips loading: the still picture shows (test browsers cannot decode H.264)
   await page.route('**/demos/*.mp4', () => {});
-  await page.addInitScript((t) => { if (!localStorage.getItem('formpilot.v1')) localStorage.setItem('formpilot.v1', JSON.stringify({ settings: { theme: t } })); }, theme);
+  // the edition people can use today has no accounts, Pro or AI coach, so the pictures must not show any
+  await page.addInitScript((t) => { localStorage.setItem('formpilot.forceStatic', '1'); if (!localStorage.getItem('formpilot.v1')) localStorage.setItem('formpilot.v1', JSON.stringify({ settings: { theme: t } })); }, theme);
   await page.goto(base); await page.waitForTimeout(900);
   return { ctx, page };
 }
@@ -50,6 +51,7 @@ async function shots(theme) {
   const { ctx, page } = await open(theme);
   const save = async (name) => {
     await page.waitForTimeout(500);
+    if (await page.locator('[data-fpai-review], [data-ai=pw]').count()) throw new Error(`${name}: the AI coach is on screen, but the free edition does not have it`);
     const png = await page.screenshot();
     writeFileSync(`${ROOT}img/app-${name}-${theme}.webp`, await encode(png, 'image/webp', 0.84));
     console.log(`img/app-${name}-${theme}.webp`);
