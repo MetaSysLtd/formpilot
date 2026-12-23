@@ -164,6 +164,7 @@ body.hurt-on .fp-go-set .fp-go-foot, body.hurt-on .fp-exfoot { padding-right: 14
   .fp-hint { margin-top: 8px; }
   .stage .svgw { aspect-ratio: 16 / 8.6; }
 }
+@media (min-width: 600px) and (min-height: 741px) { .fp-go-panel { height: 340px; } }
 .fp-go-done { margin-top: 18px; }
 /* check-in before the first set */
 .fp-go-check .fp-h1 { margin-top: 28px; margin-bottom: 20px; }
@@ -314,3 +315,5 @@ body.fp-exmode .fp-exlog + .fp-exfoot, body.fp-exmode .fp-more + .fp-exfoot { ma
 .fp-go-warm .check { padding: 9px 0; min-height: 60px; }
 /* narrow phones: the three view buttons stay on one line */
 @media (max-width: 380px) { .seg.fp-views button { font-size: 14px; white-space: nowrap; padding: 7px 4px; } }
+/* phones on their side: the timer sheet keeps its buttons on screen */
+@media (orientation: landscape) and (max-height: 560px) { .fp-timer .ringt { width: 100px; height: 100px; } .fp-timer .fp-hurt { margin-top: 6px; } .fp-tbtns { margin-top: 8px; } }

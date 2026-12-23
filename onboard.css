@@ -179,6 +179,7 @@
 .fpo-sheet h2, .fpo-hs h2 { margin: 0; font-family: var(--font-head); font-weight: 800; font-size: 24px; line-height: 1.15; letter-spacing: -0.03em; color: var(--text); }
 .fpo-sheet-p { margin: 10px 0 20px; font-size: 15px; line-height: 22px; color: var(--mute); }
 .fpo-sheet .fpo-list { margin-bottom: 4px; }
+.fpo-sheet > .fpo-cta { position: sticky; bottom: 0; }
 .fpo-fine { margin: 14px 0 18px; font-size: 13px; line-height: 18px; color: var(--mute); }
 .fpo-srows { display: flex; flex-direction: column; margin: 16px 0 8px; }
 .fpo-srow { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; margin: 0; padding: 10px 0; border: 0; border-top: 1px solid var(--fpo-hair); background: transparent; color: var(--text); text-align: left; }
@@ -205,6 +206,7 @@
   .fpo-card.tall { height: 104px; }
   .fpo-card.row { height: 68px; }
   .fpo-num { height: 76px; }
+  .fpo-card.row.slim { min-height: 58px; padding-top: 8px; padding-bottom: 8px; }
   .fpo-hero { font-size: 38px; }
   .fpo-points { margin-top: 12px; }
   .fpo-points li { padding: 8px 0; }
