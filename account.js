@@ -1313,7 +1313,8 @@
       ${badge ? `<span class="fpa-badge">${esc(badge)}</span>` : ''}<b>${esc(name)}</b><span class="fpa-price">${esc(price)}</span><span class="small mute">${esc(sub)}</span></button>`;
   }
   function ctaLabel() {
-    if (!user()) return 'Continue';
+    // not signed in yet: the trial is for new subscribers, the line above the button says so
+    if (!user()) return proPlan === 'lifetime' ? 'Continue' : 'Start 7-day free trial';
     return proPlan === 'lifetime' ? 'Buy for $39 once' : proPlan === 'monthly' ? 'Go Pro for $2.99/month' : 'Go Pro for $19.99/year';
   }
 

@@ -23,8 +23,9 @@ npm test                        # every test (Node 22.8 or newer)
 Copy `.env.example` to `.env.local` for real keys. Never commit real values.
 
 Static edition: while `newHomeLive` is `false` in `config.js`, metasysltd.github.io/formpilot runs without the server: no
-sign-in, Pro, AI coach, support form, ads or move banner, no `/api` calls, and `welcome.html` (which shows prices) opens
-the app instead. To see it on your computer, open the browser console on localhost or
+sign-in, Pro, AI coach, support form, ads or move banner, no `/api` calls, and `welcome.html` stays open
+without Pro, prices, trial, ads and accounts: `twa-web-only.js` hides `data-static-hide` and shows `data-static-only`. Mark
+anything new about those the same way. To see it on your computer, open the browser console on localhost or
 127.0.0.1 and run `localStorage.setItem('formpilot.forceStatic', '1')`, then reload (`removeItem` to go back).
 This switch only works on localhost and 127.0.0.1.
 
@@ -52,7 +53,8 @@ link previews are given (canonical links, Open Graph, JSON-LD, `sitemap.xml`, `r
 ## Public pages
 
 `welcome.html`, `privacy.html`, `terms.html` and `delete-account.html` share `landing.css`. `landing.js` plays the demo clips
-on the welcome page. `twa-web-only.js` hides web prices in the Android app and makes these pages follow the app's theme.
+on the welcome page. `twa-web-only.js` opens the app instead of the welcome page in the Android app, hides what the
+static edition cannot do, and makes these pages follow the app's theme.
 `404.html` is self-contained because it can be shown at any folder depth. Its one inline script (the theme picked in the app) is allowed by its
 sha256 hash in `vercel.json`: if you edit it, update the hash (`tests/site.test.mjs` checks it). The dev server shows it too, for any wrong page address. All links are relative, so everything works both at
 a domain root and under `/formpilot/`.

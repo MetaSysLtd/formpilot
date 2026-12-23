@@ -9,14 +9,14 @@
 <title>FormPilot: a personal trainer for home, gym or outdoors</title>
 <meta name="description" content="Weights, calisthenics, cardio and mobility, alone or mixed, at home, at the gym or outdoors. 117 exercises with form demos and safety limits. Free to start, works offline.">
 <!-- Addresses in canonical, Open Graph and JSON-LD are written by tools/site-url.mjs (npm run site:url). -->
-<link rel="canonical" href="https://metasysltd.github.io/formpilot/">
+<link rel="canonical" href="https://metasysltd.github.io/formpilot/welcome.html">
 <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="FormPilot">
 <meta property="og:locale" content="en_US">
-<meta property="og:url" content="https://metasysltd.github.io/formpilot/">
+<meta property="og:url" content="https://metasysltd.github.io/formpilot/welcome.html">
 <meta property="og:title" content="FormPilot: know exactly what to do, wherever you train">
 <meta property="og:description" content="Home, gym or outdoors. Weights, calisthenics, cardio and mobility, alone or mixed. Form demos and safety limits. Free to start, works offline.">
 <meta property="og:image" content="https://metasysltd.github.io/formpilot/img/share.jpg">
@@ -53,20 +53,19 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="top">
+<header class="top late" data-late-cta>
   <div class="bar">
     <a class="brand" href="welcome.html" aria-label="FormPilot home"><img src="icons/formpilot-mark.svg" alt="" width="27" height="27"><span><b>form<i>pilot</i></b><small>by MetaSys</small></span></a>
     <nav class="nav" aria-label="Main">
       <a class="link" href="#ways">Ways to train</a>
-      <a class="link" href="#ways">Ways to train</a>
       <a class="link" href="#how">How it works</a>
       <a class="link" href="#safety">Safety</a>
-      <a class="link" href="#pricing">Pricing</a>
+      <a class="link" href="#pricing"><span data-static-hide>Pricing</span><span data-static-only hidden>What is free</span></a>
       <a class="link" href="#faq">Questions</a>
       <a class="btn small" href="./">Open the app</a>
       <details class="menu" data-menu>
         <summary aria-label="Menu"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14"/></svg></summary>
-        <div class="menu-sheet"><a href="#ways">Ways to train</a><a href="#how">How it works</a><a href="#safety">Safety</a><a href="#pricing">Pricing</a><a href="#faq">Questions</a></div>
+        <div class="menu-sheet"><a href="#ways">Ways to train</a><a href="#how">How it works</a><a href="#safety">Safety</a><a href="#pricing"><span data-static-hide>Pricing</span><span data-static-only hidden>What is free</span></a><a href="#faq">Questions</a></div>
       </details>
     </nav>
   </div>
@@ -80,7 +79,8 @@
         <p class="lead">At home, at the gym or outdoors. FormPilot builds your plan, shows you each exercise and counts your rest out loud. Made for people who are new to training or coming back after a break.</p>
         <div class="cta">
           <a class="btn primary big" href="./">Open the app</a>
-          <a class="btn quiet big" href="#pricing">See pricing</a>
+          <a class="btn quiet big" href="#pricing" data-static-hide>See pricing</a>
+          <a class="btn quiet big" href="#how" data-static-only hidden>How it works</a>
         </div>
         <p class="fine">Free to start. No account, no app store.</p>
       </div>
@@ -113,13 +113,13 @@
     <div class="wrap">
       <h2>Pick one way to train, or mix them</h2>
       <p class="intro">You do not need a gym. Say where you train and what you have, and your plan uses only moves you can do there.</p>
-      <ul class="ways">
-        <li><span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 7v10M3.500 9.500v5M17.500 7v10M20.500 9.500v5M6.500 12h11"/></svg></span><h3>Weights</h3><p>Dumbbells or bands at home, or the machines and cables at the gym.</p></li>
-        <li><span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.500" r="2"/><path d="M4.500 9h15M12 9v6M12 15l-3 6M12 15l3 6"/></svg></span><h3>Calisthenics</h3><p>Push-ups, squats and core work with your own body weight, plus a pull-up bar or dip bars if you have them.</p></li>
-        <li><span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 12h3.500l2-5 4 10 2-5h5.500"/></svg></span><h3>Cardio</h3><p>Walks, runs, bike, rowing, a skipping rope, or timed rounds you can do in a small room.</p></li>
-        <li><span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 4H20v5.500M9.500 20H4v-5.500M20 4l-6.500 6.500M4 20l6.500-6.500"/></svg></span><h3>Mobility</h3><p>Slow, gentle moves for your hips, spine, shoulders and ankles.</p></li>
+      <ul class="ways glass">
+        <li><span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 7v10M3.500 9.500v5M17.500 7v10M20.500 9.500v5M6.500 12h11"/></svg></span><h3>Weights</h3><p>Dumbbells or bands at home, machines and cables at the gym.</p></li>
+        <li><span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.500" r="2"/><path d="M4.500 9h15M12 9v6M12 15l-3 6M12 15l3 6"/></svg></span><h3>Calisthenics</h3><p>Your own body weight, plus a pull-up bar or dip bars if you have them.</p></li>
+        <li><span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 12h3.500l2-5 4 10 2-5h5.500"/></svg></span><h3>Cardio</h3><p>Walk, run, bike, row, skip, or do timed rounds in a small room.</p></li>
+        <li><span class="tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 4H20v5.500M9.500 20H4v-5.500M20 4l-6.500 6.500M4 20l6.500-6.500"/></svg></span><h3>Mobility</h3><p>Slow, gentle moves for hips, spine, shoulders and ankles.</p></li>
       </ul>
-      <p class="mix"><b>For example:</b> at home with dumbbells, with extra work for chest and belly. The gym on some days and the park on others. Or two short sessions a week, just to build the habit.</p>
+      <p class="mix"><b>For example:</b> the gym on some days and the park on others, or two short sessions a week at home to build the habit.</p>
     </div>
   </section>
 
@@ -161,9 +161,9 @@
         <p class="intro">A recorded voice runs the rest timer, and every set you log builds your history.</p>
         <ul class="points">
           <li><span class="tile "><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.500"/><path d="M12 9v4l2.500 1.800M9.500 2.800h5"/></svg></span><div><h3>A rest timer that talks</h3><p>You hear &ldquo;ten seconds&rdquo; and &ldquo;go&rdquo;, so you are not staring at the screen between sets.</p></div></li>
-          <li><span class="tile "><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 9.500v5h3.300l4.200 3.700V5.800L7.800 9.500z"/><path d="M15.500 9.200a4 4 0 0 1 0 5.600M18 6.800a7.400 7.400 0 0 1 0 10.400"/></svg></span><div><h3>Tempo on every rep, with Pro</h3><p>&ldquo;Lower. Hold. Drive.&rdquo; The full voice coach keeps your reps slow and controlled.</p></div></li>
+          <li data-static-hide><span class="tile "><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 9.500v5h3.300l4.200 3.700V5.800L7.800 9.500z"/><path d="M15.500 9.200a4 4 0 0 1 0 5.600M18 6.800a7.400 7.400 0 0 1 0 10.400"/></svg></span><div><h3>Tempo on every rep, with Pro</h3><p>&ldquo;Lower. Hold. Drive.&rdquo; The full voice coach keeps your reps slow and controlled.</p></div></li>
           <li><span class="tile "><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19.500V13M12 19.500V5M19 19.500V9.500"/></svg></span><div><h3>History and charts</h3><p>See what you did last time before you start today's set.</p></div></li>
-          <li><span class="tile "><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="M11 18h2"/></svg></span><div><h3>Your data stays with you</h3><p>It lives on your phone. Export it any time, or turn on cloud backup with Pro.</p></div></li>
+          <li><span class="tile "><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="M11 18h2"/></svg></span><div><h3>Your data stays with you</h3><p>It lives on your phone. Export a copy any time<span data-static-hide>, or turn on cloud backup with Pro</span>.</p></div></li>
         </ul>
       </div>
       <div class="phone crop"><picture><source srcset="img/app-progress-dark.webp" media="(prefers-color-scheme: dark)"><img src="img/app-progress-light.webp" width="780" height="1688" loading="lazy" alt="The Progress screen: day streak, workouts this week and the last four weeks"></picture></div>
@@ -173,12 +173,14 @@
 
   <section class="sec alt" id="pricing">
     <div class="wrap">
-      <h2>Free to use. Pro if you want more.</h2>
-      <p class="intro">The free version is a complete trainer. Pro adds every plan, the full voice coach and cloud backup.</p>
+      <h2 data-static-hide>Free to use. Pro if you want more.</h2>
+      <h2 data-static-only hidden>Everything here is free</h2>
+      <p class="intro" data-static-only hidden>No card and no account. Accounts and Pro are coming soon.</p>
+      <p class="intro" data-static-hide>The free version is a complete trainer. Pro adds every plan, the full voice coach and cloud backup.</p>
       <div class="plans">
         <div class="plan glass">
-          <h3>Free</h3>
-          <p class="price"><b>$0</b> <span>no card needed</span></p>
+          <h3><span data-static-hide>Free</span><span data-static-only hidden>What you get</span></h3>
+          <p class="price" data-static-hide><b>$0</b> <span>no card needed</span></p>
           <ul>
             <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg><span>The plan made from your answers, on any number of days</span></li>
             <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg><span>Or one ready-made plan, or one you build by hand with up to 4 training days</span></li>
@@ -186,11 +188,11 @@
             <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg><span>Set logging and a rest timer with voice</span></li>
             <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg><span>The &ldquo;Something hurts&rdquo; button and all safety limits</span></li>
             <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg><span>The last 4 weeks of history on screen, plus export</span></li>
-            <li class="no"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg><span>May show one small ad on the plan, progress and library screens, never during a workout</span></li>
+            <li class="no" data-static-hide><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg><span>May show one small ad on the plan, progress and library screens, never during a workout</span></li>
           </ul>
           <a class="btn quiet wide" href="./">Open the app</a>
         </div>
-        <div class="plan glass pro">
+        <div class="plan glass pro" data-static-hide>
           <h3>Pro</h3>
           <dl class="prices">
             <div class="best"><dt>Yearly <em>Best value</em></dt><dd><b>$19.99</b> per year</dd></div>
@@ -239,15 +241,19 @@
           <p>On iPhone, open <a href="./">the app</a> in Safari, tap the Share button, then choose Add to Home Screen. On Android, open it in Chrome and tap Install app in the menu. It then opens full screen like any other app.</p>
           <p>On iPhone, add it before you start. The home screen app keeps its own data. If you already logged workouts in Safari, go to Settings there and tap Export backup. Then open the home screen app, tap I already use FormPilot and restore that file.</p>
         </details>
-        <details>
+        <details data-static-hide>
           <summary>Do I need an account?</summary>
           <p>No. The free version works without one and keeps everything on your phone. You only need an account for Pro and cloud backup. We email you a sign-in code, so there is no password to remember.</p>
         </details>
-        <details>
+        <details data-static-only hidden>
+          <summary>Do I need an account?</summary>
+          <p>No. There is nothing to sign up for. Your plan and your logs stay on your phone. To move them to another phone, go to Settings, tap Export backup, and restore that file on the other phone.</p>
+        </details>
+        <details data-static-hide>
           <summary>How do I cancel Pro?</summary>
           <p>If you bought on this website, go to Settings, then Account, then Manage billing, and cancel there. If you bought in the Android app, cancel in the Play Store under Payments and subscriptions. Either way you keep Pro until the end of the period you paid for. Cancel during a free trial and you are not charged.</p>
         </details>
-        <details>
+        <details data-static-hide>
           <summary>What does founders lifetime mean?</summary>
           <p>One payment of $39 gets you Pro for as long as FormPilot runs, with no renewals. It is only sold to the first 200 buyers.</p>
         </details>
@@ -275,7 +281,7 @@
       <a href="./#/support">Help</a>
       <a href="privacy.html">Privacy</a>
       <a href="terms.html">Terms</a>
-      <a href="delete-account.html">Delete account</a>
+      <a href="delete-account.html" data-static-hide>Delete account</a>
       <a href="mailto:support@metasysltd.com">Email support</a>
     </nav>
     <p>&copy; 2026 <a href="https://metasysltd.com" rel="noopener">MetaSys Solutions LLC</a></p>

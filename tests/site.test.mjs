@@ -44,13 +44,15 @@ describe('public address', () => {
     }
     assert.equal(pageUrl('privacy', live), 'https://formpilot.metasysltd.com/privacy'); // cleanUrls on Vercel
     assert.equal(pageUrl('privacy', old), 'https://metasysltd.github.io/formpilot/privacy.html');
-    assert.equal(pageUrl('welcome', old), PAGES_HOME, 'the static edition opens the app instead of the welcome page');
+    assert.equal(pageUrl('welcome', old), PAGES_HOME + 'welcome.html', 'the static edition shows the welcome page without prices');
+    assert.match(rewrite('welcome.html', read('welcome.html'), old), /rel="canonical" href="https:\/\/metasysltd\.github\.io\/formpilot\/welcome\.html"/);
     assert.match(rewrite('welcome.html', read('welcome.html'), live), /rel="canonical" href="https:\/\/formpilot\.metasysltd\.com\/welcome"/);
     assert.match(rewrite('welcome.html', read('welcome.html'), live), /og:url" content="https:\/\/formpilot\.metasysltd\.com\/welcome"/);
     assert.match(rewrite('index.html', read('index.html'), live), /rel="canonical" href="https:\/\/formpilot\.metasysltd\.com\/"/, 'the app keeps its own address');
-    assert.ok(sitemap(live).includes('/welcome<') && !sitemap(old).includes('welcome'));
+    assert.ok(sitemap(live).includes('/welcome<') && sitemap(old).includes('/formpilot/welcome.html<'));
     const llms = read('llms.txt'), there = rewrite('llms.txt', llms, live);
-    assert.ok(there.includes('](https://formpilot.metasysltd.com/welcome)') && !rewrite('llms.txt', llms, old).includes('welcome'));
+    assert.ok(there.includes('[Features, prices and questions](https://formpilot.metasysltd.com/welcome)'));
+    assert.ok(rewrite('llms.txt', there, old).includes('[Features and questions](https://metasysltd.github.io/formpilot/welcome.html)'), 'no prices promised there');
     assert.equal(rewrite('llms.txt', there, live), there, 'running it twice adds the line once');
   });
 });
@@ -70,6 +72,29 @@ describe('search and sharing', () => {
       titles.add(title); descriptions.add(d);
     }
     assert.equal(titles.size, PAGES.length); assert.equal(descriptions.size, PAGES.length);
+  });
+
+  test('the app page and the welcome page say the same thing about the product', () => {
+    const app = read('index.html'), welcome = read('welcome.html'), total = Object.keys(data.FP.exercises).length;
+    for (const k of ['og:title', 'og:description', 'og:image:alt']) assert.equal(meta(app, k), meta(welcome, k), k);
+    const h1 = welcome.match(/<h1>([\s\S]*?)<\/h1>/)[1].replace(/&nbsp;/g, ' ');
+    assert.equal(meta(app, 'og:title').toLowerCase(), `FormPilot: ${h1}`.toLowerCase());
+    for (const s of [meta(app, 'description'), meta(welcome, 'description'), app.match(/<noscript>([\s\S]*?)<\/noscript>/)[1]]) {
+      for (const w of ['eights', 'calisthenics', 'cardio', 'mobility', 'outdoors', `${total} exercises`]) assert.ok(s.includes(w), `${w}: ${s}`);
+    }
+    assert.doesNotMatch(app, /gym workouts|at the gym"/);
+  });
+
+  test('the main menu names each part of the page once, in the bar and in the phone menu', () => {
+    const nav = read('welcome.html').match(/<nav class="nav"[\s\S]*?<\/nav>/)[0];
+    const bar = [...nav.matchAll(/<a class="link" href="([^"]+)"/g)].map((m) => m[1]);
+    const sheet = [...nav.match(/<div class="menu-sheet">([\s\S]*?)<\/div>/)[1].matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+    assert.ok(bar.length >= 4); assert.equal(new Set(bar).size, bar.length); assert.deepEqual(sheet, bar);
+  });
+
+  test('manifest colours are the dark scene colour of the app, so opening it does not flash another colour', () => {
+    const m = JSON.parse(read('manifest.webmanifest')), dark = read('index.html').match(/<meta name="theme-color" content="([^"]+)"/)[1];
+    assert.equal(m.theme_color, dark); assert.equal(m.background_color, dark);
   });
 
   test('the share picture is a real 1200 x 630 JPEG', () => {

@@ -239,23 +239,25 @@ describe('outside the static edition nothing changed', () => {
     assert.ok(settings.includes('id="movecode"'));
     assert.ok(!settings.includes('fpa-migrate'));
     assert.match(b.render('#/pro'), /\$19\.99\/year/);
+    assert.match(b.render('#/pro'), /data-fpa="checkout"[^>]*>Start 7-day free trial</, 'the button keeps the promise of the website');
     assert.ok(b.render('#/support').includes('id="fps-form"'));
     b.window.FPAccount.paywall('history');
     assert.ok(b.modalHtml().includes('data-fpa-pw="go"'));
   });
 });
 
-// The legal pages (linked from Settings) link to welcome.html, which shows prices and a free-trial button.
-// In the static edition they must point back to the app instead, without pretending to be the Android app.
+// welcome.html is the public introduction. In the static edition it stays open without prices, trial, ads and accounts;
+// in the Android app it opens the app. Neither may be mistaken for the other.
 describe('public pages (welcome, privacy, terms, delete-account)', () => {
   const PAGES = ['welcome.html', 'privacy.html', 'terms.html', 'delete-account.html'];
 
-  function page({ host = LEGACY, file = 'privacy.html', newHomeLive, ls = {} } = {}) {
+  function page({ host = LEGACY, file = 'privacy.html', newHomeLive, ls = {}, twa = false } = {}) {
     const links = [
       { href: 'welcome.html' }, { href: './' }, { href: '/delete-account' }, { href: 'terms.html' },
     ].map((l) => ({ getAttribute: () => l.href, setAttribute(k, v) { l.href = v; }, get href() { return l.href; }, l }));
-    const web = { hidden: false }, app = { hidden: true };
-    const session = new Map();
+    const web = { hidden: false }, app = { hidden: true }, paid = { hidden: false }, only = { hidden: true };
+    const offers = { textContent: '{"offers":[{"price":"0"},{"price":"19.99"}]}' };
+    const session = new Map(twa ? [['formpilot.twa', '1']] : []);
     const replaced = [];
     const window = {
       localStorage: { getItem: (k) => (k in ls ? ls[k] : null) },
@@ -263,7 +265,8 @@ describe('public pages (welcome, privacy, terms, delete-account)', () => {
       location: { hostname: host, pathname: (host === LEGACY ? '/formpilot/' : '/') + file, search: '', replace: (u) => replaced.push(u) },
       document: {
         readyState: 'complete', referrer: '',
-        querySelectorAll: (sel) => (sel === 'a[href]' ? links : sel === '[data-web-only]' ? [web] : sel === '[data-app-only]' ? [app] : []),
+        querySelectorAll: (sel) => (sel === 'a[href]' ? links : sel === '[data-web-only]' ? [web] : sel === '[data-app-only]' ? [app] : sel === '[data-static-hide]' ? [paid] : sel === '[data-static-only]' ? [only] : /ld\+json/.test(sel) ? [offers] : []),
+        documentElement: { dataset: {} },
         addEventListener() {},
       },
       URLSearchParams,
@@ -273,7 +276,7 @@ describe('public pages (welcome, privacy, terms, delete-account)', () => {
     vm.runInContext(read('config.js'), window);
     if (newHomeLive !== undefined) window.FP_CONFIG.newHomeLive = newHomeLive;
     vm.runInContext(read('twa-web-only.js'), window);
-    return { hrefs: links.map((l) => l.l.href), web, app, session, replaced };
+    return { hrefs: links.map((l) => l.l.href), web, app, paid, only, session, replaced, prices: JSON.parse(offers.textContent).offers.map((o) => o.price), edition: window.document.documentElement.dataset.edition };
   }
 
   test('every public page loads config.js before twa-web-only.js', () => {
@@ -305,14 +308,45 @@ describe('public pages (welcome, privacy, terms, delete-account)', () => {
     assert.deepEqual(run('system'), [DARK, LIGHT, DARK]);
   });
 
-  test('static edition: welcome links go to the app, welcome.html opens the app, no Android flag', () => {
+  test('static edition: welcome.html stays open without Pro, prices and accounts, no Android flag', () => {
     const p = page();
-    assert.deepEqual(p.hrefs, ['./', './', 'delete-account.html', 'terms.html']);
+    assert.deepEqual(p.hrefs, ['welcome.html', './', 'delete-account.html', 'terms.html']);
     assert.equal(p.web.hidden, false, 'legal text is left as it is');
     assert.equal(p.app.hidden, true);
     assert.equal(p.session.get('formpilot.twa'), undefined, 'play.js must not think it runs in the Android app');
-    assert.deepEqual(page({ file: 'welcome.html' }).replaced, ['./']);
-    assert.deepEqual(page({ host: 'localhost', ls: { 'formpilot.forceStatic': '1' } }).hrefs[0], './');
+    for (const w of [page({ file: 'welcome.html' }), page({ file: 'welcome.html', host: 'localhost', ls: { 'formpilot.forceStatic': '1' } })]) {
+      assert.deepEqual(w.replaced, []);
+      assert.deepEqual([w.edition, w.paid.hidden, w.only.hidden, w.prices.join()], ['static', true, false, '0']);
+    }
+  });
+
+  test('static edition: a person who already trains goes from the legal pages back to the app', () => {
+    const ls = { 'formpilot.v1': '{"settings":{}}' };
+    assert.equal(page({ ls }).hrefs[0], './');
+    assert.equal(page({ ls, file: 'welcome.html' }).hrefs[0], 'welcome.html');
+  });
+
+  test('Android app: welcome.html opens the app, also at the static address, and links skip it', () => {
+    for (const host of [LEGACY, 'formpilot.metasysltd.com']) {
+      assert.deepEqual(page({ host, twa: true, file: 'welcome.html' }).replaced, ['./']);
+      const p = page({ host, twa: true });
+      assert.equal(p.hrefs[0], './'); assert.equal(p.web.hidden, true); assert.equal(p.app.hidden, false);
+    }
+  });
+
+  test('what a visitor reads on welcome.html in the static edition: no price, Pro offer, trial, ad or sign-in', () => {
+    // drop every element marked data-static-hide, counting nested tags of the same name
+    let html = read('welcome.html').replace(/<head>[\s\S]*?<\/head>/, '');
+    for (let m; (m = /<([a-z0-9]+)\b[^>]*\sdata-static-hide[^>]*>/.exec(html));) {
+      const tag = new RegExp(`<(/?)${m[1]}\\b[^>]*>`, 'g'); tag.lastIndex = m.index;
+      let depth = 0, t; do { t = tag.exec(html); depth += t[1] ? -1 : 1; } while (depth);
+      html = html.slice(0, m.index) + html.slice(tag.lastIndex);
+    }
+    const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    assert.ok(text.includes('Accounts and Pro are coming soon.'));
+    assert.doesNotMatch(text.replace('Accounts and Pro are coming soon.', ''), /\$\s?\d|\bPro\b|trial|sign-in|\bad\b|cloud backup|Pricing|prices|billing|lifetime/i);
+    assert.equal((text.match(/Do I need an account\?/g) || []).length, 1);
+    assert.match(read('landing.css'), /:root\[data-edition="static"\] \[data-static-hide\] \{ display: none !important; \}/, 'never flashes while loading');
   });
 
   test('outside the static edition the public pages are unchanged', () => {
@@ -321,6 +355,7 @@ describe('public pages (welcome, privacy, terms, delete-account)', () => {
       assert.deepEqual(p.hrefs, ['welcome.html', './', '/delete-account', 'terms.html'], JSON.stringify(opts));
       assert.deepEqual(page({ ...opts, file: 'welcome.html' }).replaced, []);
       assert.equal(p.session.get('formpilot.twa'), undefined);
+      assert.deepEqual([p.edition, p.paid.hidden, p.only.hidden, p.prices.length], [undefined, false, true, 2]);
     }
   });
 });

@@ -11,6 +11,7 @@
 
 ## Pages
 
+- [Features and questions](https://metasysltd.github.io/formpilot/welcome.html)
 - [Open the app](https://metasysltd.github.io/formpilot/)
 - [Privacy policy](https://metasysltd.github.io/formpilot/privacy.html)
 - [Terms of use](https://metasysltd.github.io/formpilot/terms.html)

@@ -30,12 +30,11 @@ export function site(source = read('config.js')) {
 
 /** Public address of a page. key: '' (the app), 'welcome', 'privacy', 'terms', 'delete-account'. */
 export function pageUrl(key, s) {
-  // on GitHub Pages welcome.html sends people straight to the app (twa-web-only.js), so its address is the app's
-  if (!s.live) return PAGES_HOME + (key && key !== 'welcome' ? key + '.html' : '');
+  if (!s.live) return PAGES_HOME + (key ? key + '.html' : '');
   return s.appUrl + key;
 }
 
-const WELCOME_LINE = /^- \[Features, prices and questions\]\(.*\)\n/m;
+const WELCOME_LINE = /^- \[Features(?:, prices)? and questions\]\(.*\)\n/m;
 export function rewrite(file, text, s) {
   const base = s.live ? s.appUrl : PAGES_HOME;
   const own = file.replace(/(^index)?\.html$/, '');
@@ -49,13 +48,13 @@ export function rewrite(file, text, s) {
     t = t.replace(/(<link rel="canonical" href=|<meta property="og:url" content=)"[^"]*"/g, `$1"${pageUrl(own, s)}"`);
   }
   if (file === 'delete-account.html') t = t.replace(/(<meta property="og:url" content=)"[^"]*"/, `$1"${pageUrl(own, s)}"`);
-  // the welcome page is a page of its own only on the new home
-  if (file === 'llms.txt') t = t.replace(WELCOME_LINE, '').replace(/(## Pages\n\n)/, s.live ? `$1- [Features, prices and questions](${pageUrl('welcome', s)})\n` : '$1');
+  // the static edition hides the prices (twa-web-only.js), so its line does not promise them
+  if (file === 'llms.txt') t = t.replace(WELCOME_LINE, '').replace(/(## Pages\n\n)/, `$1- [${s.live ? 'Features, prices and questions' : 'Features and questions'}](${pageUrl('welcome', s)})\n`);
   return t;
 }
 
 export function sitemap(s) {
-  const keys = s.live ? ['', 'welcome', 'privacy', 'terms'] : ['', 'privacy', 'terms'];
+  const keys = ['', 'welcome', 'privacy', 'terms'];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${keys.map((k) => `  <url><loc>${pageUrl(k, s)}</loc></url>`).join('\n')}\n</urlset>\n`;
 }
 

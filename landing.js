@@ -7,6 +7,12 @@
     document.addEventListener('click', function (e) { if (menu.open && (!menu.contains(e.target) || e.target.closest('a'))) menu.open = false; });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.firstElementChild.focus(); } });
   }
+  // on phones the header button comes in when the big button of the first screen has scrolled away (landing.css)
+  var bar = document.querySelector('[data-late-cta]'), big = document.querySelector('.hero .btn.primary');
+  if (bar && !(big && 'IntersectionObserver' in window)) bar.classList.remove('late');
+  else if (bar) {
+    new IntersectionObserver(function (e) { bar.classList.toggle('late', e[e.length - 1].isIntersecting); }, { rootMargin: '-76px 0px 0px 0px' }).observe(big);
+  }
   function stop(a) {
     var v = a.querySelector('video'); if (v) v.remove();
     a.classList.remove('on', 'wait');

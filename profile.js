@@ -627,6 +627,8 @@
     const ua = String((window.navigator || {}).userAgent || '');
     return /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|DuckDuckGo|YaBrowser/.test(ua);
   }
+  /** The Android app: the public introduction shows web prices, so it is not linked there. */
+  function inPlayApp() { try { return !!(window.FPPlay && window.FPPlay.isTwa()); } catch (e) { return false; } }
   function staticEd() {
     try { const c = window.FP_CONFIG; return !!(c && typeof c.staticEdition === 'function' && c.staticEdition() === true); } catch (e) { return false; }
   }
@@ -804,7 +806,7 @@
         </ul>
         <button type="button" class="fpo-cta" data-q="next">Get started</button>
         <button type="button" class="fpo-link" data-q="sheet" data-v="back">I already use FormPilot</button>
-        <button type="button" class="fpo-quiet" data-q="sheet" data-v="info">Not medical advice</button>
+        <div class="fpo-quiets">${inPlayApp() ? '' : '<a class="fpo-quiet" href="welcome.html">See how it works</a>'}<button type="button" class="fpo-quiet" data-q="sheet" data-v="info">Not medical advice</button></div>
       </div>`;
     }
 
