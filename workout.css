@@ -113,14 +113,14 @@ body.hurt-on .fp-go-set .fp-go-foot, body.hurt-on .fp-exfoot { padding-right: 14
 .fp-ic:empty { visibility: hidden; }
 .fp-ic:active { transform: scale(.92); }
 .fp-go-title { flex: 1; min-width: 0; text-align: center; font-family: var(--font-head); font-weight: 700; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fp-go-panel { position: relative; flex: none; height: 188px; margin-top: 14px; border-radius: 28px; overflow: hidden; background: linear-gradient(180deg, #24353D, #18252C); box-shadow: var(--lift);
+.fp-go-panel { position: relative; flex: 1 1 188px; min-height: 164px; max-height: calc((min(100vw, 640px) - 40px) * 0.5625); margin-top: 14px; border-radius: 28px; overflow: hidden; background: linear-gradient(180deg, #2E3236, #3B3C3F); box-shadow: var(--lift);
   /* the demo panel stays dark in both themes, like the design */
-  --mo-a: #2FB9CC; --mo-b: #6BE0D0; --mo-acc: #4AD6C4; --mo-ln: rgba(245, 248, 249, 0.10); --mo-j: #18252C;
+  --mo-a: #2FB9CC; --mo-b: #6BE0D0; --mo-acc: #4AD6C4; --mo-ln: rgba(245, 248, 249, 0.12); --mo-j: #303438;
   --fig: #7cf5c4; --fig2: #3f7d68; --eq: #3B4E58; --metal: #c8d0dc; --bg: #18252C; --text: #F5F8F9; --mute: #A6AFB5; --line: rgba(255, 255, 255, 0.07); --line2: rgba(255, 255, 255, 0.14); color: #F5F8F9; }
 .fp-go-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .fp-go-stage > svg { width: 100%; height: 100%; display: block; }
 .fp-go-stage > svg.fp-mo { width: 180px; height: 172px; }
-.fp-go-stage video.demo { width: 100%; height: 100%; object-fit: cover; object-position: 50% 55%; display: block; }
+.fp-go-stage video.demo { width: 100%; height: 100%; object-fit: contain; display: block; }
 .fp-clock { position: absolute; left: 14px; bottom: 14px; padding: 6px 10px; border-radius: var(--radius-pill); background: rgba(0, 0, 0, 0.45); color: #F5F8F9; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .fp-panel-btn { position: absolute; right: 12px; bottom: 12px; min-height: 46px; padding: 0 18px 0 14px; border: 0; border-radius: var(--radius-pill); background: linear-gradient(180deg, #6BE0D0, #3CCBBB 52%, #2CB6B4); color: #04252B; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 8px 18px -8px rgba(2, 9, 13, 0.7); display: inline-flex; align-items: center; gap: 6px; font: inherit; font-family: var(--font-head); font-size: 15px; font-weight: 700; cursor: pointer; }
 .fp-panel-btn .ico { width: 16px; height: 16px; }
@@ -155,7 +155,7 @@ body.hurt-on .fp-go-set .fp-go-foot, body.hurt-on .fp-exfoot { padding-right: 14
   .fp-h1 { font-size: 28px; }
   .fp-start { min-height: 232px; }
   .fp-start-art { right: -48px; top: -40px; }
-  .fp-go-panel { height: 148px; margin-top: 10px; }
+  .fp-go-panel { min-height: 148px; flex-basis: 148px; margin-top: 10px; }
   .fp-go-meta { margin-top: 8px; }
   .fp-steps { margin-top: 10px; }
   .fp-step { height: 88px; }
@@ -164,7 +164,6 @@ body.hurt-on .fp-go-set .fp-go-foot, body.hurt-on .fp-exfoot { padding-right: 14
   .fp-hint { margin-top: 8px; }
   .stage .svgw { aspect-ratio: 16 / 8.6; }
 }
-@media (min-width: 600px) and (min-height: 741px) { .fp-go-panel { height: 340px; } }
 .fp-go-done { margin-top: 18px; }
 /* check-in before the first set */
 .fp-go-check .fp-h1 { margin-top: 28px; margin-bottom: 20px; }
