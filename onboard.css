@@ -119,8 +119,9 @@
 .fpo-tick { width: 24px; height: 24px; flex: none; border-radius: 99px; border: 2px solid var(--fpo-dot); display: flex; align-items: center; justify-content: center; }
 .fpo-tick.sq { border-radius: 7px; }
 .fpo-tick.on { border: 0; background: var(--acc); color: var(--accInk); }
+.fpo-note { margin: 18px 4px 0; font-size: 14px; line-height: 1.45; color: var(--mute); }
 .fpo-list { display: flex; flex-direction: column; gap: 12px; }
-.fpo-card.row { height: 80px; }
+.fpo-card.row { min-height: 80px; padding-top: 10px; padding-bottom: 10px; }
 .fpo-card.row.slim { height: auto; min-height: 68px; padding-top: 12px; padding-bottom: 12px; }
 .fpo-card.row.slim .fpo-lb { font-size: 16px; }
 .fpo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -160,9 +161,9 @@
 .fpo-first { margin-top: 14px; padding-bottom: 6px; }
 .fpo-count { font-size: 14px; color: var(--mute); }
 .fpo-exlist { list-style: none; margin: 2px 0 0; padding: 0; }
-.fpo-exlist li { display: flex; align-items: center; gap: 16px; height: 60px; border-top: 1px solid var(--fpo-hair); }
+.fpo-exlist li { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; border-top: 1px solid var(--fpo-hair); }
 .fpo-exlist .n { width: 28px; flex: none; font-family: var(--font-head); font-weight: 700; font-size: 14px; color: var(--mute); }
-.fpo-exlist .nm { flex: 1; min-width: 0; font-family: var(--font-head); font-weight: 700; font-size: 16px; letter-spacing: -0.01em; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fpo-exlist .nm { flex: 1; min-width: 0; font-family: var(--font-head); font-weight: 700; font-size: 16px; line-height: 1.25; letter-spacing: -0.01em; color: var(--text); }
 .fpo-exlist .ds { flex: none; font-size: 14px; color: var(--mute); }
 
 /* ---------- sheets inside the first run (not medical advice, welcome back, change plan) ---------- */
@@ -205,7 +206,7 @@
   .fpo-h { margin-top: 18px; font-size: 30px; }
   .fpo-body { margin-top: 20px; }
   .fpo-card.tall { height: 104px; }
-  .fpo-card.row { height: 68px; }
+  .fpo-card.row { min-height: 68px; }
   .fpo-num { height: 76px; }
   .fpo-card.row.slim { min-height: 58px; padding-top: 8px; padding-bottom: 8px; }
   .fpo-hero { font-size: 38px; }

@@ -566,7 +566,7 @@
       : `<p class="small mute">Model ${esc(s.model)}${s.fake ? ' (fake provider for testing, no real AI)' : ''} · safety check ${esc(s.safetyCheck)} · ${esc(s.consentedUsers)} ${s.consentedUsers === 1 ? 'person has' : 'people have'} agreed to the AI terms</p>`;
     const feat = ['coach', 'review', 'parse'].map((f) => {
       const t = s.today[f];
-      return `<tr><td>${esc(FEATURE[f])}</td><td>${esc(t.calls)}</td><td>${esc(t.ok)}</td><td>${esc(t.refused)}</td><td>${esc(t.errors)}</td><td>${esc(t.local)}</td><td>${esc(money(t.costUsd))}</td><td>${esc(s.caps[f])}</td></tr>`;
+      return `<tr><td>${esc(FEATURE[f])}</td><td data-l="Calls">${esc(t.calls)}</td><td data-l="OK">${esc(t.ok)}</td><td data-l="Refused">${esc(t.refused)}</td><td data-l="Errors">${esc(t.errors)}</td><td data-l="No AI needed">${esc(t.local)}</td><td data-l="Cost">${esc(money(t.costUsd))}</td><td data-l="Cap a day">${esc(s.caps[f])}</td></tr>`;
     }).join('');
     const maxCost = Math.max(...s.days.map((d) => d.costUsd), 0);
     const days = s.days.slice().reverse().map((d) => `<div class="fpad-day"><span class="small">${esc(fmtDay(`${d.date}T00:00:00Z`))}</span>
@@ -586,7 +586,7 @@
       ${over && s.configured ? '<p class="small fp-danger">Today\'s budget is used up, so the coach is resting until midnight UTC. Raise AI_DAILY_BUDGET_USD in Vercel if you want more.</p>' : ''}
       ${err}
       <h3>Today</h3>
-      <div class="fpad-scroll"><table class="fpad-table"><thead><tr><th>Feature</th><th>Calls</th><th>OK</th><th>Refused</th><th>Errors</th><th>No AI needed</th><th>Cost</th><th>Cap a day</th></tr></thead><tbody>${feat}</tbody></table></div>
+      <div class="fpad-scroll"><table class="fpad-table fpad-stack"><thead><tr><th>Feature</th><th>Calls</th><th>OK</th><th>Refused</th><th>Errors</th><th>No AI needed</th><th>Cost</th><th>Cap a day</th></tr></thead><tbody>${feat}</tbody></table></div>
       <h3 class="fpad-sub">Last 14 days</h3>
       <div class="fpad-days">${days}</div>
       <p class="small mute">Spend is an estimate from token counts and the prices in AI_PRICE_IN_PER_M and AI_PRICE_OUT_PER_M. Check the real balance at platform.deepseek.com.</p>

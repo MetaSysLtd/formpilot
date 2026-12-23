@@ -367,7 +367,8 @@
   const Q_GOALS = [['strength', 'Get stronger', 'dumbbell'], ['muscle', 'Build muscle', 'muscle'], ['fat_loss', 'Lose fat', 'flame'],
     ['recomp', 'Lose fat, build muscle', 'pulse'], ['general', 'General fitness', 'heart']];
   const Q_LEVELS = [['new', 'New to it', 'bars1'], ['returning', 'Coming back', 'bars2'], ['some', 'Some experience', 'bars3']];
-  const Q_EQUIP = [['gym', 'Full gym', 'gym'], ['dumbbells', 'Dumbbells only', 'dumbbell'], ['home', 'At home', 'home']];
+  const Q_EQUIP = [['gym', 'Full gym', 'gym', 'Machines, cables, dumbbells'], ['dumbbells', 'Dumbbells only', 'dumbbell', 'A pair, with a bench or floor'],
+    ['home', 'At home', 'home', 'Floor space, light dumbbells']];
   const Q_LIMITS = [['back', 'Lower back'], ['neck', 'Neck'], ['knees', 'Knees'], ['shoulders', 'Shoulders']];
   const QUESTIONS = 6; // goal, experience, days, where, protect, start
   const HOME_SHEET_KEY = 'formpilot.homeSheet';
@@ -472,7 +473,7 @@
     const tick = (on, square) => (on
       ? `<span class="fpo-tick on" aria-hidden="true">${svg('check', 15, 3)}</span>`
       : `<span class="fpo-tick${square ? ' sq' : ''}" aria-hidden="true"></span>`);
-    const card = (k, v, label, icon, on, cls) => `<button type="button" class="fpo-card ${cls || ''}${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-q="pick" data-k="${k}" data-v="${esc(v)}">${icon ? `<span class="fpo-ic">${svg(icon)}</span>` : ''}<span class="fpo-lb">${esc(label)}</span>${tick(on)}</button>`;
+    const card = (k, v, label, icon, on, cls, sub) => `<button type="button" class="fpo-card ${cls || ''}${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-q="pick" data-k="${k}" data-v="${esc(v)}">${icon ? `<span class="fpo-ic">${svg(icon)}</span>` : ''}<span class="fpo-lb">${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${tick(on)}</button>`;
     const dots = () => `<div class="fpo-dots" role="img" aria-label="Step ${q.step} of ${QUESTIONS}">${Array.from({ length: QUESTIONS }, (_, i) => `<i class="${i + 1 < q.step ? 'done' : i + 1 === q.step ? 'now' : ''}"></i>`).join('')}</div>`;
     const top = (withDots) => `<div class="fpo-top"><button type="button" class="fpo-back" data-q="back" aria-label="Back">${svg('back', 26, 2)}</button>${withDots ? dots() : ''}<span class="fpo-sp" aria-hidden="true"></span></div>`;
     const head = (title, sub) => `<h1 class="fpo-h" id="fpq-title" tabindex="-1">${esc(title)}</h1>${sub ? `<p class="fpo-sub">${esc(sub)}</p>` : ''}`;
@@ -506,8 +507,9 @@
         <div class="fpo-label" id="fpo-mins">Minutes each time</div>
         <div class="fpo-nums sm" role="radiogroup" aria-labelledby="fpo-mins">${MINUTES.map((v) =>
           `<button type="button" class="fpo-num${draft.minutes === v ? ' on' : ''}" role="radio" aria-checked="${draft.minutes === v}" aria-label="${v} minutes" data-q="pick" data-k="mins" data-v="${v}">${v}</button>`).join('')}</div>`),
-      4: () => question('Where will you train?', '', `<div class="fpo-list" role="radiogroup" aria-labelledby="fpq-title">${Q_EQUIP.map(([v, label, icon]) =>
-        card('equip', v, label, icon, draft.equipment === v, 'row')).join('')}</div>`),
+      4: () => question('Where will you train?', '', `<div class="fpo-list" role="radiogroup" aria-labelledby="fpq-title">${Q_EQUIP.map(([v, label, icon, sub]) =>
+        card('equip', v, label, icon, draft.equipment === v, 'row', sub)).join('')}</div>
+        <p class="fpo-note">Every plan needs at least a pair of light dumbbells. There is no bodyweight-only plan yet.</p>`),
       5: () => {
         const none = q.limitsPicked && !LIMIT_KEYS.some((k) => draft.limits[k]);
         const multi = (k, label, on) => `<button type="button" class="fpo-card chip${on ? ' on' : ''}" aria-pressed="${on}" data-q="limit" data-v="${k}"><span class="fpo-lb">${esc(label)}</span>${tick(on, true)}</button>`;

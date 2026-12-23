@@ -620,7 +620,7 @@
     const mins = D.items.length ? estimateMinutes(D) : 0;
     let h = `<div class="card fpp-day" role="tabpanel"><div class="row between"><h3 style="margin:0">${DAYF[k]}</h3>${mins ? `<span class="chip">About ${mins} min</span>` : ''}</div>
       <div class="grid2"><div><label class="f" for="fpp-dn">Day name</label><input type="text" id="fpp-dn" data-f="dname" maxlength="30" placeholder="Workout" value="${esc(D.name)}" autocomplete="off"></div>
-      <div><label class="f" for="fpp-df">Focus</label><input type="text" id="fpp-df" data-f="dfocus" maxlength="40" placeholder="Chest and back" value="${esc(D.focus)}" autocomplete="off"></div></div>
+      <div><label class="f" for="fpp-df">Focus</label><input type="text" id="fpp-df" data-f="dfocus" maxlength="40" placeholder="Optional" value="${esc(D.focus)}" autocomplete="off"></div></div>
       <div class="grid2 fpp-sel2"><div><label class="f" for="fpp-w">Warm-up</label><select id="fpp-w" data-f="warm">${opt(fp.warmups, D.warm)}</select></div>
       <div><label class="f" for="fpp-c">Cool-down</label><select id="fpp-c" data-f="cool">${opt(fp.cooldowns, D.cool, 'sunday')}</select></div></div>
       <div class="section-h"><h3 style="margin:0">Exercises</h3><span class="small mute">${D.items.length} of ${MAX_ITEMS}</span></div>`;

@@ -170,6 +170,10 @@ details[open] > summary span.chev { transform: rotate(180deg); }
 
 /* exercise page */
 /* sub-pages: a glass back button that stays in reach while the page scrolls (the app bar steps aside, .fp-subpage) */
+/* .top is a strip: what scrolls under it blurs and fades out, so the button never sits on top of a sentence */
+.top::before { content: ""; position: absolute; z-index: -1; left: -20px; right: -20px; top: calc(-8px - var(--safe-t)); bottom: -14px; pointer-events: none; opacity: 0; transition: opacity .18s; background: linear-gradient(to bottom, color-mix(in srgb, var(--page) 72%, transparent) 62%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); -webkit-mask-image: linear-gradient(to bottom, #000 66%, transparent); mask-image: linear-gradient(to bottom, #000 66%, transparent); }
+body.scrolled .top::before { opacity: 1; }
+body.fp-build #app .top::before { display: none; }
 .top { position: sticky; top: calc(8px + var(--safe-t)); z-index: 12; display: flex; align-items: center; gap: 8px; margin: 10px 0 14px; min-height: 44px; pointer-events: none; }
 .top > * { pointer-events: auto; }
 .top > .grow { pointer-events: none; }
@@ -303,7 +307,7 @@ body.sheet-open #hurt { display: none; }
 .opt:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 .opt.fp-aim { box-shadow: var(--rim), var(--shadow-1), inset 0 0 0 2px var(--acc); }
 .opt b { display: block; font-family: var(--font-head); font-size: 16px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
-.opt span { font-size: 13px; color: var(--mute); }
+.opt span { display: block; margin-top: 2px; font-size: 13px; line-height: 1.35; color: var(--mute); }
 .opt.badopt { background: color-mix(in srgb, var(--bad) 13%, var(--raised)); box-shadow: var(--rim), var(--shadow-1), inset 0 0 0 1.5px color-mix(in srgb, var(--bad) 55%, transparent); }
 .sore { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .sore button { padding: 10px 2px; min-height: 64px; border-radius: var(--radius-md); border: 1px solid var(--line); background: var(--card); color: var(--text); font-family: inherit; font-weight: 600; font-size: 11px; cursor: pointer; }
@@ -316,9 +320,10 @@ body.sheet-open #hurt { display: none; }
 .timer .ringt .fgc { stroke: var(--acc); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; }
 .timer .ringt text { fill: var(--text); font-family: var(--font-head); font-size: 22px; font-weight: 800; text-anchor: middle; font-variant-numeric: tabular-nums; }
 
-#toast { position: fixed; left: 50%; top: calc(12px + var(--safe-t)); transform: translateX(-50%); z-index: 60; background: var(--glass-solid); color: var(--text); padding: 13px 20px; border-radius: 24px; font-weight: 600; font-size: 15px; line-height: 1.3; width: max-content; max-width: calc(100vw - 32px); box-shadow: var(--rim), var(--shadow-2); display: flex; align-items: center; gap: 10px; animation: drop .35s var(--ease); pointer-events: none; }
+/* every message sits just above the bottom bar, Done button, sheet or dialog (app.js placeToast), never on a heading */
+#toast { position: fixed; left: 50%; bottom: calc(88px + var(--safe-b)); transform: translateX(-50%); z-index: 60; background: var(--glass-solid); color: var(--text); padding: 13px 20px; border-radius: 24px; font-weight: 600; font-size: 15px; line-height: 1.3; width: max-content; max-width: calc(100vw - 32px); box-shadow: var(--rim), var(--shadow-2); display: flex; align-items: center; gap: 10px; animation: drop .35s var(--ease); pointer-events: none; }
 #toast.ok::before { content: ""; width: 20px; height: 20px; flex: none; background: var(--acc); -webkit-mask: var(--i-check) center / contain no-repeat; mask: var(--i-check) center / contain no-repeat; }
-@keyframes drop { from { opacity: 0; transform: translate(-50%, -16px); } }
+@keyframes drop { from { opacity: 0; transform: translate(-50%, 16px); } }
 
 /* progress: four numbers on one panel */
 .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; margin: 14px 0; border-radius: 24px; overflow: hidden; background: var(--panel); box-shadow: var(--rim), var(--lift); }
@@ -326,6 +331,11 @@ body.sheet-open #hurt { display: none; }
 .tile b { display: block; font-family: var(--font-head); font-size: 30px; font-weight: 800; letter-spacing: -0.04em; line-height: 1.1; }
 .tile span { font-size: var(--fs-note); color: var(--mute); }
 .heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: 3px; }
+.fp-heat12 { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 4px 6px; font-size: 12px; font-weight: 600; line-height: 1; color: var(--mute); }
+.fp-hm { grid-column: 2; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; min-height: 14px; }
+.fp-hm span { grid-row: 1; white-space: nowrap; }
+.fp-hw { display: grid; grid-template-rows: repeat(7, 1fr); gap: 3px; align-items: center; }
+.fp-heat12 .heat { grid-template-columns: repeat(12, minmax(0, 1fr)); }
 .heat i { aspect-ratio: 1; border-radius: 6px; background: var(--well); }
 .heat i.l1 { background: color-mix(in srgb, var(--acc) 42%, var(--well)); }
 .heat.cal { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(7, 1fr); gap: 6px; }
@@ -336,7 +346,6 @@ body.sheet-open #hurt { display: none; }
 .chart svg { width: 100%; height: auto; display: block; }
 .chart .ax { stroke: var(--line); }
 .chart .ln { fill: none; stroke: var(--acc); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-.chart .ln2 { fill: none; stroke: var(--warn); stroke-width: 2; stroke-dasharray: 4 3; }
 .chart .dot { fill: var(--acc); }
 .chart .bar { fill: var(--acc); }
 .chart text { fill: var(--mute); font-size: 10px; }
@@ -777,8 +786,17 @@ details > summary::-webkit-details-marker { display: none; }
 .fpg-dl div { min-width: 0; }
 .fpg-dl dt { font-size: 12px; color: var(--mute); font-weight: 600; }
 .fpg-dl dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
-.fpg-day { padding-bottom: 8px; }
-.fpg-day h3 { font-size: 16px; }
+.fpg-lead { margin: 6px 0 14px; color: var(--mute); }
+.fpg-days { margin-top: 14px; border-radius: 24px; background: var(--panel); box-shadow: var(--rim), var(--lift); overflow: hidden; }
+.fpg-day + .fpg-day { box-shadow: inset 0 1px 0 var(--line); }
+.fpg-day > summary { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 12px 16px; cursor: pointer; list-style: none; }
+.fpg-day > summary::-webkit-details-marker { display: none; }
+.fpg-day > summary::after { content: ""; width: 18px; height: 18px; flex: none; background: var(--mute); -webkit-mask: var(--i-back) center / contain no-repeat; mask: var(--i-back) center / contain no-repeat; transform: rotate(-90deg); transition: transform .2s; }
+.fpg-day[open] > summary::after { transform: rotate(90deg); }
+.fpg-day > summary b { display: block; font-family: var(--font-head); font-size: 17px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.25; }
+.fpg-day > summary .grow > span { display: block; margin-top: 3px; font-size: 14px; line-height: 1.4; color: var(--mute); }
+.fpg-day > summary:focus-visible { outline: 2px solid var(--acc); outline-offset: -3px; border-radius: 22px; }
+.fpg-dayin { padding: 0 16px 14px; }
 .fpg-ex { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
 .fpg-ex:first-of-type { margin-top: 8px; }
 .fpg-ex .thumb { width: 48px; height: 46px; flex: none; border-radius: 10px; background: var(--bg); overflow: hidden; }
@@ -788,7 +806,6 @@ details > summary::-webkit-details-marker { display: none; }
 .fpg-cardio, .fpg-note { margin-top: 8px; }
 .fpg-why ul, .fpg-warn ul { margin: 6px 0 0; padding-left: 20px; }
 .fpg-why li, .fpg-warn li { margin: 4px 0; }
-.fpg-actions { display: grid; gap: 8px; margin-top: 14px; }
 .fpg-foot { margin-top: 14px; }
 
 /* ---- energy check-in ---- */
@@ -1048,5 +1065,5 @@ details > summary::-webkit-details-marker { display: none; }
 body.fp-build #tabs { display: none; }
 body.fp-build .fpp-savebar { bottom: calc(10px + var(--safe-b)); }
 body.fp-build #app .top { position: static; }
-.fpp-freenote a { display: inline-block; padding: 12px 8px; margin: -12px -8px; }
+.fpp-freenote a { display: inline-block; min-width: 46px; text-align: center; padding: 14px 8px; margin: -14px -10px -14px -11px; }
 .fpai-ex { display: inline-block; padding: 12px 0; margin: -12px 0; }

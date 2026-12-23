@@ -41,6 +41,16 @@ body.fpad-page { padding-bottom: calc(24px + var(--safe-b, 0px)); }
 .fpad-table th { text-align: left; font-size: 12px; color: var(--mute); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .fpad-table td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .fpad-table td:first-child { white-space: nowrap; }
+/* narrow screens: one block per feature, its numbers in two labelled columns */
+@media (max-width: 700px) {
+  .fpad-stack thead { display: none; }
+  .fpad-stack, .fpad-stack tbody { display: block; }
+  .fpad-stack tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .fpad-stack tr:first-child { border-top: 0; }
+  .fpad-table.fpad-stack td { display: flex; justify-content: space-between; gap: 8px; padding: 0; border: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .fpad-table.fpad-stack td:first-child { grid-column: 1 / -1; font-size: 15px; font-weight: 700; }
+  .fpad-stack td[data-l]::before { content: attr(data-l); color: var(--mute); font-weight: 400; }
+}
 /* Audit log: a table on wide screens, stacked cards on phones */
 .fpad-acards { display: none; list-style: none; margin: 8px 0 0; padding: 0; }
 .fpad-acard { padding: 10px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }

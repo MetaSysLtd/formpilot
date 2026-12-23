@@ -60,7 +60,7 @@ window.FP_VIDEOS = {
   cable_hip_abduction: { src: 'demos/cable_hip_abduction.mp4', poster: 'demos/cable_hip_abduction.jpg', dur: 6.04,
     steps: [[0, "LIFT OUT", "up"], [1.6, "HOLD", "hold"], [3.6, "RETURN", "down"], [4.9, "RESET", "rest"]] },
   pallof_press: { src: 'demos/pallof_press.mp4', poster: 'demos/pallof_press.jpg', dur: 6.04,
-    steps: [[0, "PRESS OUT", "up"], [1.3, "HOLD — RESIST", "hold"], [4.0, "BRING IN", "down"], [4.7, "RESET", "rest"]] },
+    steps: [[0, "PRESS OUT", "up"], [1.3, "HOLD + RESIST", "hold"], [4.0, "BRING IN", "down"], [4.7, "RESET", "rest"]] },
   easy_cardio: { src: 'demos/easy_cardio.mp4', poster: 'demos/easy_cardio.jpg', dur: 6.04,
     steps: [[0, "EASY PACE", "rest"]] },
   side_plank: { src: 'demos/side_plank.mp4', poster: 'demos/side_plank.jpg', dur: 6.04,

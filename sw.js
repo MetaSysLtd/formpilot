@@ -4,7 +4,7 @@
    Offline, the app address (including the Android app's start URL /?source=twa) answers with the cached app shell, and the
    legal pages answer with their own cached copy. Any other page that is not cached is sent to the app address: the shell's
    relative links would break at a deeper address such as /nonsense/a. */
-const CACHE = 'formpilot-v18';
+const CACHE = 'formpilot-v19';
 // Vercel serves the app at ./ (cleanUrls turns /index.html into a redirect to /). A cached redirect
 // cannot answer a navigation, so only ./ is cached and used as the offline page.
 const VOICE = ['push', 'pull', 'up', 'squeeze', 'hold', 'lower', 'down', 'drive', 'back', 'reach', 'brace', 'rest', 'ten', 'go', 'switch', 'time', 'lastset', 'complete', 'coachon', 'pain'];
@@ -16,7 +16,14 @@ const ASSETS = ['./', './style.css', './onboard.css', './workout.css', './config
   './fonts/inter-latin-400-normal.woff2', './fonts/inter-latin-500-normal.woff2', './fonts/inter-latin-600-normal.woff2',
   ...VOICE.map((k) => `./voice/${k}.mp3`)];
 
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
+// Pictures for the exercise lists, saved when the signal allows it: one that fails never stops the app from installing.
+const POSTERS = ['bike', 'bird_dog', 'cable_hip_abduction', 'cable_lateral_raise', 'calf_raise', 'chest_press_machine',
+  'db_curl', 'db_hip_thrust', 'db_lateral_raise', 'db_shoulder_press', 'dead_bug', 'easy_cardio', 'farmers_walk',
+  'floor_cable_row', 'glute_bridge', 'hammer_curl', 'leg_curl', 'leg_extension', 'leg_press', 'neutral_pulldown',
+  'overhead_triceps_ext', 'pallof_press', 'plank', 'push_up', 'rowing_machine', 'seated_leg_curl', 'side_plank',
+  'single_arm_row', 'split_squat', 'triceps_pushdown', 'walking_lunge'].map((k) => `./demos/${k}.jpg`);
+
+self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS).then(() => Promise.all(POSTERS.map(async (u) => { try { await c.add(u); } catch (e) { /* the drawing is shown instead */ } })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 
 // Vercel answers /privacy.html with a redirect to /privacy, and a browser refuses a redirected answer for a page: copy it.

@@ -43,6 +43,7 @@
   const addDays = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return keyOf(d); };
   const daysBetween = (a, b) => Math.round((fromKey(b) - fromKey(a)) / 86400000);
   const mondayOf = (k) => { const d = fromKey(k); const off = (d.getDay() + 6) % 7; d.setDate(d.getDate() - off); return keyOf(d); };
+  const shortDate = (k) => fromKey(k).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   const niceDate = (k) => fromKey(k).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 
   // ---------------- state ----------------
@@ -309,10 +310,31 @@
   function buzz(p) { if (navigator.vibrate) navigator.vibrate(p || 60); }
 
   // ---------------- toast / modal / sheet ----------------
-  let toastT;
-  function toast(t) { const el = $('#toast'), ok = / ✓$/.test(t); el.textContent = ok ? t.slice(0, -2) : t; if (el.classList) el.classList.toggle('ok', ok); el.hidden = true; void el.offsetWidth; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (el.hidden = true), 2600); }
+  let toastT, toastAt = 0;
+  // One place for every message: just above whatever is at the bottom (tab bar, Done button, rest timer, dialog).
+  // style.css knows the bars; a sheet or dialog has its own height, so that is measured here.
+  function placeToast() {
+    const el = $('#toast'); if (!el || !el.style) return;
+    const over = timer ? $('#sheet') : modalOpen() ? $('#modal .box') : null;
+    if (over && over.matches && over.matches('.fpo-box')) { el.style.bottom = '118px'; return; }
+    const h = over ? Number(over.offsetHeight) || 0 : 0;
+    if (!h) { el.style.bottom = ''; return; }
+    const room = window.innerHeight - h, low = timer || window.innerWidth < 680 ? h + 20 : room / 2 + h + 10;
+    el.style.bottom = `${Math.max(12, Math.min(low, window.innerHeight - 76))}px`;
+  }
+  // a message about the last screen does not follow to the next one (one shown just before the change belongs to it)
+  function clearToast() { if (Date.now() - toastAt > 700) { clearTimeout(toastT); $('#toast').hidden = true; } }
+  function toast(t) { placeToast(); toastAt = Date.now(); const el = $('#toast'), ok = / ✓$/.test(t); el.textContent = ok ? t.slice(0, -2) : t; if (el.classList) el.classList.toggle('ok', ok); el.hidden = true; void el.offsetWidth; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (el.hidden = true), 2600); }
+  // A double tap must not answer a sheet the person has not read yet: Done, then "Hard" as the sheet slides in under
+  // the finger. For a moment after a dialog or the timer sheet opens, taps on it do nothing (on the backdrop a little
+  // longer, since a tap there closes it). Event times count, so a slow phone is covered too.
+  const TAP_GUARD = 500, BACK_GUARD = 800, openedAt = { modal: -1e9, sheet: -1e9 };
+  const clockNow = () => { try { return performance.now(); } catch (e) { return Date.now(); } };
+  const tooSoon = (id, e) => { const d = (e && e.timeStamp > 0 ? e.timeStamp : clockNow()) - openedAt[id]; return d < (id === 'modal' && e.target === $('#modal') ? BACK_GUARD : TAP_GUARD); };
+  ['modal', 'sheet'].forEach((id) => { const el = $('#' + id); if (el && el.addEventListener) el.addEventListener('click', (e) => { if (tooSoon(id, e)) { e.preventDefault(); e.stopPropagation(); } }, true); });
   function modal(html, onMount) {
     const m = $('#modal'), was = modalOpen();
+    openedAt.modal = clockNow();
     if (!was) opener = document.activeElement || null;
     m.innerHTML = `<div class="box fade-in" role="dialog" aria-modal="true" tabindex="-1">${html}</div>`; m.hidden = false;
     delete m.dataset.sticky; m.fpBack = null;
@@ -394,8 +416,8 @@
     stopTimer(true);
     audio(); preloadVoice();
     timer = { end: Date.now() + secs * 1000, total: secs, title, sides: opts.sides ? 2 : 1, side: 1, next: opts.next || '', onDone: opts.onDone, t0: Date.now(), held: 0, paused: 0 };
-    const sh = $('#sheet'); sh.hidden = false; document.body.classList.add('sheet-open');
-    renderTimer(); timer.iv = setInterval(tickTimer, 250);
+    const sh = $('#sheet'); sh.hidden = false; document.body.classList.add('sheet-open'); openedAt.sheet = clockNow();
+    renderTimer(); placeToast(); timer.iv = setInterval(tickTimer, 250);
     keepRest();
   }
   // Phones drop a web app that is in the background (music, a message). The rest timer is written down, so opening
@@ -592,7 +614,9 @@
     window.scrollTo(0, 0);
     mount(p, a, b);
   }
-  window.addEventListener('hashchange', () => { route(); if (modalOpen()) holdBack(); });
+  // sub-pages: the strip behind the back button shows only while something is scrolled under it
+  window.addEventListener('scroll', () => document.body.classList.toggle('scrolled', window.scrollY > 6), { passive: true });
+  window.addEventListener('hashchange', () => { clearToast(); route(); if (modalOpen()) holdBack(); });
   // "Back" on a preview goes back in history when there is somewhere to go (no javascript: URL, which the CSP blocks)
   document.addEventListener('click', (e) => {
     const a = e.target && e.target.closest ? e.target.closest('a[data-back]') : null;
@@ -989,7 +1013,7 @@
     h += `<div class="fp-go-panel"><div class="fp-go-stage" id="gstage"></div><span class="fp-clock" id="gclock">0:00</span>
       ${timed && !complete ? `<button type="button" class="fp-panel-btn" data-act="gotimer" aria-label="Start the ${cardio ? 'cardio' : 'hold'} timer">${I.play}${cardio ? `${esc(G.r)} min` : `${esc(G.r)} s`}</button>` : ''}<button type="button" class="fp-formbtn" data-act="goform">${I.info}Form</button></div>`;
     const title = stopped ? 'Stopped' : complete ? 'All sets done' : cardio ? 'Cardio' : `Set ${logged + 1} of ${n}`;
-    h += `<div class="fp-go-meta"><span class="fp-go-set-t">${title}</span><button type="button" class="fp-go-exn" data-act="gojump">Exercise ${i + 1} of ${m.items.length}</button></div>`;
+    h += `<div class="fp-go-meta"><span class="fp-go-set-t">${title}${nameNote(ex) ? `<small>${esc(nameNote(ex).charAt(0).toUpperCase() + nameNote(ex).slice(1))}</small>` : ''}</span><button type="button" class="fp-go-exn" data-act="gojump">Exercise ${i + 1} of ${m.items.length}</button></div>`;
     // filled: logged. Outlined: the set you are on.
     h += `<div class="fp-segs">${Array.from({ length: n }, (_, k) => `<i class="${k < logged ? 'on' : k === logged && !complete ? 'now' : ''}"></i>`).join('')}</div>`;
     if (stopped) {
@@ -1015,7 +1039,7 @@
     else if (adj && adj.deload) hint = '<p class="fp-hint">Easier week: about 10% lighter.</p>';
     else if (cap !== null && cap !== undefined && usesWeight(ex)) hint = `<p class="fp-hint">Safety cap: ${esc(capText(cap))}</p>`;
     // the first time ever: the weight below is a guess, and says so
-    if (!cardio && logged === 0 && usesWeight(ex) && ex.startNote && !history(exId).length) hint += `<p class="fp-hint">${G.wd ? 'First time: the weight below is only a guess. ' : ''}Starting weight: ${esc(kgText(ex.startNote))}.</p>`;
+    if (!cardio && logged === 0 && usesWeight(ex) && ex.startNote && !history(exId).length) hint += `<p class="fp-hint">First time? ${G.wd ? 'This weight is only a guess. ' : ''}${esc(startText(ex))}</p>`;
     h += hint;
     const repLabel = cardio ? 'Minutes' : ex.type === 'time' ? 'Seconds' : ex.type === 'perSide' ? 'Reps each side' : ex.amrap ? 'Reps (2 short of max)' : 'Reps';
     const stepRow = (f, label, val, unit, aria) => `<div class="fp-step"><button type="button" class="fp-rb" data-gstep="${f}" data-d="-1" aria-label="Less ${aria}">${I.minus}</button>
@@ -1033,16 +1057,23 @@
     let w = null;
     return sets.slice(0, 6).map((x) => { const same = w !== null && x.w === w; w = x.w; return same ? `${x.r}${ex.type === 'time' ? ' s' : ''}` : setText(ex, x); }).join(', ');
   }
+  /** Minutes from the first to the last set logged. 0 when that says nothing: one set, or a gap of hours (a set
+   * corrected in the evening gets a new time). */
+  function setMinutes(s) {
+    const ts = Object.values(s.sets || {}).reduce((a, l) => a.concat(l || []), []).map((x) => (x && x.t) || 0).filter((t) => t > 1e12);
+    const n = ts.length > 1 ? Math.round((Math.max(...ts) - Math.min(...ts)) / 60000) : 0;
+    return n >= 1 && n <= 240 ? n : 0;
+  }
   function goDoneView(m) {
     const s = m.s, all = m.items.every((it) => itemDone(s, it));
     const doneN = m.items.filter((it) => itemDone(s, it)).length;
     G = null; goEx = null;
-    const lifts = m.items.length > 0;
+    const lifts = m.items.length > 0, mins = setMinutes(s);
     let h = `<div class="fp-go fp-go-end">${goTop(m.light ? 'Recovery day' : m.D.name)}<div class="fp-end-mark">${I.check}</div>
       <h1 class="fp-h1">${s.done ? (lifts ? 'Workout done' : 'Day done') : lifts && all ? 'Nice work' : 'Finish for today?'}</h1>
       ${lifts ? `<p class="fp-note">${doneN} of ${m.items.length} exercises done</p>` : ''}
       <div class="tiles fp-end-tiles">${lifts ? `<div class="tile"><b>${setsLogged(s)}</b><span>sets logged</span></div><div class="tile"><b>${Math.round(wv(volumeOf(s))).toLocaleString()}</b><span>${units()} moved</span></div>` : ''}
-      <div class="tile"><b>${streak()}</b><span>day streak</span></div><div class="tile"><b>${Math.round(progressOf(m) * 100)}%</b><span>of today's plan</span></div></div>`;
+      <div class="tile"><b>${streak()}</b><span>day streak</span></div>${lifts ? (mins ? `<div class="tile"><b>${mins} min</b><span>first to last set</span></div>` : '') : `<div class="tile"><b>${Math.round(progressOf(m) * 100)}%</b><span>of today's plan</span></div>`}</div>`;
     const coolLeft = m.cool && m.cool.items.some((_, i) => !s.checks['k' + i]);
     if ((m.cardio && !s.checks.cardio) || coolLeft) h += `<a class="fp-quiet" href="#/extras"><span class="grow"><b>${m.cardio && !s.checks.cardio ? 'Cardio and cool-down' : 'Cool-down'}</b><span>${m.cardio && !s.checks.cardio ? `${esc(X[m.cardio.ex].name)} · ${m.cardio.minutes} min` : `${esc(m.cool.name)}${m.cool.mins ? ` · ${m.cool.mins} min` : ''}`}</span></span>${I.chev}</a>`;
     h += `<p class="fp-note">Water, protein and sleep do the rest.</p>`;
@@ -1109,8 +1140,10 @@
         const rest = () => { startTimer(ex.rest || S.settings.rest, 'Rest', { next: `Set ${doneN + 1} of ${n}` }); speak('rest'); };
         if (e === 0) failureModal(rest); else rest();
       } else {
-        toast(`${ex.name} done ✓`); beep(1046, 0.15); setTimeout(() => beep(1318, 0.2), 140); speak('lastset');
-        goAfterExercise(todayModel(), i, ex, e === 0);
+        const after = todayModel();
+        if (nextIdx(after, i) >= 0) toast(`${shortName(ex)} done ✓`); // the finish screen says it for the last one
+        beep(1046, 0.15); setTimeout(() => beep(1318, 0.2), 140); speak('lastset');
+        goAfterExercise(after, i, ex, e === 0);
       }
     };
     if (presetE !== undefined) commit(presetE); else checkNumbers(exId, w, r, () => effortSheet(commit, ex));
@@ -1219,8 +1252,17 @@
       <a class="btn sm" style="margin-top:10px" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(ex.demo || ex.name + ' proper form')}">Watch a real demo video</a>
     </div>`;
   }
+  /** The starting weight as a sentence: "Start with 2 to 3 kg in each hand.", "Start light, with a weight you could lift 14 times." */
+  function startText(ex) {
+    const t = kgText(ex.startNote).replace(/(\d)\s*–\s*(\d)/g, '$1 to $2').replace('–', ' to ').replace(/ each$/, ' in each hand')
+      .replace(/^Light: find a weight/, 'Light, with a weight').replace(/^(\d.*) dumbbell$/, 'one dumbbell of $1');
+    return `Start ${/^(very )?light/i.test(t) ? '' : 'with '}${t.charAt(0).toLowerCase()}${t.slice(1)}.`;
+  }
+  // "Static split squat (beside a wall)": the part in brackets, for a small second line
+  const nameNote = (ex) => { const x = String(ex.name).match(/\(([^)]+)\)\s*$/); return x ? x[1] : ''; };
   // short name for tight bars: "Easy cardio: bike, elliptical or brisk walk" -> "Easy cardio"
-  const shortName = (ex) => String(ex.name).split(':')[0];
+  // , "Leg curl (lying)" -> "Leg curl"
+  const shortName = (ex) => String(ex.name).split(':')[0].replace(/\s*\([^)]*\)\s*$/, '');
   let exEdit = null; // a logged set being changed on the exercise screen: { exId, t }
   function viewExercise(exId, idx) {
     const ex = X[exId];
@@ -1233,7 +1275,7 @@
     const nItems = !preview && /^\d+$/.test(String(idx || '')) ? todayModel().items.length : 0;
     const fromGo = !!(exEdit && exEdit.back);
     let h = `<div class="fp-extop"><a class="fp-ic" href="${preview ? '#/lib' : fromGo ? '#/go/' + idx : '#/'}"${preview || fromGo ? ' data-back="1"' : ''} aria-label="${preview ? 'Back' : fromGo ? 'Back to the workout' : 'Back to today'}">${I.back}</a>
-      <h1 class="fp-extitle">${esc(shortName(ex))}</h1><span class="fp-pos">${nItems ? `${Number(idx) + 1} of ${nItems}` : ''}</span></div>`;
+      <h1 class="fp-extitle">${esc(shortName(ex))}${nameNote(ex) ? `<small>${esc(nameNote(ex))}</small>` : ''}</h1><span class="fp-pos">${nItems ? `${Number(idx) + 1} of ${nItems}` : ''}</span></div>`;
     h += stageHtml(ex);
     // three short form cues; everything else (setup, cautions, tempo, history) behind More
     const cues = (FP.cues && FP.cues[exId]) || ex.move.concat(ex.setup).slice(0, 3);
@@ -1261,7 +1303,7 @@
     if (prog && prog.capped) return `<p class="fp-hint">At your safety cap of ${esc(fmtW(prog.cap))}.</p>`;
     if (adj && adj.deload) return '<p class="fp-hint">Easier week: one set less, about 10% lighter.</p>';
     if (adj && typeof adj.kg === 'number' && w) return `<p class="fp-hint">From your review: ${esc(fmtW(cap !== null && cap !== undefined && adj.kg > cap ? cap : adj.kg))} today.</p>`;
-    if (ex.startNote && !history(exId).length) return `<p class="fp-hint">Starting weight: ${esc(kgText(ex.startNote))}</p>`;
+    if (ex.startNote && !history(exId).length) return `<p class="fp-hint">First time? ${esc(startText(ex))}</p>`;
     if (item && item.lighter) return '<p class="fp-hint">About 10% lighter than Monday, slow and controlled.</p>';
     if (cap !== null && cap !== undefined && w) return `<p class="fp-hint">Safety cap: ${esc(capText(cap))}</p>`;
     return '';
@@ -1396,17 +1438,16 @@
     opts = opts || {};
     const W = 320, H = opts.h || 150, P = { l: 30, r: 10, t: 12, b: 22 };
     if (!pts.length) return `<div class="mute small">No data yet.</div>`;
-    const ys = pts.map((p) => p.y).concat(opts.y2 ? pts.map((p) => p.y2 || 0) : []);
+    const ys = pts.map((p) => p.y);
     let lo = Math.min(...ys), hi = Math.max(...ys); if (lo === hi) { lo -= 1; hi += 1; }
     const pad2 = (hi - lo) * 0.15; lo -= pad2; hi += pad2;
     const X2 = (i) => P.l + (pts.length === 1 ? (W - P.l - P.r) / 2 : (i * (W - P.l - P.r)) / (pts.length - 1));
     const Y = (v) => P.t + (1 - (v - lo) / (hi - lo)) * (H - P.t - P.b);
     const path = pts.map((p, i) => `${i ? 'L' : 'M'}${X2(i).toFixed(1)},${Y(p.y).toFixed(1)}`).join('');
-    const path2 = opts.y2 ? pts.map((p, i) => `${i ? 'L' : 'M'}${X2(i).toFixed(1)},${Y(p.y2).toFixed(1)}`).join('') : '';
     const ticks = [lo + pad2, (lo + hi) / 2, hi - pad2];
     return `<div class="chart"><svg viewBox="0 0 ${W} ${H}">${ticks.map((t) => `<line class="ax" x1="${P.l}" x2="${W - P.r}" y1="${Y(t)}" y2="${Y(t)}"/><text x="2" y="${Y(t) + 3}">${Math.round(t * 10) / 10}</text>`).join('')}
-      ${path2 ? `<path class="ln2" d="${path2}"/>` : ''}<path class="ln" d="${path}"/>${pts.map((p, i) => `<circle class="dot" cx="${X2(i)}" cy="${Y(p.y)}" r="3"/>`).join('')}
-      <text x="${P.l}" y="${H - 6}">${esc(pts[0].x)}</text><text x="${W - P.r}" y="${H - 6}" text-anchor="end">${esc(pts[pts.length - 1].x)}</text></svg></div>`;
+      <path class="ln" d="${path}"/>${pts.map((p, i) => `<circle class="dot" cx="${X2(i)}" cy="${Y(p.y)}" r="3"/>`).join('')}
+      ${pts.length > 1 ? `<text x="${P.l}" y="${H - 6}">${esc(pts[0].x)}</text><text x="${W - P.r}" y="${H - 6}" text-anchor="end">${esc(pts[pts.length - 1].x)}</text>` : `<text x="${X2(0)}" y="${H - 6}" text-anchor="middle">${esc(pts[0].x)}</text>`}</svg></div>`;
   }
   function barChart(pts) {
     const W = 320, H = 140, P = { l: 6, r: 6, t: 14, b: 22 };
@@ -1429,6 +1470,54 @@
     return n;
   }
   function volumeOf(s) { let v = 0; Object.entries(s.sets || {}).forEach(([id, arr]) => { if (X[id] && !isCardio(X[id])) arr.forEach((x) => (v += (x.w || 0) * (x.r || 0) * (X[id].each ? 2 : 1))); }); return v; }
+  // ---- body measurements ----
+  const BODY_F = ['weight', 'waist', 'chest', 'arm'];
+  const BODY_L = { weight: 'Bodyweight', waist: 'Waist', chest: 'Chest', arm: 'Arm' };
+  /** Saved days with at least one number, oldest first. A deleted number is kept as 0: cloud sync merges field by field
+   * and would bring back a day that is simply gone from this phone. */
+  function bodyRows(list) {
+    return (Array.isArray(list || S.body) ? list || S.body : []).filter((b) => b && typeof b.date === 'string' && BODY_F.some((f) => b[f] > 0)).sort((a, b) => (a.date < b.date ? -1 : 1));
+  }
+  const BODY_OK = { weight: [25, 350], waist: [40, 220], chest: [45, 220], arm: [12, 80] }; // kg, cm
+  /** Numbers that look like a typing slip: far outside what people measure, or far from the nearest other day. */
+  function oddBody(e) {
+    const rows = bodyRows().filter((b) => b.date !== e.date);
+    return BODY_F.filter((f) => {
+      const v = e[f]; if (!(v > 0)) return false;
+      if (v < BODY_OK[f][0] || v > BODY_OK[f][1]) return true;
+      const near = rows.filter((b) => b[f] > 0).sort((a, b) => Math.abs(daysBetween(a.date, e.date)) - Math.abs(daysBetween(b.date, e.date)))[0];
+      return !!near && Math.abs(v - near[f]) / near[f] > 0.2;
+    });
+  }
+  const bodyText = (f, v) => (f === 'weight' ? fmtW(v) : `${v} cm`);
+  function checkBody(e, ok, back) {
+    const odd = oddBody(e);
+    if (!odd.length) { ok(); return; }
+    modal(`<h2>Is that right?</h2><p><b>${odd.map((f) => `${BODY_L[f]}: ${esc(bodyText(f, e[f]))}`).join('<br>')}</b></p><p>That is far from what is usual, so it may be a typing slip.</p><div class="grid2"><button type="button" class="btn pri" data-x="no">Change it</button><button type="button" class="btn" data-x="yes">Yes, save it</button></div>`, (m) => {
+      const no = () => { closeModal(); if (back) back(); };
+      m.fpBack = no; $('[data-x=no]', m).onclick = no; $('[data-x=yes]', m).onclick = () => { closeModal(); ok(); };
+    });
+  }
+  const bodyNum = (el, f) => { const x = Number(String((el && el.value) || '').trim().replace(',', '.')); return x > 0 ? (f === 'weight' ? toKg(x) : x) : null; };
+  function putBody(next) { S.body = S.body.filter((b) => b && b.date !== next.date); S.body.push(next); save(); }
+  function editBody(date, typed) {
+    const row = S.body.find((b) => b && b.date === date); if (!row) return;
+    const val = (f) => (typed ? typed[f] : row[f] > 0 ? (f === 'weight' ? fromKg(row[f]) : row[f]) : '');
+    modal(`<h2>${esc(niceDate(date))}</h2><div class="grid2 fp-bodyed">${BODY_F.map((f) => `<div><label class="f" for="be-${f}">${BODY_L[f]} (${f === 'weight' ? units() : 'cm'})</label><input type="text" inputmode="decimal" autocomplete="off" id="be-${f}" value="${esc(val(f))}"></div>`).join('')}</div>
+      <button type="button" class="btn pri block" data-x="save">Save</button><div class="fp-boxrow"><button type="button" class="fp-textbtn fp-bad" data-x="del">Delete this day</button><button type="button" class="fp-textbtn" data-x="no">Cancel</button></div>`, (m) => {
+      $('[data-x=no]', m).onclick = closeModal;
+      $('[data-x=del]', m).onclick = () => { closeModal(); putBody({ date, weight: 0, waist: 0, chest: 0, arm: 0, u: Date.now() }); toast('Deleted'); route(); };
+      $('[data-x=save]', m).onclick = () => {
+        const e = { date }, raw = {};
+        BODY_F.forEach((f) => { const el = $('#be-' + f, m); raw[f] = (el && el.value) || ''; e[f] = bodyNum(el, f); });
+        if (!BODY_F.some((f) => e[f])) return toast('Enter at least one number, or delete the day');
+        const next = Object.assign({}, row, { date, u: Date.now() });
+        // an untouched weight keeps its exact kg (the box shows it rounded); an emptied box is a deleted number
+        BODY_F.forEach((f) => { next[f] = e[f] === null ? (row[f] > 0 ? 0 : row[f] === undefined ? null : row[f]) : String(raw[f]) === String(row[f] > 0 ? (f === 'weight' ? fromKg(row[f]) : row[f]) : '') ? row[f] : e[f]; });
+        closeModal(); checkBody(next, () => { putBody(next); toast('Saved ✓'); route(); }, () => editBody(date, raw));
+      };
+    });
+  }
   function viewProgress(sel) {
     const pro = isPro(), from = histFrom(), days = planDays();
     const keys = Object.keys(S.sessions).sort();
@@ -1441,16 +1530,19 @@
     const heatWeeks = pro ? 12 : 4;
     let heat = ''; const start = addDays(mon, -7 * (heatWeeks - 1));
     for (let i = 0; i < heatWeeks * 7; i++) { const k = addDays(start, i); const s = S.sessions[k]; const D = days[fromKey(k).getDay()]; const cls = k > todayKey() ? '' : attended(s) ? (s.done ? 'l2' : 'l1') : D && D.rest ? 'rest' : ''; heat += `<i class="${cls}" title="${k}"></i>`; }
+    // a month's name over the first week that starts in it (not over the last column: no room for the word)
+    let months = '', prevM = -1;
+    for (let i = 0; i < heatWeeks; i++) { const d = fromKey(addDays(start, i * 7)), mo = d.getMonth(); if (mo !== prevM && i < heatWeeks - 1 && (i || d.getDate() <= 21)) months += `<span style="grid-column:${i + 1}">${d.toLocaleDateString(undefined, { month: 'short' })}</span>`; prevM = mo; }
     // 12 weeks: one column per week, Monday at the top. 4 weeks: a small calendar, one row per week.
     const exIds = Object.keys(X).filter((id) => visHistory(id).length);
     sel = sel && X[sel] && exIds.includes(sel) ? sel : exIds[0];
     let exChart = '<div class="mute small">Log a few sets and your charts appear here.</div>';
     if (sel) {
       const ex = X[sel], hist = visHistory(sel);
-      if (isCardio(ex)) exChart = lineChart(hist.map((hh) => ({ x: hh.date.slice(5), y: hh.sets.reduce((a, b) => a + (b.r || 0), 0) })));
+      if (isCardio(ex)) exChart = lineChart(hist.map((hh) => ({ x: shortDate(hh.date), y: hh.sets.reduce((a, b) => a + (b.r || 0), 0) })));
       else {
-        exChart = `<div class="small mute">${usesWeight(ex) ? `Top weight (${units()}), solid · ` : ''}Best reps, dashed</div>` +
-          lineChart(hist.map((hh) => ({ x: hh.date.slice(5), y: usesWeight(ex) ? fromKg(Math.max(...hh.sets.map((x) => x.w || 0))) || 0 : Math.max(...hh.sets.map((x) => x.r || 0)), y2: Math.max(...hh.sets.map((x) => x.r || 0)) })), { y2: usesWeight(ex) });
+        exChart = `<div class="small mute">${usesWeight(ex) ? `Heaviest set each workout, ${units()}` : ex.type === 'time' ? 'Longest hold each workout, seconds' : 'Most reps in a set, each workout'}</div>` +
+          lineChart(hist.map((hh) => ({ x: shortDate(hh.date), y: usesWeight(ex) ? fromKg(Math.max(...hh.sets.map((x) => x.w || 0))) || 0 : Math.max(...hh.sets.map((x) => x.r || 0)) })));
         exChart += `<table style="margin-top:8px"><tr><th>Date</th><th>Sets</th><th>Volume (${units()})</th></tr>${hist.slice(-6).reverse().map((hh) => `<tr><td>${niceDate(hh.date)}</td><td>${hh.sets.map((x) => esc((x.w ? fmtW(x.w, { unit: false }) + '×' : '') + x.r) + (x.e === 0 ? '⚠' : '')).join(', ')}</td><td>${Math.round(wv(hh.sets.reduce((a, x) => a + (x.w || 0) * (x.r || 0) * (ex.each ? 2 : 1), 0)))}</td></tr>`).join('')}</table>`;
       }
     }
@@ -1458,24 +1550,24 @@
     let h = `<h1>Progress</h1><div class="mute">Week ${week()} of your plan</div>${aiReview('progress')}
       <div class="tiles" style="margin-top:12px"><div class="tile"><b>${streak()}</b><span>day streak</span></div><div class="tile"><b>${thisWeek}/${perWeek}</b><span>this week</span></div>
       <div class="tile"><b>${att.length}</b><span>workouts</span></div><div class="tile"><b>${Math.round(weeks[weeks.length - 1].y).toLocaleString()}</b><span>${units()} this week</span></div></div>
-      ${sLabel(`Last ${heatWeeks} weeks`, 'heat')}<div class="fp-psec">${heatWeeks === 4 ? '<div class="fp-hd" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>' : ''}<div class="heat${heatWeeks === 4 ? ' cal' : ''}">${heat}</div></div>
+      ${sLabel(`Last ${heatWeeks} weeks`, 'heat')}<div class="fp-psec">${heatWeeks === 4 ? '<div class="fp-hd" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>' : ''}${heatWeeks === 4 ? `<div class="heat cal">${heat}</div>` : `<div class="fp-heat12"><div class="fp-hm" aria-hidden="true">${months}</div><div class="fp-hw" aria-hidden="true"><span>M</span><span></span><span>W</span><span></span><span>F</span><span></span><span></span></div><div class="heat">${heat}</div></div>`}</div>
       ${sLabel(`Weekly volume, ${units()}`)}<div class="fp-psec">${weeks.some((x) => x.y > 0) ? barChart(weeks) : '<div class="mute small">Log your first set and each week adds a bar here.</div>'}</div>
       ${sLabel('Exercise history')}<div class="fp-psec"><select id="exsel" aria-label="Exercise">${exIds.length ? exIds.map((id) => `<option value="${id}" ${id === sel ? 'selected' : ''}>${esc(X[id].name)}</option>`).join('') : '<option>No exercises logged yet</option>'}</select><div style="margin-top:10px">${exChart}</div></div>`;
     const soon = staticEdition();
     if (older) h += `<div class="infocard small"><b>Showing your last 4 weeks.</b> Your older workouts are still saved on this phone. ${soon ? 'Full history with charts is coming soon with Pro.</div>' : 'Pro shows your full history with charts.<div style="margin-top:8px"><button class="btn sm" data-pw="history">See full history</button></div></div>'}`;
     h += sLabel('Body');
     if (!pro) {
-      h += `<div class="card"><div class="row between"><div class="grow"><b>Body measurements</b><div class="small mute">Track bodyweight, waist, chest and arm over time.${S.body.length ? ' Your saved entries are kept on this phone.' : ''}${soon ? ' Coming soon with Pro.' : ''}</div></div><span class="chip acc">Pro</span></div>
+      h += `<div class="card"><div class="row between"><div class="grow"><b>Body measurements</b><div class="small mute">Track bodyweight, waist, chest and arm over time.${bodyRows().length ? ' Your saved entries are kept on this phone.' : ''}${soon ? ' Coming soon with Pro.' : ''}</div></div><span class="chip acc">Pro</span></div>
         ${soon ? '' : '<button class="btn block" style="margin-top:10px" data-pw="body">See what Pro adds</button>'}</div>`;
     } else {
-      const body = S.body.slice().sort((a, b) => (a.date < b.date ? -1 : 1));
+      const body = bodyRows();
       const u = units();
       h += `<div class="card"><div class="grid2"><div><label class="f" for="bw">Bodyweight (${u})</label><input type="number" inputmode="decimal" id="bw" step="0.1"></div><div><label class="f" for="bwaist">Waist (cm)</label><input type="number" inputmode="decimal" id="bwaist" step="0.5"></div>
       <div><label class="f" for="bchest">Chest (cm)</label><input type="number" inputmode="decimal" id="bchest" step="0.5"></div><div><label class="f" for="barm">Arm (cm)</label><input type="number" inputmode="decimal" id="barm" step="0.5"></div></div>
       <button class="btn pri block" style="margin-top:10px" data-act="body">Save today's measurements</button>
-      ${body.length ? `<div style="margin-top:12px" class="small mute">Bodyweight</div>${lineChart(body.filter((b) => b.weight).map((b) => ({ x: b.date.slice(5), y: fromKg(b.weight) || 0 })))}
-      ${body.some((b) => b.waist) ? `<div class="small mute">Waist</div>${lineChart(body.filter((b) => b.waist).map((b) => ({ x: b.date.slice(5), y: b.waist })))}` : ''}
-      <table><tr><th>Date</th><th>${u}</th><th>Waist</th><th>Chest</th><th>Arm</th></tr>${body.slice(-8).reverse().map((b) => `<tr><td>${niceDate(b.date)}</td><td>${b.weight ? esc(fmtW(b.weight, { unit: false })) : ''}</td><td>${esc(b.waist || '')}</td><td>${esc(b.chest || '')}</td><td>${esc(b.arm || '')}</td></tr>`).join('')}</table>` : ''}</div>`;
+      ${body.length ? `<div style="margin-top:12px" class="small mute">Bodyweight</div>${lineChart(body.filter((b) => b.weight).map((b) => ({ x: shortDate(b.date), y: fromKg(b.weight) || 0 })))}
+      ${body.some((b) => b.waist) ? `<div class="small mute">Waist</div>${lineChart(body.filter((b) => b.waist).map((b) => ({ x: shortDate(b.date), y: b.waist })))}` : ''}
+      <table class="fp-btable"><tr><th>Date</th><th>${u}</th><th>Waist</th><th>Chest</th><th>Arm</th></tr>${body.slice(-8).reverse().map((b) => `<tr><td><button type="button" class="fp-link" data-bodyrow="${esc(b.date)}" aria-label="Change or delete ${esc(niceDate(b.date))}">${niceDate(b.date)}</button></td><td>${b.weight ? esc(fmtW(b.weight, { unit: false })) : ''}</td><td>${esc(b.waist || '')}</td><td>${esc(b.chest || '')}</td><td>${esc(b.arm || '')}</td></tr>`).join('')}</table><p class="small mute">Tap a date to change or delete it.</p>` : ''}</div>`;
     }
     return h + adSlot('progress');
   }
@@ -1601,9 +1693,9 @@
     if (exId && !X[exId]) exId = null;
     pauseTimer();
     modal(`<h2>Something hurts</h2><button type="button" class="fp-urgent" data-x="urgent"><b>${URGENT_LABEL}</b><span>Stop and see what to do now</span></button><div class="small mute" style="margin:14px 0 10px">${exId ? 'During: <b>' + esc(X[exId].name) + '</b>' : 'Tell me where and what it feels like.'}</div>
-      <h3>Where?</h3><div class="grid2" id="pwhere">${[['back', 'Lower back'], ['joint', 'A joint (knee, shoulder, elbow, wrist, hip)'], ['neck', 'Neck'], ['muscle', 'In the muscle I’m training']].map(([v, l]) => `<button class="opt" data-w="${v}"><b>${l}</b></button>`).join('')}</div>
-      <h3 style="margin-top:12px">What does it feel like?</h3><div class="grid2" id="pwhat">${[['sharp', 'Sharp / stabbing'], ['numb', 'Numbness or tingling'], ['dull', 'Dull ache or tight'], ['burn', 'Muscle burn']].map(([v, l]) => `<button class="opt" data-k="${v}"><b>${l}</b></button>`).join('')}</div>
-      <div class="row" style="margin-top:14px"><button class="btn ghost grow" data-x="cancel">Cancel</button><button class="btn pri grow" data-x="go" disabled>Get advice</button></div>`, (m) => {
+      <h3>Where?</h3><div class="grid2" id="pwhere">${[['back', 'Lower back'], ['joint', 'A joint', 'Shoulder, knee'], ['neck', 'Neck'], ['muscle', 'In the muscle', 'The one I train']].map(([v, l, sub]) => `<button type="button" class="opt" data-w="${v}"><b>${l}</b>${sub ? `<span>${sub}</span>` : ''}</button>`).join('')}</div>
+      <h3 style="margin-top:12px">What does it feel like?</h3><div class="grid2" id="pwhat">${[['sharp', 'Sharp or stabbing'], ['numb', 'Numb or tingling'], ['dull', 'Dull ache or tight'], ['burn', 'Burning']].map(([v, l]) => `<button type="button" class="opt" data-k="${v}"><b>${l}</b></button>`).join('')}</div>
+      <div class="fp-boxfoot"><button type="button" class="btn grow" data-x="cancel">Cancel</button><button type="button" class="btn pri grow" data-x="go" disabled>Get advice</button></div>`, (m) => {
       m.dataset.sticky = '1';
       let where = null, what = null;
       const upd = () => { $$('[data-w]', m).forEach((b) => b.classList.toggle('badopt', b.dataset.w === where)); $$('[data-k]', m).forEach((b) => b.classList.toggle('badopt', b.dataset.k === what)); $('[data-x=go]', m).disabled = !(where && what); };
@@ -1620,17 +1712,19 @@
     s.pain.push({ t: Date.now(), where, what, ex: exId });
     const doctor = `<p><b>Recommendation: see a doctor or physiotherapist</b> if it's sharp, doesn't settle within a few days, or you have numbness, tingling or weakness. Get urgent help for numbness around the groin or any loss of bladder/bowel control.</p>`;
     let html;
-    if (where === 'back' && what !== 'burn') {
+    // Only a burn or a dull ache in the muscle being trained is normal training. A burn in the lower back, the neck or
+    // a joint is treated like any other pain there.
+    if (where === 'back') {
       stopTimer(true);
       s.mode = 'stopped'; s.stopAt = Date.now(); logEvent('stop_session', { where, what, ex: exId });
       html = `<h2>Stop the whole session</h2><p>Lower-back pain means we end today's workout now. Don't push through it. That's how a small strain becomes a long one.</p><ul><li>Walk gently if it feels OK; avoid bending and lifting today.</li><li>Lie on your back with knees bent if that eases it.</li></ul>${doctor}`;
       buzz([200, 100, 200]); speak('pain');
-    } else if (what === 'sharp' || what === 'numb' || (where === 'joint' && what !== 'burn') || where === 'neck' && what !== 'burn') {
+    } else if (where !== 'muscle' || (what !== 'dull' && what !== 'burn')) {
       stopTimer(true);
-      if (exId) { s.stopExAt = Object.assign({}, s.stopExAt, { [exId]: Date.now() }); } if (exId) s.stopped[exId] = `Stopped: ${what === 'numb' ? 'numbness/tingling' : what + ' pain'} in ${where === 'joint' ? 'a joint' : where}. Skip it for today.`;
+      if (exId) { s.stopExAt = Object.assign({}, s.stopExAt, { [exId]: Date.now() }); } if (exId) s.stopped[exId] = `Stopped: ${{ numb: 'numbness or tingling', dull: 'an ache', burn: 'burning' }[what] || 'sharp pain'} in ${{ joint: 'a joint', neck: 'the neck' }[where] || 'the muscle'}. Skip it for today.`;
       logEvent('stop_exercise', { where, what, ex: exId });
       buzz([200, 100, 200]); speak('pain');
-      html = `<h2>Stop this exercise</h2><p>${what === 'numb' ? 'Numbness or tingling can mean a nerve is irritated.' : 'Sharp or joint pain is a signal to stop, not a challenge.'} ${exId ? `<b>${esc(X[exId].name)}</b> is done for today.` : 'Stop what you were doing.'} You can carry on with other exercises only if they are completely pain-free.</p>${doctor}`;
+      html = `<h2>Stop this exercise</h2><p>${what === 'numb' ? 'Numbness or tingling can mean a nerve is irritated.' : what === 'burn' ? `Burning in ${where === 'neck' ? 'the neck' : 'a joint'} is not normal training. It can mean something is irritated.` : where === 'neck' ? 'Neck pain is a signal to stop, not a challenge.' : 'Sharp or joint pain is a signal to stop, not a challenge.'} ${exId ? `<b>${esc(X[exId].name)}</b> is done for today.` : 'Stop what you were doing.'} You can carry on with other exercises only if they are completely pain-free.</p>${doctor}`;
     } else {
       html = `<h2>That sounds like normal training</h2><p>A muscle burn or mild ache in the muscle you're working is expected. Keep going carefully:</p><ul><li>Drop the weight about 10–20%.</li><li>Keep 2–3 reps in reserve.</li><li>If it turns sharp, spreads, or you feel numbness, press this button again.</li></ul><p>Tight or painful chest, dizzy, or short of breath? That is not normal training. Stop now.</p><button type="button" class="fp-urgent" data-x="urgent"><b>${URGENT_LABEL}</b><span>Stop and see what to do now</span></button>`;
     }
@@ -1647,11 +1741,16 @@
       const id = el.dataset.thumb, ex = X[id]; if (!ex) return;
       el.dataset.filled = '1';
       const vd = VIDS[id];
-      if (vd && vd.poster) { el.innerHTML = `<img src="${vd.poster}" alt="" loading="lazy">`; return; }
-      const an = ex.altAnims ? Object.values(ex.altAnims)[0] : ex.anim; const v = an && (an.side || an.front);
-      if (!v || !window.FPAnim) return;
-      el.innerHTML = '';
-      try { anims.push(new FPAnim.Animator(el, v, { tempo: ex.tempo, mini: true })); } catch (e) { /* a broken drawing must not break the screen */ }
+      const drawn = () => {
+        const an = ex.altAnims ? Object.values(ex.altAnims)[0] : ex.anim; const v = an && (an.side || an.front);
+        el.innerHTML = '';
+        if (!v || !window.FPAnim) return;
+        try { anims.push(new FPAnim.Animator(el, v, { tempo: ex.tempo, mini: true })); } catch (e) { /* a broken drawing must not break the screen */ }
+      };
+      if (!(vd && vd.poster)) { drawn(); return; }
+      el.innerHTML = `<img src="${vd.poster}" alt="" loading="lazy">`;
+      // no signal and not saved on this phone: the drawing instead of a broken picture
+      const img = el.querySelector('img'); if (img) img.onerror = () => { if (el.isConnected !== false) drawn(); };
     });
   }
   function mountStage(exId) {
@@ -1668,7 +1767,7 @@
           if (cur !== mine) return;
           const drawn = ex.anim && (ex.anim.side ? 'side' : ex.anim.front ? 'front' : null);
           if (!drawn) return;
-          toast(navigator.onLine === false ? 'The video needs signal the first time. Showing the drawing.' : 'The video did not load. Showing the drawing.');
+          toast(navigator.onLine === false ? 'No signal, so here is the drawing. The video needs signal the first time.' : 'The video did not load. Showing the drawing.');
           $$('#views button').forEach((x) => x.classList.toggle('on', x.dataset.view === drawn));
           start(drawn);
         };
@@ -1751,7 +1850,7 @@
       const rest = () => { if (doneN < n) startTimer(ex.rest || S.settings.rest, 'Rest', { next: `Set ${doneN + 1} of ${n}` }); };
       if (e === 0) failureModal(rest);
       else if (doneN < n) { rest(); speak('rest'); }
-      else { toast(`${ex.name} done ✓`); beep(1046, 0.15); setTimeout(() => beep(1318, 0.2), 140); speak('lastset'); }
+      else { toast(`${shortName(ex)} done ✓`); beep(1046, 0.15); setTimeout(() => beep(1318, 0.2), 140); speak('lastset'); }
     }, ex));
   }
   /** Far outside the usual, so probably a slip (9999 kg, 100 for 10.0)? Used by both logging screens. */
@@ -1838,7 +1937,7 @@
     if (p === 'sug') { const sg = (FP.suggestions[Number(a)] || [])[Number(b)]; if (sg) mountStage(sg.ex); }
     if (p === 'ex' && exCtx && X[exCtx.exId]) { mountLog(exCtx.exId, exCtx.item); keepAwake(); }
     if (p === 'go') mountGo();
-    if (p === 'progress') { const sel = $('#exsel'); if (sel) sel.onchange = () => (location.hash = '#/progress/' + sel.value); }
+    if (p === 'progress') { const sel = $('#exsel'); if (sel) sel.onchange = () => (location.hash = '#/progress/' + sel.value); $$('[data-bodyrow]').forEach((b) => (b.onclick = () => editBody(b.dataset.bodyrow))); }
     if (p === 'settings') { mountSettings(); checkAdmin(); }
     if (p === 'plans') tryMod('FPPlans', (P) => (a === 'new' || a === 'edit' ? P.mountBuilder(a === 'new' ? 'new' : decodeURIComponent(b || '')) : P.mountPlans()), null);
     if (p === 'profile') tryMod('FPProfile', (P) => P.mountProfile(), null);
@@ -1914,7 +2013,7 @@
     goform() {
       if (!G || !X[G.exId]) return;
       const ex = X[G.exId], cues = (FP.cues && FP.cues[G.exId]) || ex.move.concat(ex.setup).slice(0, 3), care = cautionsFor(ex).slice(0, 2);
-      modal(`<h2>${esc(shortName(ex))}</h2><ul class="fp-cues">${cues.map((c) => `<li>${esc(kgText(c))}</li>`).join('')}</ul><h3>Feel it in</h3><p>${esc(ex.feel)}</p>${care.length ? `<h3>Take care</h3><ul class="fp-care">${care.map((c) => `<li>${esc(c.t)}</li>`).join('')}</ul>` : ''}<button type="button" class="btn pri block" data-x="no">Back to set</button>`, (m) => { $('[data-x=no]', m).onclick = closeModal; });
+      modal(`<h2>${esc(shortName(ex))}</h2><ul class="fp-cues">${cues.map((c) => `<li>${esc(kgText(c))}</li>`).join('')}</ul><h3>Feel it in</h3><p>${esc(ex.feel)}</p>${care.length ? `<h3>Take care</h3><ul class="fp-care">${care.map((c) => `<li>${esc(c.t)}</li>`).join('')}</ul>` : ''}<div class="fp-boxfoot"><button type="button" class="btn pri block" data-x="no">Back to set</button></div>`, (m) => { $('[data-x=no]', m).onclick = closeModal; });
     },
     gojump() {
       const m = todayModel(), s = m.s;
@@ -1953,7 +2052,7 @@
       const prev = S.body.find((b) => b && b.date === e.date) || {};
       const next = Object.assign({}, prev, { date: e.date, u: Date.now() });
       ['weight', 'waist', 'chest', 'arm'].forEach((f) => { if (e[f] !== null) next[f] = e[f]; else if (next[f] === undefined) next[f] = null; });
-      S.body = S.body.filter((b) => b.date !== e.date); S.body.push(next); save(); toast('Saved ✓'); route();
+      checkBody(e, () => { putBody(next); toast('Saved ✓'); route(); });
     },
     export() {
       const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
@@ -2005,7 +2104,7 @@
   // what a copy of the data holds, in words: "17 workouts, last on Mon, 21 Dec"
   const workoutsIn = (st) => Object.keys((st && st.sessions) || {}).filter((k) => attended(st.sessions[k])).sort();
   function holds(st) {
-    const w = workoutsIn(st), body = (Array.isArray(st.body) ? st.body : []).length;
+    const w = workoutsIn(st), body = bodyRows(st.body).length;
     const last = w.length ? fromKey(w[w.length - 1]).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
     return `<b>${w.length} workout${w.length === 1 ? '' : 's'}</b><span>${w.length ? `Last on ${esc(last)}` : 'Nothing logged'}${body ? ` · ${body} body entr${body === 1 ? 'y' : 'ies'}` : ''}</span>`;
   }
@@ -2110,6 +2209,7 @@
     session: (k) => session(k), week, legacy, capsOn, limits,
     // pure-ish helpers, read by tests (tests/app-prefill.test.mjs)
     prefill: (exId, idx, item) => prefill(exId, idx, item), planSets: (ex, item) => planSets(typeof ex === 'string' ? X[ex] : ex, item),
+    startText, bodyLog: { save: () => actions.body(), edit: (d) => editBody(d), rows: () => bodyRows() }, // read by tests (tests/crit-fixes.test.mjs)
     // the guided set screen, read by tests (tests/guided.test.mjs): what is on screen, the steppers, and Done with an effort answer
     guided: {
       state: () => (G ? { exId: G.exId, i: G.i, set: G.setIdx, w: G.wd, r: G.r } : null),

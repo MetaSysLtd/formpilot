@@ -914,29 +914,34 @@
     const t = trainingKeys(r.days);
     const today = new Date().getDay();
     const strip = `<div class="fpp-strip" aria-label="Training days: ${esc(t.map((k) => DAYF[k]).join(', '))}">${WEEK.map((k) => `<span class="${t.indexOf(k) >= 0 ? 'on' : ''}${k === today ? ' today' : ''}" aria-hidden="true">${DAYN[k][0]}</span>`).join('')}</div>`;
-    let h = `<h1>${esc(r.name)}</h1>${strip}<div class="small mute">${t.length} training days a week</div>`;
-    t.forEach((k) => {
+    let h = `<h1>${esc(r.name)}</h1><p class="fpg-lead">Not saved yet. Look through it, then save it to use it.</p>${strip}<div class="small mute">${t.length} training days a week</div>`;
+    h += `<div class="card fpg-why"><h3>Why this plan</h3><ul>${r.why.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>`;
+    h += '<div class="fpg-days">';
+    t.forEach((k, n) => {
       const D = r.days[k];
-      h += `<div class="card fpg-day"><div class="row between"><h3 style="margin:0">${DAYF[k]}: ${esc(D.name)}</h3><span class="chip">About ${esc(D.mins)} min</span></div>
-        <div class="small mute">${esc(D.focus)}</div>
+      const cnt = D.items.filter((it) => X[it.ex]).length;
+      h += `<details class="fpg-day"${n === 0 ? ' open' : ''}><summary><span class="grow"><b>${DAYF[k]}: ${esc(D.name)}</b><span>${D.focus ? `${esc(D.focus)} · ` : ''}${cnt} exercise${cnt === 1 ? '' : 's'}, about ${esc(D.mins)} min</span></span></summary><div class="fpg-dayin">
         ${D.items.map((it) => {
           const ex = X[it.ex]; if (!ex) return '';
-          return `<div class="fpg-ex"><div class="thumb" data-thumb="${esc(it.ex)}"></div><div class="grow"><div class="nm">${esc(undash(ex.name))}</div><div class="small mute">${esc(setsText(it, ex))}</div></div>${it.acc ? '<span class="chip">extra</span>' : ''}${ex.lumbar ? '<span class="chip back">⚠ lower back</span>' : ''}</div>`;
+          return `<div class="fpg-ex"><div class="thumb" data-thumb="${esc(it.ex)}"></div><div class="grow"><div class="nm">${esc(undash(ex.name))}</div><div class="small mute">${esc(setsText(it, ex))}</div></div>${ex.lumbar ? '<span class="chip back">lower back</span>' : ''}</div>`;
         }).join('')}
         ${D.cardio && X[D.cardio.ex] ? `<div class="small fpg-cardio"><b>Cardio:</b> ${esc(undash(X[D.cardio.ex].name))}, ${esc(D.cardio.minutes)} min${D.cardio.optional ? ' (optional)' : ''}. ${esc(D.cardio.note)}</div>` : ''}
-        ${D.note ? `<div class="small mute fpg-note">${esc(D.note)}</div>` : ''}</div>`;
+        ${D.note ? `<div class="small mute fpg-note">${esc(D.note)}</div>` : ''}</div></details>`;
     });
-    h += `<div class="card fpg-why"><h3>Why this plan</h3><ul>${r.why.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>`;
+    h += '</div>';
     if (r.warnings.length) h += `<div class="yellowcard small fpg-warn"><b>Good to know</b><ul>${r.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>`;
-    h += `<div class="fpg-actions"><button type="button" class="btn pri block" data-g="save">Save this plan</button>
-      <div class="grid2"><button type="button" class="btn" data-g="again">Try another version</button><button type="button" class="btn ghost" data-g="back">Back</button></div></div>`;
+    h += `<button type="button" class="fp-textbtn fp-mid" data-g="back">Start again</button>
+      <div class="fpp-savebar"><button type="button" class="btn" data-g="again">Try another</button><button type="button" class="btn pri grow" data-g="save">Save this plan</button></div>`;
     return h;
   }
 
   function rerender() {
     const root = document.getElementById('fpg');
     if (!root) { const a = APP(); if (a && typeof a.route === 'function') a.route(); return; }
-    root.outerHTML = viewBuild();
+    const html = viewBuild();
+    root.outerHTML = html;
+    // the preview has its own save bar instead of the tabs, like the plan builder (app.js route does the same)
+    if (document.body && document.body.classList) document.body.classList.toggle('fp-build', html.indexOf('fpp-savebar') >= 0);
     mountBuild();
     window.scrollTo(0, 0);
   }
