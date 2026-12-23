@@ -112,7 +112,7 @@ async function shareCard() {
     .p img{display:block;width:100%;border-radius:37px}.p1{left:680px;top:64px}.p2{left:930px;top:150px}</style>
     <div class="t"><div class="b"><img src="${uri('icons/formpilot-mark.svg', 'image/svg+xml')}">formpilot</div>
     <h1>Know exactly what to do at the&nbsp;gym</h1><p>Guided workouts, form demos and safety limits, on your phone.</p></div>
-    <div class="p p2"><img src="${uri('img/app-today-light.webp', 'image/webp')}"></div><div class="p p1"><img src="${uri('img/app-set-dark.webp', 'image/webp')}"></div>`);
+    <div class="p p2"><img src="${uri('img/app-set-dark.webp', 'image/webp')}"></div><div class="p p1"><img src="${uri('img/app-today-light.webp', 'image/webp')}"></div>`);
   await page.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode())]));
   writeFileSync(ROOT + 'img/share.jpg', await encode(await page.screenshot(), 'image/jpeg', 0.86));
   console.log('img/share.jpg');
