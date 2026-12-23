@@ -479,7 +479,7 @@
         <div class="row between" style="align-items:flex-start"><h3>${esc(t.name)}</h3>${isAct ? '<span class="chip good">Active</span>' : locked ? '<span class="chip acc">Pro</span>' : ''}</div>
         <div class="small mute fpp-meta">${rec === id ? '<b class="fpp-rec">Recommended</b> · ' : ''}${t.daysPerWeek} days · ${esc(EQUIP_LABEL[t.equipment] || t.equipment)} · ${esc(LEVEL[t.level] || 'Beginner')}${t.backFriendly ? ' · Back-friendly' : ''}</div>
         <details class="fpp-prev"><summary>See the days</summary><p class="small fpp-blurb">${esc(t.blurb)}</p>${daysPreview(t.days)}</details>
-        <div class="fpp-actions">${isAct ? '<button type="button" class="btn sm" disabled>Using this plan</button>' : `<button type="button" class="btn sm pri" data-a="use" data-id="${esc(id)}">Use this plan</button>`}<button type="button" class="btn sm ghost" data-a="copy" data-id="${esc(t.id)}">Copy and edit</button></div></div>`;
+        <div class="fpp-actions">${isAct ? '<button type="button" class="btn sm" disabled>Using this plan</button>' : `<button type="button" class="btn sm" data-a="use" data-id="${esc(id)}">Use this plan</button>`}<button type="button" class="btn sm ghost" data-a="copy" data-id="${esc(t.id)}">Copy and edit</button></div></div>`;
     });
 
     h += `<h2>My plans</h2>`;
@@ -491,7 +491,7 @@
       h += `<div class="card fpp-plan${isAct ? ' is-active' : ''}">
         <div class="row between" style="align-items:flex-start"><h3>${esc(r.name)}</h3>${isAct ? '<span class="chip good">Active</span>' : g ? '<span class="chip acc">Pro</span>' : ''}</div>
         <div class="small mute fpp-meta">${trainingDays(dys).length} training days a week</div>
-        <div class="fpp-actions">${isAct ? '<button type="button" class="btn sm" disabled>Using this plan</button>' : `<button type="button" class="btn sm pri" data-a="use" data-id="${esc(r.id)}">Use this plan</button>`}<a class="btn sm" href="#/plans/edit/${encodeURIComponent(r.key)}">Edit</a><button type="button" class="btn sm ghost" data-a="del" data-id="${esc(r.id)}">Delete</button></div></div>`;
+        <div class="fpp-actions">${isAct ? '<button type="button" class="btn sm" disabled>Using this plan</button>' : `<button type="button" class="btn sm" data-a="use" data-id="${esc(r.id)}">Use this plan</button>`}<a class="btn sm" href="#/plans/edit/${encodeURIComponent(r.key)}">Edit</a><button type="button" class="btn sm ghost" data-a="del" data-id="${esc(r.id)}">Delete</button></div></div>`;
     });
     h += `<button type="button" class="btn block fpp-build" data-a="new">+ Build your own plan</button>`;
     if (!pro) h += `<div class="small mute fpp-freenote">Free: one ready-made plan, plus one plan of your own with up to ${FREE_DAYS} training days. ${staticEdition() ? 'Switching plans any time and building more plans are coming soon with Pro.' : '<a href="#/pro">Pro</a> lets you switch any time and build as many plans as you like.'}</div>`;

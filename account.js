@@ -1251,8 +1251,10 @@
       h += `<div class="card"><h3>Pay once instead</h3><p class="small">Switch to the founders lifetime deal for $39 once. Only ${left} left. Your subscription stops renewing and you keep Pro for as long as FormPilot runs.</p>
         <button class="btn pri block" data-fpa="lifetime" ${isOffline() ? 'disabled' : ''}>Buy lifetime for $39 once</button></div>`;
     }
-    h += `<div class="card fpa-table-wrap"><table class="fpa-table"><thead><tr><th></th><th>Free</th><th class="fpa-pro-col">Pro</th></tr></thead><tbody>
+    // the plans and the button come first; what each one includes is right under them
+    const compare = `<h2>Free and Pro compared</h2><div class="card fpa-table-wrap"><table class="fpa-table"><thead><tr><th></th><th>Free</th><th class="fpa-pro-col">Pro</th></tr></thead><tbody>
       ${rows.map(([a, f, p]) => `<tr><td>${esc(a)}</td><td class="mute">${esc(f)}</td><td class="fpa-pro-col">${esc(p)}</td></tr>`).join('')}</tbody></table></div>`;
+    if (pro) h += compare;
     if (!pro && inTwa) {
       // Android app: Google Play prices, subscription terms, buy and restore (play.js)
       h += W.FPPlay.plansHtml({ signedIn: !!c.user, foundersLeft: left, pro: false });
@@ -1270,6 +1272,7 @@
       ${!c.user ? '<p class="small mute fpa-center">Already have Pro? <a href="#/account">Sign in to restore it</a>.</p>' : ''}
       <p class="small mute fpa-center">Payments are handled by Stripe. FormPilot never sees your card number.</p>`;
     }
+    if (!pro) h += compare;
     return `<div class="fpa fpa-pro">${h}</div>`;
   }
   /** The AI coach is switched on on the server (FPAI status). */

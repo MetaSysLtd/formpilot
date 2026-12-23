@@ -166,12 +166,12 @@
 .fpo-exlist .ds { flex: none; font-size: 14px; color: var(--mute); }
 
 /* ---------- sheets inside the first run (not medical advice, welcome back, change plan) ---------- */
-.fpo-scrim { position: fixed; inset: 0; z-index: 1; background: var(--scrim, rgba(5, 9, 11, 0.55)); animation: fpo-in .2s ease; }
+.fpo-scrim { position: fixed; inset: 0; z-index: 4; background: var(--scrim, rgba(5, 9, 11, 0.55)); animation: fpo-in .2s ease; }
 .fpo-sheet, .box.fpo-hs-box {
   background: var(--glass-solid); color: var(--text); border-radius: 34px 34px 0 0; box-shadow: var(--rim), var(--shadow-3);
 }
 .fpo-sheet {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 2; max-width: 560px; max-height: 88%; margin: 0 auto; overflow-y: auto;
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; max-width: 560px; max-height: 88%; margin: 0 auto; overflow-y: auto;
   padding: 12px 24px max(28px, calc(var(--safe-b) + 16px)); animation: fpo-up .25s ease;
 }
 @keyframes fpo-up { from { transform: translateY(100%); } }

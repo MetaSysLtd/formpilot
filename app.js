@@ -1121,7 +1121,7 @@
     const guide = `<ul class="fp-cues">${cues.map((c) => `<li>${esc(kgText(c))}</li>`).join('')}</ul>
       <details class="fp-more fp-exmore"${preview ? ' open' : ''}><summary>More</summary><div class="small mute">${esc(ex.muscle)} · ${esc(ex.equip)}</div><div class="small mute" id="tsum">Tempo</div>
       ${detailHtml(ex)}${legendHtml()}
-      ${ch ? `<div class="card small"><b>Rotation family:</b> ${ch.ids.map((i) => (i === exId ? `<b>${esc(X[i].name)}</b>` : `<a href="#/ex/${i}/v">${esc(X[i].name)}</a>`)).join(' → ')}<div class="mute">The app suggests a swap every ${esc(S.settings.rotWeeks)} weeks for variety and joint health.</div></div>` : ''}
+      ${ch ? `<div class="card small fp-chain"><b>Rotation family:</b> ${ch.ids.map((i) => (i === exId ? `<b>${esc(X[i].name)}</b>` : `<a href="#/ex/${i}/v">${esc(X[i].name)}</a>`)).join(' → ')}<div class="mute">The app suggests a swap every ${esc(S.settings.rotWeeks)} weeks for variety and joint health.</div></div>` : ''}
       ${hist.length ? `<div class="section-h"><h2>History</h2><a class="fp-link" href="#/progress/${exId}">See chart</a></div><table><tr><th>Date</th><th>Sets${usesWeight(ex) ? ` (${units()} × reps)` : ''}</th></tr>${hist.map((x) => `<tr><td>${niceDate(x.date)}</td><td>${x.sets.map((st) => (isCardio(ex) ? `${esc(st.r)} min` : `${st.w ? esc(fmtW(st.w, { unit: false })) + '×' : ''}${esc(st.r)}`)).join(', ')}</td></tr>`).join('')}</table>` : ''}</details>`;
     const log = preview ? '' : logHtml(exId, item, s);
     h += log.includes('<!--guide-->') ? log.replace('<!--guide-->', guide) : log + guide;
@@ -1172,11 +1172,12 @@
     const cur = at >= 0 ? at : Math.min(logged.length, n - 1);
     const dots = Array.from({ length: n }, (_, k) => `<i class="${k < logged.length && k !== at ? 'on' : k === cur && !all ? 'now' : ''}"></i>`).join('');
     const state = at >= 0 ? `Changing set ${at + 1}` : all ? 'All sets done' : `Set ${logged.length + 1} of ${n}`;
-    const repUnit = timed ? 's' : ex.type === 'perSide' ? 'each side' : 'reps';
     const repAria = timed ? 'seconds' : 'reps';
-    const main = all ? '' : w ? miniStep('w', fromKg(p.w) || 0, units() + (ex.each ? ' each' : ''), `weight in ${units()}`, 'decimal') : miniStep('r', p.r, repUnit, repAria, 'numeric');
-    let h = `<div class="fp-exlog"><div class="fp-exhead"><div><div class="fp-exbig">${big}</div><div class="fp-dots">${dots}<span>${state}</span></div></div>${main}</div>`;
-    if (!all && w) h += `<div class="fp-exrow"><span class="fp-label">${timed ? 'Seconds' : ex.type === 'perSide' ? 'Reps each side' : 'Reps'}</span>${miniStep('r', p.r, '', repAria, 'numeric')}</div>`;
+    // one labelled row per number, so the pair of buttons always sits under the same thumb
+    const numRow = (label, step) => `<div class="fp-exrow"><span class="fp-label">${label}</span>${step}</div>`;
+    let h = `<div class="fp-exlog"><div class="fp-exhead"><div class="fp-exbig">${big}</div><div class="fp-dots">${dots}<span>${state}</span></div></div>`;
+    if (!all && w) h += numRow(ex.each ? 'Weight each' : 'Weight', miniStep('w', fromKg(p.w) || 0, units(), `weight in ${units()}`, 'decimal'));
+    if (!all) h += numRow(timed ? 'Seconds' : ex.type === 'perSide' ? 'Reps each side' : 'Reps', miniStep('r', p.r, '', repAria, 'numeric'));
     if (!all && timed) h += `<button type="button" class="fp-link fp-hold" data-act="exhold">${I.play}Start the ${esc(p.r)} s timer</button>`;
     h += exHint(exId, item, s);
     h += '<!--guide-->';
@@ -1253,9 +1254,20 @@
     if (!D.rest && (!s || s.dow !== d)) h += `<button class="btn pri block" style="margin-top:14px" data-doday="${d}">Do this workout today instead</button>`;
     return h;
   }
+  let libQ = ''; // the library search, kept while you look at an exercise and come back
+  function mountLibrary() {
+    const q = $('#libq'); if (!q) return;
+    const run = () => {
+      libQ = q.value; const w = libQ.trim().toLowerCase(); let n = 0;
+      $$('.fp-list .ex').forEach((a) => { const hit = !w || a.textContent.toLowerCase().indexOf(w) >= 0; a.hidden = !hit; if (hit) n++; });
+      const no = $('#libnone'); if (no) no.hidden = n > 0;
+    };
+    q.oninput = run; run();
+  }
   function viewLibrary() {
-    return `<div class="top"><a class="back" href="#/plan">Plan</a></div><h1>Exercise library</h1><div class="mute">Tap any exercise for the animated demo and full form guide.</div>` +
-      '<div class="fp-list">' + Object.entries(X).map(([id, ex]) => `<a class="ex" href="#/ex/${id}/v"><div class="thumb" data-thumb="${id}"></div><div class="grow"><div class="nm">${esc(ex.name)}</div><div class="meta">${esc(ex.muscle)}</div>${ex.lumbar ? lumbarChip() : ''}</div><span class="chev" aria-hidden="true"></span></a>`).join('') + '</div>' + adSlot('library');
+    return `<div class="top"><a class="back" href="#/plan">Plan</a></div><h1>Exercise library</h1><div class="mute">Tap an exercise for its demo and form guide.</div>
+      <input type="search" id="libq" class="fp-libq" placeholder="Search, for example chest" aria-label="Search exercises" autocomplete="off" value="${esc(libQ)}">` +
+      '<div class="fp-list">' + Object.entries(X).map(([id, ex]) => `<a class="ex" href="#/ex/${id}/v"><div class="thumb" data-thumb="${id}"></div><div class="grow"><div class="nm">${esc(ex.name)}</div><div class="meta">${esc(ex.muscle)}</div>${ex.lumbar ? lumbarChip() : ''}</div><span class="chev" aria-hidden="true"></span></a>`).join('') + '<p class="mute small" id="libnone" hidden>No exercise matches. Try a muscle, like back or legs.</p></div>' + adSlot('library');
   }
 
   // ---------------- PROGRESS ----------------
@@ -1308,7 +1320,7 @@
     const heatWeeks = pro ? 12 : 4;
     let heat = ''; const start = addDays(mon, -7 * (heatWeeks - 1));
     for (let i = 0; i < heatWeeks * 7; i++) { const k = addDays(start, i); const s = S.sessions[k]; const D = days[fromKey(k).getDay()]; const cls = k > todayKey() ? '' : attended(s) ? (s.done ? 'l2' : 'l1') : D && D.rest ? 'rest' : ''; heat += `<i class="${cls}" title="${k}"></i>`; }
-    // heat is column-major starting Monday: rows Mon..Sun
+    // 12 weeks: one column per week, Monday at the top. 4 weeks: a small calendar, one row per week.
     const exIds = Object.keys(X).filter((id) => visHistory(id).length);
     sel = sel && X[sel] && exIds.includes(sel) ? sel : exIds[0];
     let exChart = '<div class="mute small">Log a few sets and your charts appear here.</div>';
@@ -1325,8 +1337,8 @@
     let h = `<h1>Progress</h1><div class="mute">Week ${week()} of your plan</div>${aiReview('progress')}
       <div class="tiles" style="margin-top:12px"><div class="tile"><b>${streak()}</b><span>day streak</span></div><div class="tile"><b>${thisWeek}/${perWeek}</b><span>this week</span></div>
       <div class="tile"><b>${att.length}</b><span>workouts</span></div><div class="tile"><b>${Math.round(weeks[weeks.length - 1].y).toLocaleString()}</b><span>${units()} this week</span></div></div>
-      ${sLabel(`Last ${heatWeeks} weeks`, 'heat')}<div class="fp-psec"><div class="heat">${heat}</div></div>
-      ${sLabel(`Weekly volume, ${units()}`)}<div class="fp-psec">${barChart(weeks)}</div>
+      ${sLabel(`Last ${heatWeeks} weeks`, 'heat')}<div class="fp-psec">${heatWeeks === 4 ? '<div class="fp-hd" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>' : ''}<div class="heat${heatWeeks === 4 ? ' cal' : ''}">${heat}</div></div>
+      ${sLabel(`Weekly volume, ${units()}`)}<div class="fp-psec">${weeks.some((x) => x.y > 0) ? barChart(weeks) : '<div class="mute small">Log your first set and each week adds a bar here.</div>'}</div>
       ${sLabel('Exercise history')}<div class="fp-psec"><select id="exsel" aria-label="Exercise">${exIds.length ? exIds.map((id) => `<option value="${id}" ${id === sel ? 'selected' : ''}>${esc(X[id].name)}</option>`).join('') : '<option>No exercises logged yet</option>'}</select><div style="margin-top:10px">${exChart}</div></div>`;
     const soon = staticEdition();
     if (older) h += `<div class="infocard small"><b>Showing your last 4 weeks.</b> Your older workouts are still saved on this phone. ${soon ? 'Full history with charts is coming soon with Pro.</div>' : 'Pro shows your full history with charts.<div style="margin-top:8px"><button class="btn sm" data-pw="history">See full history</button></div></div>'}`;
@@ -1369,7 +1381,7 @@
     caps: () => ['Leg weight caps', capsOn() ? "Safety limits for your legs. The app won't suggest going above these until you raise them here yourself." : 'Off, because your profile has no lower-back or knee limits. Turn one on in your profile to use these caps.'],
     data: () => { const sync = tryMod('FPAccount', (A) => A.syncStatus(), null), synced = !!(sync && sync.enabled); const last = synced && sync.syncedAt ? ` Last backup: ${new Date(sync.syncedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}.` : ''; return ['Your data', synced ? `Saved on this phone and backed up to your account automatically.${last}` : 'Everything is stored only on this phone. Export a backup now and then so nothing is lost.']; },
     program: () => ['Program', `You're in week ${week()}. Weeks 1 and 2 use 2 sets per exercise.`],
-    heat: () => ['Attendance', 'Rows run Monday to Sunday. Bright: finished. Dim: partly done. Dashed: a rest day, which never breaks your streak.'],
+    heat: () => ['Attendance', `${isPro() ? 'Each column is a week, Monday at the top.' : 'Each row is a week, Monday to Sunday.'} Bright: finished. Dim: partly done. Dashed: a rest day, which never breaks your streak.`],
   };
   function viewSettings() {
     const st = S.settings, u = units();
@@ -1405,7 +1417,7 @@
       ${staticEdition() ? '' : `<label class="f" for="movecode">Moving from the old FormPilot address? Paste your move code</label>
       <div class="row" style="gap:6px"><input type="text" id="movecode" class="grow" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="128" placeholder="Move code"><button class="btn sm" data-act="movecode">Bring over</button></div>`}
       <button type="button" class="fp-textbtn fp-danger" data-act="reset">Erase all data on this phone</button>
-      <details class="fp-more"><summary>Install on iPhone</summary><ol class="small" style="padding-left:18px;margin:0 0 8px"><li>Open this page in <b>Safari</b>.</li><li>Tap <b>Share</b>.</li><li>Choose <b>Add to Home Screen</b>.</li></ol></details>
+      ${tryMod('FPPlay', (P) => P.isTwa(), false) ? '' : `<details class="fp-more"><summary>Install on iPhone</summary><ol class="small" style="padding-left:18px;margin:0 0 8px"><li>Open this page in <b>Safari</b>.</li><li>Tap <b>Share</b>.</li><li>Choose <b>Add to Home Screen</b>.</li></ol></details>`}
       <p class="small mute fp-foot-links">Not medical advice. FormPilot by MetaSys Solutions LLC<br><a href="#/support">Help</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p>`;
   }
   // The Admin tile shows only when the server confirms this account is an admin (checked once per account
@@ -1595,6 +1607,7 @@
   function mount(p, a, b) {
     mountThumbs($('#app'));
     const app = $('#app');
+    if (p === 'lib') mountLibrary();
     // checklists
     $$('[data-check]', app).forEach((btn) => (btn.onclick = () => { const s = session(), k = btn.dataset.check; s.checks[k] = !s.checks[k]; if (!s.checks[k]) delete s.checks[k]; save(); if (s.checks[k]) buzz(20); route(); restoreScroll(); }));
     $$('[data-stretch]', app).forEach((btn) => (btn.onclick = () => {
@@ -1664,7 +1677,14 @@
   function restoreScroll() { const y = lastScroll; requestAnimationFrame(() => window.scrollTo(0, y)); }
   // keep scroll position across re-renders of the same page
   const _route = route;
-  route = function () { const y = window.scrollY, h = location.hash; _route(); if (h === routeHash) window.scrollTo(0, y); routeHash = h; };
+  const scrollOf = {};
+  route = function () { const y = window.scrollY, h = location.hash; _route(); if (h === routeHash) window.scrollTo(0, y);
+    else {
+      // back from an exercise to the list it was opened from: land where you were, not at the top
+      scrollOf[routeHash] = y;
+      if (/^#\/ex\//.test(routeHash) && /^#\/(lib|day)/.test(h) && scrollOf[h]) window.scrollTo(0, scrollOf[h]);
+    }
+    routeHash = h; };
   let routeHash = null;
 
   const actions = {
