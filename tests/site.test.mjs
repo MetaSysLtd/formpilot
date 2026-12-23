@@ -2,7 +2,9 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { createServer } from 'node:net';
 import { existsSync, readFileSync } from 'node:fs';
 import { FILES, PAGES_HOME, outdated, pageUrl, rewrite, site, sitemap } from '../tools/site-url.mjs';
 import { TRIAL_DAYS } from '../lib/server/billing/checkout.js';
@@ -114,6 +116,35 @@ describe('facts on the public pages match the code', () => {
   });
 });
 
+describe('privacy statements match the server code', () => {
+  const del = read('delete-account.html'), privacy = read('privacy.html');
+
+  test('every page that says what DeepSeek gets names the profile details, not only the workout numbers', () => {
+    const prompts = read('lib/server/ai/prompts.js');
+    for (const k of ['ctx.age', 'ctx.sex', 'ctx.heightCm', 'ctx.weightKg', 'ctx.limits', 'ctx.goal', 'ctx.level', 'ctx.equipment']) assert.ok(prompts.includes(k), k);
+    const said = del.match(/<p>Data already sent to DeepSeek[\s\S]*?<\/p>/)[0];
+    for (const w of ['workout numbers', 'limits', 'goal', 'experience', 'equipment', 'age', 'sex', 'height', 'weight', 'messages', 'random code', 'privacy.html#ai']) assert.ok(said.includes(w), w);
+    for (const f of ['privacy.html', 'terms.html', 'delete-account.html']) assert.doesNotMatch(read(f), /workout numbers(, limits)? and (your )?messages?\b/, f);
+  });
+
+  test('deletion: what Stripe and the server keep, and what the export leaves out, is said plainly', () => {
+    assert.match(read('lib/server/billing/checkout.js'), /customers\.create\(\s*\{ email: user\.email, name: user\.name/);
+    assert.ok(!/customers\.del\b/.test(read('api/account.js')), 'if the Stripe customer is deleted one day, change both pages');
+    for (const html of [del, privacy]) {
+      assert.ok(html.includes('Stripe holds a customer record with your email'));
+      assert.ok(html.includes('does not delete it') && html.includes("Stripe's payment number"));
+      assert.match(html, /up to 2 days under a (one-way )?scrambled code made from your email/);
+    }
+    assert.ok(!/without your email, for as long|everything we hold for your account|export or delete everything/.test(del + privacy));
+  });
+
+  test('the lower-back promise says when the note before a set appears', () => {
+    assert.match(read('app.js'), /ex\.lumbar && limits\(\)\.back \?/);
+    assert.ok(read('welcome.html').includes('Tick lower back in your profile and you also see'));
+    for (const [id, ex] of Object.entries(data.FP.exercises)) if (ex.lumbar) assert.ok(ex.cautions.some((c) => c.back), id);
+  });
+});
+
 describe('links and files', () => {
   test('every local link, picture and contents entry exists, under any folder', () => {
     for (const f of PAGES) {
@@ -150,6 +181,20 @@ describe('links and files', () => {
     assert.match(html, /<meta name="robots" content="noindex">/);
     assert.ok(!/<link|\ssrc=/.test(html));
     for (const [, h] of html.matchAll(/href="([^"]+)"/g)) assert.match(h, /^(https:|mailto:)/);
+  });
+
+  test('the dev server answers a wrong page address with 404.html, and hides files with plain text', async () => {
+    const port = await new Promise((ok) => { const s = createServer().listen(0, () => { const p = s.address().port; s.close(() => ok(p)); }); });
+    const child = spawn(process.execPath, ['dev-server.mjs'], { cwd: at('.'), env: { ...process.env, PORT: String(port) }, stdio: ['ignore', 'pipe', 'inherit'] });
+    try {
+      await new Promise((ok, no) => { child.stdout.once('data', ok); child.once('exit', () => no(new Error('the dev server stopped'))); });
+      const get = async (p, o) => { const r = await fetch(`http://localhost:${port}${p}`, o); return [r.status, r.headers.get('content-type').split(';')[0], await r.text()]; };
+      for (const p of ['/nope', '/nope/deeper', '/nope.html']) assert.deepEqual(await get(p), [404, 'text/html', read('404.html')], p);
+      assert.deepEqual(await get('/nope', { method: 'HEAD' }), [404, 'text/html', '']);
+      for (const p of ['/nope.js', '/img/nope.webp', '/lib/nope', '/api-x.css', '/package.json', '/.env', '/%2e%2e%2fx']) assert.deepEqual(await get(p), [404, 'text/plain', 'Not found'], p);
+      assert.deepEqual((await get('/privacy')).slice(0, 2), [200, 'text/html']);
+      assert.equal((await get('/.well-known/assetlinks.json'))[1], 'application/json');
+    } finally { child.kill(); }
   });
 
   test('robots.txt keeps crawlers out of admin and the API only', () => {

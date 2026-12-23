@@ -54,7 +54,7 @@ link previews are given (canonical links, Open Graph, JSON-LD, `sitemap.xml`, `r
 `welcome.html`, `privacy.html`, `terms.html` and `delete-account.html` share `landing.css`. `landing.js` plays the demo clips
 on the welcome page. `twa-web-only.js` hides web prices in the Android app and makes these pages follow the app's theme.
 `404.html` is self-contained because it can be shown at any folder depth. Its one inline script (the theme picked in the app) is allowed by its
-sha256 hash in `vercel.json`: if you edit it, update the hash (`tests/site.test.mjs` checks it). All links are relative, so everything works both at
+sha256 hash in `vercel.json`: if you edit it, update the hash (`tests/site.test.mjs` checks it). The dev server shows it too, for any wrong page address. All links are relative, so everything works both at
 a domain root and under `/formpilot/`.
 
 The app pictures in `img/` (welcome page, install screen, share picture) are real screenshots with sample workouts. When the

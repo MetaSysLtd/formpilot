@@ -15,7 +15,7 @@
   --page: #EDF2F4; --scene: #D3E6EB; --light: #FFFFFF; --pool: #BFE3E1;
   --text: #0E2230; --mute: #4B5F6C;
   --acc: #0B7285; --btn: linear-gradient(180deg, #1A7D90, #0B7285 55%, #09647A); --btn-ink: #FFFFFF; --btn-lift: rgba(11, 100, 120, .50);
-  --glass: rgba(255, 255, 255, .62); --glass-solid: #F8FBFC; --rim: rgba(255, 255, 255, .95); --edge: rgba(14, 34, 48, .09);
+  --key: linear-gradient(180deg, #FFFFFF, #EFF5F7); --key-edge: rgba(14, 34, 48, .13); --glass: rgba(255, 255, 255, .62); --glass-solid: #F8FBFC; --rim: rgba(255, 255, 255, .95); --edge: rgba(14, 34, 48, .09);
   --well: rgba(14, 34, 48, .07); --line: rgba(14, 34, 48, .11); --shade: 20, 54, 70;
   --good: #14705F; --warn: #8A5200; --bad: #BC2834;
   --frame: linear-gradient(155deg, #FFFFFF, #B9C8CF 40%, #E7EEF1); --arc: rgba(11, 114, 133, .20);
@@ -26,7 +26,7 @@
     --page: #0F1418; --scene: #18262D; --light: #2B414A; --pool: #14393C;
     --text: #F5F8F9; --mute: #ADB8BE;
     --acc: #4FD9C8; --btn: linear-gradient(180deg, #5BE3D3, #2DCDBF 55%, #1FB9BE); --btn-ink: #06222B; --btn-lift: rgba(10, 60, 66, .9);
-    --glass: rgba(255, 255, 255, .075); --glass-solid: #1C262C; --rim: rgba(255, 255, 255, .26); --edge: rgba(255, 255, 255, .06);
+    --key: linear-gradient(180deg, #34434B, #26333A); --key-edge: rgba(255, 255, 255, .10); --glass: rgba(255, 255, 255, .075); --glass-solid: #1C262C; --rim: rgba(255, 255, 255, .26); --edge: rgba(255, 255, 255, .06);
     --well: rgba(255, 255, 255, .09); --line: rgba(255, 255, 255, .11); --shade: 3, 7, 10;
     --good: #5FD0B4; --warn: #F2BE62; --bad: #FF929B;
     --frame: linear-gradient(155deg, #55656E, #1B252B 40%, #35434B); --arc: rgba(79, 217, 200, .20);
@@ -37,7 +37,7 @@
   --page: #0F1418; --scene: #18262D; --light: #2B414A; --pool: #14393C;
   --text: #F5F8F9; --mute: #ADB8BE;
   --acc: #4FD9C8; --btn: linear-gradient(180deg, #5BE3D3, #2DCDBF 55%, #1FB9BE); --btn-ink: #06222B; --btn-lift: rgba(10, 60, 66, .9);
-  --glass: rgba(255, 255, 255, .075); --glass-solid: #1C262C; --rim: rgba(255, 255, 255, .26); --edge: rgba(255, 255, 255, .06);
+  --key: linear-gradient(180deg, #34434B, #26333A); --key-edge: rgba(255, 255, 255, .10); --glass: rgba(255, 255, 255, .075); --glass-solid: #1C262C; --rim: rgba(255, 255, 255, .26); --edge: rgba(255, 255, 255, .06);
   --well: rgba(255, 255, 255, .09); --line: rgba(255, 255, 255, .11); --shade: 3, 7, 10;
   --good: #5FD0B4; --warn: #F2BE62; --bad: #FF929B;
   --frame: linear-gradient(155deg, #55656E, #1B252B 40%, #35434B); --arc: rgba(79, 217, 200, .20);
@@ -75,14 +75,13 @@ p { text-wrap: pretty; }
 
 /* buttons: they sit above the page and go down when pressed */
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 24px; border-radius: 99px; font: 600 17px/1.1 var(--body); letter-spacing: -.01em; text-decoration: none; white-space: nowrap; color: var(--text); touch-action: manipulation; user-select: none; -webkit-user-select: none;
-  background: var(--glass); box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px var(--edge), 0 1px 2px rgba(var(--shade), .10), 0 6px 14px -6px rgba(var(--shade), .30); transition: transform .24s cubic-bezier(.22, 1, .36, 1), box-shadow .2s, filter .15s; }
+  background: var(--key); box-shadow: inset 0 1px 0 var(--rim), inset 0 0 0 1px var(--key-edge), 0 1px 2px rgba(var(--shade), .12), 0 8px 16px -8px rgba(var(--shade), .38); transition: transform .24s cubic-bezier(.22, 1, .36, 1), box-shadow .2s, filter .15s; }
 .btn:focus-visible { border-radius: 99px; }
 .btn.small { min-height: 44px; padding: 0 18px; font-size: 15px; }
 .btn.big { min-height: 58px; padding: 0 30px; font-size: 18px; }
 .btn.wide { width: 100%; }
 .btn.primary { color: var(--btn-ink); background: var(--btn); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .42), inset 0 -1px 0 rgba(0, 0, 0, .14), 0 2px 4px rgba(var(--shade), .16), 0 14px 26px -10px var(--btn-lift); }
-.btn.quiet { background: var(--well); box-shadow: none; }
-.btn:active { transform: translateY(1px) scale(.97); transition-duration: .06s; }
+.btn:active { transform: translateY(1px) scale(.97); transition-duration: .06s; box-shadow: inset 0 2px 5px rgba(var(--shade), .20), inset 0 0 0 1px var(--key-edge); }
 .btn.primary:active { box-shadow: inset 0 2px 6px rgba(0, 0, 0, .22), 0 3px 6px -3px var(--btn-lift); }
 @media (hover: hover) { .btn:hover { filter: brightness(1.05); } }
 
@@ -95,7 +94,7 @@ p { text-wrap: pretty; }
 .brand span { display: flex; flex-direction: column; gap: 3px; line-height: 1; }
 .brand b { font-family: var(--head); font-size: 18px; font-weight: 800; letter-spacing: -.045em; line-height: 1; }
 .brand b i { font-style: normal; font-weight: 600; opacity: .68; }
-.brand small { font-size: 10px; font-weight: 500; color: var(--mute); letter-spacing: .14em; text-transform: uppercase; line-height: 1; }
+.brand small { font-size: 10px; font-weight: 500; color: var(--mute); letter-spacing: .14em; text-transform: uppercase; line-height: 1; white-space: nowrap; }
 .nav { display: flex; align-items: center; gap: 2px; }
 .nav .link { display: none; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 99px; font-size: 15px; font-weight: 500; color: var(--text); text-decoration: none; }
 .nav .link:hover { background: var(--well); }
@@ -110,6 +109,8 @@ p { text-wrap: pretty; }
 .menu-sheet a { display: flex; align-items: center; min-height: 52px; padding: 0 18px; border-radius: 20px; font-size: 17px; font-weight: 500; color: var(--text); text-decoration: none; }
 .menu-sheet a:hover, .menu-sheet a:active { background: var(--well); }
 @media (max-width: 819px) { .nav { gap: 6px; } .nav .btn { margin-left: 0; } }
+/* the smallest phones, or a phone with everything enlarged */
+@media (max-width: 350px) { .bar { gap: 6px; padding: 0 6px 0 12px; } .bar .brand { gap: 7px; } .brand small { letter-spacing: .08em; } .nav { gap: 2px; } .nav .btn { padding: 0 13px; font-size: 14px; } }
 @media (min-width: 820px) { .nav .link { display: inline-flex; } .menu { display: none; } }
 
 /* hero */
