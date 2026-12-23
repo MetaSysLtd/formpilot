@@ -15,7 +15,7 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const require = createRequire(import.meta.url);
 const base = (process.argv[2] || 'http://localhost:5174').replace(/\/$/, '') + '/';
 const { chromium } = require('playwright');
-const NOW = new Date('2026-12-16T10:00:00'); // a Wednesday: leg day on the back-friendly plan
+const NOW = new Date('2026-12-17T10:00:00'); // a Thursday: a training day on the 4-day plan these answers get
 mkdirSync(ROOT + 'img', { recursive: true });
 
 const browser = await chromium.launch();
@@ -40,10 +40,10 @@ async function open(theme) {
   // leave the clips loading: the still picture shows (test browsers cannot decode H.264)
   await page.route('**/demos/*.mp4', () => {});
   await page.addInitScript((t) => { if (!localStorage.getItem('formpilot.v1')) localStorage.setItem('formpilot.v1', JSON.stringify({ settings: { theme: t } })); }, theme);
-  await page.goto(base);
+  await page.goto(base); await page.waitForTimeout(900);
   return { ctx, page };
 }
-const tap = async (page, sel) => { await page.locator(sel).first().click({ timeout: 5000 }); await page.waitForTimeout(150); };
+const tap = async (page, sel) => { await page.locator(sel).first().click({ timeout: 5000 }); await page.waitForTimeout(650); }; // the app ignores taps right after a dialog opens
 const go = async (page, hash) => { await page.evaluate((h) => { location.hash = h; }, hash); await page.waitForTimeout(600); };
 
 async function shots(theme) {
@@ -89,7 +89,7 @@ async function shots(theme) {
   // the clip's own still picture stands in for the moving clip (see the route above)
   await page.evaluate(() => document.querySelectorAll('video.demo').forEach((v) => { v.poster = v.getAttribute('src').replace(/mp4$/, 'jpg'); }));
   await save('set');
-  await page.evaluate(() => document.getElementById('hurt').click()); await page.waitForTimeout(300);
+  await page.evaluate(() => document.getElementById('hurt').click()); await page.waitForTimeout(900);
   await tap(page, '[data-w=joint]'); await tap(page, '[data-k=dull]');
   await save('hurts');
   await ctx.close();
