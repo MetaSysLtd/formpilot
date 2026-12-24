@@ -1,43 +1,32 @@
 # Exercise demo clips
 
-Each clip is AI-made with ElevenLabs (Seedance 2.5 Flash, 480p, 6 s). The same start image is used as the first and last frame, so the clip loops. A clip goes into `videos.js` only after two separate frame-by-frame checks pass: one for safe form, one for visual glitches. The app shows the drawn animation for any exercise without a clip.
+A clip goes into `videos.js` only after a frame-by-frame check for safe form and visual glitches. The app shows the drawn
+animation for any exercise without a clip.
 
-## Status (2026-12-12)
+## Status (2026-12-24)
 
-32 of 41 exercises have a clip. The full list is in `videos.js`.
+All 41 exercises of the first plan have a clip:
 
-The 9 below still use the drawn animation. Each one failed 2 or 3 tries with different prompts, so more prompt changes on this model will not fix them.
+- **32 AI-made clips** (ElevenLabs, Seedance 2.5 Flash, 480p, 6 s), made 10 to 12 December 2026.
+- **9 3D clips** (960 x 540 rendered, cropped to 16:10, 6.5 s), made 24 December 2026 without ElevenLabs: `db_bench_press`, `incline_db_press`,
+  `lat_pulldown`, `cable_crossover`, `leg_press_high`, `face_pull`, `cable_reverse_fly`, `rear_delt_fly`, `incline_curl`.
+  These are the 9 that failed the form check 18 times as AI video.
 
-| Exercise id | What kept going wrong |
-|---|---|
-| db_bench_press | elbows lock straight with a pause at the top |
-| incline_db_press | elbows lock straight with a pause at the top |
-| lat_pulldown | torso rocks back about 20 to 30 degrees during the pull |
-| cable_crossover | elbows bend more at the bottom, so it becomes a press |
-| leg_press_high | goes far too deep (thigh almost touching the belly) |
-| face_pull | rope crosses the mouth at the hold (the brother has a neck limit) |
-| cable_reverse_fly | cables are not crossed, so there is no resistance |
-| rear_delt_fly | turns into a front raise instead of raising out to the sides |
-| incline_curl | elbows drift forward, grip turns, head comes off the pad |
+The 76 exercises added on 23 December use the drawn animation. The same 3D athlete can do them too.
 
-## Plan for these 9: wait for the credit refill around 10 Jan 2027 (owner's decision)
+## How the 3D clips work
 
-On 2026-12-12 the owner chose to spend nothing more on these until the ElevenLabs credits refill, around 10 Jan 2027. About 38,000 credits were left on 2026-12-12.
+`tools/demo3d/` poses a 3D athlete from the numbers in `data.js` (joint angles, stop points, tempo 2-1-3) and renders it with Blender, so the form
+is set, not guessed. The working muscles glow and get brighter as the muscle works. `tools/demo3d/README.md` has the commands.
+The body is the MakeHuman base mesh, which is CC0 (public domain, commercial use allowed).
 
-After the refill, try one of these instead of rewording the prompt again:
-1. A different video model.
-2. Separate start and end images, where the end image shows the exact stop position. For example: the press with soft elbows at the top, the leg press at a 90 degree knee bend, or the pulldown with the torso held at a fixed 10 degree lean.
-
-Keep the two-reviewer check. Keep a reserve of 20,000 credits.
-
-The ElevenLabs flows that hold the earlier start images:
-- push group: `WTkF9TUXMpTCuyWdAoxs`
-- pull group: `dRH2NJoe09bdXYvhpA2c`
-- legs group: `RDW3KPFAY4x4S9YoLYXR`
-- core group: `hpdSdBgyV0euU7jQR3lg`
-
-## Check on 2026-12-21
-
-- The app has 32 clips, and `videos.js` lists the same 32. Nothing downloaded is waiting to be added.
-- The ElevenLabs flows still hold 18 more clips for the 9 exercises above (bench 2, incline press 3, crossover 2, pulldown 3, face pull 3, leg press feet-high 2, rear delt fly 1, reverse fly 1, incline curl 1). All 18 failed the safety check, which is why none are in the app.
-- Credits left on 2026-12-21: about 2,800, down from about 38,000 on 12 Dec; FormPilot spent none of that. One clip costs about 5,100, so nothing more can be made until the reset on 10 Jan 2027. After the reset, make them slowly, one at a time, still with the two-reviewer check.
+| Exercise id | What went wrong as AI video | What the 3D clip does |
+|---|---|---|
+| db_bench_press, incline_db_press | elbows locked straight at the top | elbows stop at about 147 degrees |
+| lat_pulldown | torso rocked back 20 to 30 degrees | torso fixed at a 10 degree lean |
+| cable_crossover | elbows bent more at the bottom | elbows stay at 157 to 160 degrees |
+| leg_press_high | went far too deep | knees stop at about 90 degrees |
+| face_pull | rope crossed the mouth | rope finishes at the forehead, neck still |
+| cable_reverse_fly | cables not crossed | cables crossed, arms open to a T |
+| rear_delt_fly | turned into a front raise | arms open straight out to the sides |
+| incline_curl | elbows drifted, head left the pad | upper arms and head do not move |

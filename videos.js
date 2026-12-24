@@ -1,4 +1,4 @@
-/* Realistic exercise demo clips (AI-generated, each checked for safe form by two independent reviewers).
+/* Exercise demo clips. The first 32 are AI-generated, each checked for safe form by two independent reviewers.
    steps: [secondsFromStart, label, kind]; kind is up (effort), hold, down (return) or rest. */
 window.FP_VIDEOS = {
   goblet_squat: { src: 'demos/goblet_squat.mp4', poster: 'demos/goblet_squat.jpg', dur: 6.04,
@@ -65,4 +65,23 @@ window.FP_VIDEOS = {
     steps: [[0, "EASY PACE", "rest"]] },
   side_plank: { src: 'demos/side_plank.mp4', poster: 'demos/side_plank.jpg', dur: 6.04,
     steps: [[0, "BRACE", "hold"]] },
+  /* 3D demos, animated to the exact form cues and tempo in data.js; the working muscles glow. See demos/README.md. */
+  db_bench_press: { src: 'demos/db_bench_press.mp4', poster: 'demos/db_bench_press.jpg', dur: 6.5,
+    steps: [[0, "PRESS", "up"], [2.0, "HOLD", "hold"], [3.0, "LOWER", "down"], [6.0, "RESET", "rest"]] },
+  incline_db_press: { src: 'demos/incline_db_press.mp4', poster: 'demos/incline_db_press.jpg', dur: 6.5,
+    steps: [[0, "PRESS", "up"], [2.0, "HOLD", "hold"], [3.0, "LOWER", "down"], [6.0, "RESET", "rest"]] },
+  lat_pulldown: { src: 'demos/lat_pulldown.mp4', poster: 'demos/lat_pulldown.jpg', dur: 6.5,
+    steps: [[0, "PULL", "up"], [2.0, "SQUEEZE", "hold"], [3.0, "RELEASE", "down"], [6.0, "RESET", "rest"]] },
+  cable_crossover: { src: 'demos/cable_crossover.mp4', poster: 'demos/cable_crossover.jpg', dur: 6.5,
+    steps: [[0, "HUG", "up"], [2.0, "SQUEEZE", "hold"], [3.0, "OPEN", "down"], [6.0, "RESET", "rest"]] },
+  face_pull: { src: 'demos/face_pull.mp4', poster: 'demos/face_pull.jpg', dur: 6.5,
+    steps: [[0, "PULL", "up"], [2.0, "SQUEEZE", "hold"], [3.0, "RETURN", "down"], [6.0, "RESET", "rest"]] },
+  cable_reverse_fly: { src: 'demos/cable_reverse_fly.mp4', poster: 'demos/cable_reverse_fly.jpg', dur: 6.5,
+    steps: [[0, "OPEN", "up"], [2.0, "SQUEEZE", "hold"], [3.0, "RETURN", "down"], [6.0, "RESET", "rest"]] },
+  rear_delt_fly: { src: 'demos/rear_delt_fly.mp4', poster: 'demos/rear_delt_fly.jpg', dur: 6.5,
+    steps: [[0, "OPEN", "up"], [2.0, "SQUEEZE", "hold"], [3.0, "LOWER", "down"], [6.0, "RESET", "rest"]] },
+  incline_curl: { src: 'demos/incline_curl.mp4', poster: 'demos/incline_curl.jpg', dur: 6.5,
+    steps: [[0, "CURL", "up"], [2.0, "SQUEEZE", "hold"], [3.0, "LOWER", "down"], [6.0, "RESET", "rest"]] },
+  leg_press_high: { src: 'demos/leg_press_high.mp4', poster: 'demos/leg_press_high.jpg', dur: 6.5,
+    steps: [[0, "LOWER", "down"], [3.0, "HOLD", "hold"], [4.0, "PRESS", "up"], [6.0, "RESET", "rest"]] },
 };

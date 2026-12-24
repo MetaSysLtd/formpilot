@@ -4,7 +4,7 @@
    Offline, the app address (including the Android app's start URL /?source=twa) answers with the cached app shell, and the
    welcome and legal pages answer with their own cached copy. Any other page that is not cached is sent to the app address: the shell's
    relative links would break at a deeper address such as /nonsense/a. */
-const CACHE = 'formpilot-v30';
+const CACHE = 'formpilot-v31';
 // Vercel serves the app at ./ (cleanUrls turns /index.html into a redirect to /). A cached redirect
 // cannot answer a navigation, so only ./ is cached and used as the offline page.
 const VOICE = ['push', 'pull', 'up', 'squeeze', 'hold', 'lower', 'down', 'drive', 'back', 'reach', 'brace', 'rest', 'ten', 'go', 'switch', 'time', 'lastset', 'complete', 'coachon', 'pain'];
@@ -21,7 +21,8 @@ const POSTERS = ['bike', 'bird_dog', 'cable_hip_abduction', 'cable_lateral_raise
   'db_curl', 'db_hip_thrust', 'db_lateral_raise', 'db_shoulder_press', 'dead_bug', 'easy_cardio', 'farmers_walk',
   'floor_cable_row', 'glute_bridge', 'hammer_curl', 'leg_curl', 'leg_extension', 'leg_press', 'neutral_pulldown',
   'overhead_triceps_ext', 'pallof_press', 'plank', 'push_up', 'rowing_machine', 'seated_leg_curl', 'side_plank',
-  'single_arm_row', 'split_squat', 'triceps_pushdown', 'walking_lunge'].map((k) => `./demos/${k}.jpg`);
+  'single_arm_row', 'split_squat', 'triceps_pushdown', 'walking_lunge', 'db_bench_press', 'incline_db_press', 'cable_crossover', 'lat_pulldown', 'face_pull',
+  'incline_curl', 'leg_press_high', 'cable_reverse_fly', 'rear_delt_fly'].map((k) => `./demos/${k}.jpg`);
 // The app screens on the welcome page ("See how it works"), saved the same way.
 const SCREENS = ['today', 'set', 'plan', 'hurts', 'progress'].flatMap((k) => [`./img/app-${k}-light.webp`, `./img/app-${k}-dark.webp`]);
 

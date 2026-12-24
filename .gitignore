@@ -14,3 +14,7 @@ node_modules/
 *.aab
 *.apk
 *.idsig
+
+# Rendered frames of the 3D demos
+/tools/demo3d/out/
+__pycache__/

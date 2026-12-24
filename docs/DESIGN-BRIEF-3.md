@@ -1,5 +1,7 @@
 # Design brief 3: finish everything
 
+> **Status, 24 December 2026: done.** Prompt A (screens) and Prompt B (website) are built in the app itself, so no Claude Design zip is needed. Prompt C (Google Play pictures) is made by `tools/store-shots.mjs`. The 9 missing exercise clips are made as 3D demos (`demos/README.md`). Do not paste these prompts again.
+
 This replaces DESIGN-BRIEF-2.md. Round 2 (Flight F logo, Welcome, quiz, Today, During a set) is built and live, so those screens are not asked for again. Every screen below was checked against the real app code, so the designs match what the app actually does.
 
 **Updated 23 December 2026:** FormPilot is no longer only for the gym. Setup now asks for several goals, training styles, places, equipment, focus areas and weekdays, and there is a "Train something else today" sheet. Changed below: the already-built list, screens 2, 3, 6, 8, 12, 14, 16, 17 and 20 in Prompt A, three new screens (31 to 33), and the website and store lines in Prompts B and C.

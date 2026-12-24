@@ -82,7 +82,7 @@ The house stack, nothing new to pay for except Stripe's per-sale fee:
 - A privacy policy, terms of use and the health disclaimer ("not medical advice"; already in the app).
 - A cookie and ad consent banner for EU/UK visitors (required for AdSense).
 - Account deletion and data export.
-- Video rights: the demo clips were made with ElevenLabs on a paid plan, which allows commercial use. Keep a record of each clip's generation.
+- Video rights: the demo clips were made with ElevenLabs on a paid plan, which allows commercial use. Keep a record of each clip's generation. The 9 newer 3D clips were rendered by us from a CC0 (public domain) body model (`tools/demo3d/`).
 
 ## 8. Launch steps
 
