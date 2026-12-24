@@ -148,7 +148,7 @@ describe('POST /api/support', () => {
       assert.deepEqual(p.to, ['support@metasysltd.com']);
       assert.equal(p.reply_to, 'payer@example.com');
       assert.equal(p.from, 'FormPilot <hello@example.com>');
-      assert.equal(p.subject, `FormPilot support: Billing and Pro (#${r.body.id.slice(0, 8)})`);
+      assert.equal(p.subject, '[FormPilot] Support: Billing and Pro, payer@example.com');
       assert.ok(p.html.includes('&lt;script&gt;alert(1)&lt;/script&gt; &amp; more'));
       assert.ok(!p.html.includes('<script>'));
       assert.ok(!p.html.includes('<b>x</b>'));
@@ -157,7 +157,8 @@ describe('POST /api/support', () => {
       assert.ok(!/—/.test(p.subject + p.text + p.html));
       assert.equal((await tickets())[0].emailed, true);
 
-      assert.ok(p.text.includes('Email: payer@example.com (typed by the sender, not verified)'));
+      assert.ok(p.text.includes('Who sent it: not signed in. The email was typed by the sender, not verified'));
+      assert.equal(p.text.split('\n')[2], 'payer@example.com');
 
       // Signed out with no email: nobody to reply to, so it is stored but not emailed.
       await post({ ...GOOD });
@@ -168,7 +169,7 @@ describe('POST /api/support', () => {
       await post({ ...GOOD, meta: { plan: 'lifetime' } }, { cookie: u.cookie });
       assert.deepEqual(sent[1].payload.to, ['help@example.org']);
       assert.equal(sent[1].payload.reply_to, 'helpme@example.com');
-      assert.ok(sent[1].payload.text.includes('Email: helpme@example.com (signed in)'));
+      assert.ok(sent[1].payload.text.includes('Who sent it: signed in, so the email is theirs'));
       assert.ok(sent[1].payload.text.includes('Plan: free'));
     });
   });
