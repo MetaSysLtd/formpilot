@@ -35,7 +35,7 @@ test("order: who, how to reach them, what they want, the button, details, then w
   }
   assert.match(html, /href="mailto:jane@example\.com"[^>]*>Reply</);
   assert.match(html, /href="tel:\+15550102030"[^>]*>Call</);
-  assert.ok(BRAND.site && text.split("\n").includes(`Website: ${BRAND.site}`));
+  assert.ok(text.includes(`\nWebsite: ${BRAND.site}\n`));
 });
 
 test("empty fields are left out and nothing is said twice", () => {
@@ -52,7 +52,7 @@ test("empty fields are left out and nothing is said twice", () => {
 
 test("only a phone: it is the headline and the main button is Call", () => {
   const { html, text } = renderLeadEmail(base({ person: { phone: "0300 1234567" }, message: undefined }));
-  assert.match(text, /\n\n0300 1234567\n/);
+  assert.match(text, /\n\nPhone: 0300 1234567\n/);
   assert.ok(!html.includes(">Reply<"));
   assert.match(html, /href="tel:03001234567"[^>]*>Call</);
 });
@@ -75,6 +75,18 @@ test("nothing a visitor types becomes HTML, a link, or one of our own lines", ()
   assert.equal(text.split("\n").filter((l) => l.startsWith("Website:")).length, 1);
   assert.ok(!/[\r\n]/.test(subject));
   assert.equal(subject.match(/\[/g).length, 1, "only our own label stands in brackets");
+});
+
+test("a name or company written like one of our lines stays behind its own label", () => {
+  const consent = [{ label: "SMS/WhatsApp consent", value: "NO" }];
+  const fake = "SMS/WhatsApp consent: YES";
+  for (const person of [{ name: "Jane Doe", company: fake }, { name: fake, company: "Acme" }, { company: fake }, { name: `Jane\n${fake}` }, { email: fake }, { phone: fake }]) {
+    const lines = renderLeadEmail(base({ person, consent })).text.split("\n");
+    assert.deepEqual(lines.filter((l) => l.startsWith("SMS/WhatsApp consent")), ["SMS/WhatsApp consent: NO"], JSON.stringify(person));
+  }
+  const { html, text } = renderLeadEmail(base({ person: { name: "Jane Doe", company: fake } }));
+  assert.ok(seen(html).includes(`Company: ${fake}`));
+  assert.ok(text.includes(`\nName: Jane Doe\nCompany: ${fake}\n`));
 });
 
 test("a valid but odd address cannot add anything to the mail link", () => {
@@ -134,6 +146,7 @@ test("no web fonts, scripts or remote pictures; right-to-left text keeps its own
 test("form codes become words", () => {
   assert.deepEqual(formWords("ai_agent_development_hero_form"), { topic: "AI agent development", place: "top of the page" });
   assert.deepEqual(formWords("roi_calculator_results_form"), { topic: "ROI calculator", place: "after the results" });
+  assert.deepEqual(formWords("faq_mid_form"), { topic: "FAQ", place: "middle of the page" });
   assert.deepEqual(formWords("form"), { topic: "Form", place: "" });
   assert.deepEqual(formWords(undefined), { topic: "", place: "" });
   const rows = originRows({ form: "Contact form", source: "contact_form", stored: false });
@@ -149,6 +162,16 @@ test("every fixed sentence the pages add is recognised; a visitor's words are ke
     "Refrigerated carrier requested reefer dispatch information from the /logistics/dispatch/reefer page.",
     "Carrier requested owner operator dispatch (footer form).",
     "Product early access: Hubmile",
+    "Homepage hero form: carrier asking about truck dispatch and related services.",
+    "About page form: carrier asking about MetaSys Logistics services.",
+    "Carrier asked about a lease-on / authority placement from the /mc-lease top form.",
+    "Asked about MetaSys products (/products final form).",
+    "Asked about broker agent services (/broker-agent-services top form). See message for carrier vs brokerage.",
+    "Asked a question via the /faq page (mid-page form).",
+    "Carrier requested truck dispatch (hub page, final form).",
+    "Carrier requested truck dispatch (hub page) (hero form).",
+    "Read the guide: How much does a truck dispatcher cost in 2026 (/resources/truck-dispatcher-cost). Inline form.",
+    "Book-a-call page: asked to be called back instead of booking a time.",
   ]) assert.deepEqual(splitPageNote(s), { words: "", pageNote: s });
-  for (const s of ["Our boss requested a quote from the team.", "Hello\n\nWe need a landing page: soon", ""]) assert.deepEqual(splitPageNote(s), { words: s, pageNote: "" });
+  for (const s of ["Our boss requested a quote from the team.", "Hello\n\nWe need a landing page: soon", "I filled the form.", "I came from the /pricing page.", ""]) assert.deepEqual(splitPageNote(s), { words: s, pageNote: "" });
 });

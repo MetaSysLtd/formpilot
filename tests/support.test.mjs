@@ -158,7 +158,7 @@ describe('POST /api/support', () => {
       assert.equal((await tickets())[0].emailed, true);
 
       assert.ok(p.text.includes('Who sent it: not signed in. The email was typed by the sender, not verified'));
-      assert.equal(p.text.split('\n')[2], 'payer@example.com');
+      assert.equal(p.text.split('\n')[2], 'Email: payer@example.com');
 
       // Signed out with no email: nobody to reply to, so it is stored but not emailed.
       await post({ ...GOOD });
