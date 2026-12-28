@@ -1,5 +1,16 @@
 # FormPilot: notes for Claude
 
+## PUSH RULE: once every 2 days (owner, 29 December 2026)
+
+**This replaces every other line in this file about pushing, including "push after every task" and "never leave work unpushed".**
+
+- Commit locally as often as you like. **Push this project at most once every 2 days**, everything together, after all checks pass. One changed word, one fix or one finished task is never a reason to push.
+- Sooner only when the owner says in this chat to push now, or to push that particular fix: `PUSH_OK="<his words>" git push origin main`. Never write that without his words and never use `--no-verify`. If the live site is broken, tell him and ask.
+- A task is finished when it is committed and checked. Say in one line what is waiting to go out.
+- Cloud session: before it ends, keep the work safe with `git push origin HEAD:refs/heads/save/<topic>` and open no pull request. That branch builds nothing. The next session merges any `save/` branch first.
+- `scripts/push-guard.sh` refuses a push that comes too soon. Do not remove it or work around it.
+- Never commit secrets (.env files, keystores, credentials).
+
 Read `README.md` first. Real people use the live copy at https://metasysltd.github.io/formpilot/, published from `main`:
 every push to `main` goes to them.
 
@@ -10,9 +21,6 @@ every push to `main` goes to them.
 - Run `AI_FAKE=1 PORT=5190 node dev-server.mjs` and look at each changed screen at 360x640, 390x844, 412x915 and 768x1024,
   in light and dark, in the server edition and in the static edition (`localStorage 'formpilot.forceStatic' = '1'`).
 
-## Push once
-
-Commit locally as you go. Push one time, at the end, when the checks pass. Never push again and again for small fixes.
 
 ## Do not break
 

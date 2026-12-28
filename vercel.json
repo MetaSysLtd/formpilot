@@ -1,4 +1,5 @@
 {
+  "git": { "deploymentEnabled": { "save/*": false } },
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
   "redirects": [
