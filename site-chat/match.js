@@ -2,10 +2,11 @@
 // MASTER COPY: metasys-brain/tools/site-chat. Never edit it inside a website; run sync.mjs instead.
 
 const STOP = new Set(
-  ("a an and any are as at be been but by can could did do does for from get give had has have hello hey hi how i if im in into is it its ive just let like make me my need of on or our please " +
+  ("a an and any are as at be been but by can could did do does for from get give had has have hello hey hi how i if im in into is it its ive just let like make me my need take of on or our please " +
     "so some tell than thanks that the their them then there these they this to us want was we were what whats when where which who why will with would you your youre about know much many " +
-    "really also dont not no yes ok okay should may might am").split(" "),
+    "really also dont not no yes ok okay should may might am anytime").split(" "),
 );
+for (const w of [...STOP]) STOP.add(stem(w)); // typed words are compared after their ending is removed
 
 /** Lower case words, plain endings removed, so "invoices" and "invoicing" meet. */
 export const words = (text) => split(text).map(stem);
@@ -40,7 +41,7 @@ function near(a, b) {
   return ra.slice(1) === rb.slice(1) || ra.slice(1) === rb || ra === rb.slice(1) || (ra[0] === rb[1] && ra[1] === rb[0] && ra.slice(2) === rb.slice(2));
 }
 
-const HUMAN = /\b(human|real person|someone|somebody|live agent|representative|sales ?person|call me|call back|callback|contact (?:me|you|us)|talk to|speak (?:to|with)|reach (?:you|out)|get in touch)\b/i;
+const HUMAN = /\b(human|real person|someone|somebody|live agent|representative|sales ?person|call me|call back|callback|contact (?:me|you|us)|talk to|speak (?:to|with)|reach (?:you|out)|get in touch|contact (?:number|details|info))\b/i;
 const BOT = /\b(?:are you|r u|is this|am i (?:talking|chatting|speaking) (?:to|with))\s+(?:just\s+)?(?:an?\s+)?(?:real\s+)?(?:(?:ro)?bot|human|person|real|ai|automated|chatgpt)(?=\s*(?:$|[?!.,]|or\b|chat\b|bot\b|here\b))/i;
 const HELLO = /^\s*(?:hi+|hey+|hello+|good (?:morning|afternoon|evening)|salam|assalam[ou] ?alaikum|yo)(?:\s+(?:there|team|all))?[\s!.,?]*$/i;
 const THANKS = /^\s*(?:thanks?(?: you)?|thank u|thx|ty|great|perfect|cool|got it|ok(?:ay)?)(?:\s+(?:so much|a lot|very much|thanks?))?[\s!.,]*$/i;
@@ -77,7 +78,7 @@ export function createMatcher(items) {
     const line = ` ${all.join(" ")} `;
     const scored = docs
       .map((d) => {
-        let score = 0, strong = 0, known = 0;
+        let score = 0, strong = 0, known = 0, telling = false;
         for (const t of asked) {
           let best = 0;
           const exact = d.weight.get(t);
@@ -85,16 +86,21 @@ export function createMatcher(items) {
           else for (const [w, root] of d.spelled) if (near(typed.get(t) || t, w)) best = Math.max(best, 2 * rarity(root) * 0.8);
           score += best;
           if (best > 0) known++;
-          if ((exact || 0) >= 2 || (!exact && best > 0)) strong++;
+          if ((exact || 0) >= 2 || (!exact && best > 0)) {
+            strong++;
+            // A word most answers share ("truck" on a trucking site) says little on its own.
+            if (!exact || seen.get(t) <= Math.max(3, docs.length / 4)) telling = true;
+          }
         }
-        const phrase = d.phrases.some((p) => p.trim().includes(" ") && line.includes(p));
-        if (phrase) score += 6;
-        return { item: d.item, score, strong, phrase, share: asked.length ? known / asked.length : 0 };
+        // The longest phrase wins: "how much will i make" says more than "how much".
+        const phrase = Math.max(0, ...d.phrases.filter((p) => p.trim().includes(" ") && line.includes(p)).map((p) => p.trim().split(" ").length));
+        if (phrase) score += 4 + phrase;
+        return { item: d.item, score, strong, telling, phrase, share: asked.length ? known / asked.length : 0 };
       })
       .filter((s) => s.strong > 0 || s.phrase)
       .sort((a, b) => b.score - a.score);
     const [top, second] = scored;
-    const clear = top && (top.phrase || (top.strong >= 2 && top.share >= 0.5) || (asked.length <= 2 && top.share >= 0.5));
+    const clear = top && (top.phrase || (top.strong >= 2 && top.share >= 0.5) || (asked.length <= 2 && (top.share > 0.5 || (top.share === 0.5 && top.telling))));
     if (HUMAN.test(text) && !(top && top.phrase)) return { kind: "human" };
     if (!top) return { kind: "none" };
     if (clear && (!second || top.score >= second.score * 1.25)) return { kind: "answer", item: top.item };
@@ -104,6 +110,9 @@ export function createMatcher(items) {
 }
 
 const LINK = /^(?:\/(?!\/)|https:\/\/|mailto:|tel:)/;
+
+// A long dash and the trademark sign, by number: some sites refuse to ship a file that contains them.
+const BANNED = new RegExp(`[${String.fromCharCode(8212, 8482)}]`);
 
 /** Every mistake in a site's settings file, in words. Each site's own test expects an empty list. */
 export function checkConfig(c) {
@@ -120,7 +129,7 @@ export function checkConfig(c) {
   for (const i of c.items || []) {
     (i.next || []).forEach((n) => known(n, i.id));
     for (const l of i.links || []) if (!LINK.test(l.href)) say(`${i.id}: bad link ${l.href}`);
-    if (/\u2014|\u2122/.test(i.q + i.a)) say(`${i.id}: long dash or trademark sign`);
+    if (BANNED.test(i.q + i.a)) say(`${i.id}: long dash or trademark sign`);
     const got = createMatcher(c.items)(i.q);
     if (got.kind !== "answer" || got.item.id !== i.id) say(`${i.id}: its own question does not find it`);
   }
@@ -129,6 +138,6 @@ export function checkConfig(c) {
   for (const p of c.pages || []) p.start.forEach((s) => known(s, `pages ${p.path}`));
   if (!c.lead && !c.contact) say("no lead form and no contact link: a visitor with a new question has nowhere to go");
   if (c.contact && !LINK.test(c.contact.href)) say(`bad contact link ${c.contact.href}`);
-  if (/\u2014|\u2122/.test(c.greeting + c.name)) say("greeting: long dash or trademark sign");
+  if (BANNED.test(c.greeting + c.name)) say("greeting: long dash or trademark sign");
   return bad;
 }

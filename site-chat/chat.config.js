@@ -196,7 +196,7 @@ export default {
       id: 'age',
       q: 'How old do I have to be?',
       a: 'FormPilot is for adults aged 18 and over.',
-      keys: ['over 60', 'too old', 'seniors', 'age', 'age limit', 'minimum age', 'under 18', 'teenager', 'kids', 'children', 'my son', 'my daughter', 'years old'],
+      keys: ['over 60', 'too old', 'seniors', 'age', 'age limit', 'minimum age', 'under 18', 'teenager', 'im 13', 'im 14', 'im 15', 'im 16', 'im 17', 'kids', 'children', 'my son', 'my daughter', 'years old'],
       links: [{ label: 'Terms of use', href: 'terms.html' }],
       next: ['medical', 'beginner'],
     },

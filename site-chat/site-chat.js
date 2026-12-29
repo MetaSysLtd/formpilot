@@ -72,7 +72,7 @@ label{display:block;font-size:13.5px;font-weight:600;margin:0 0 5px}
 .err{margin:5px 0 0;font-size:13.5px;font-weight:600;color:var(--bad)}
 .main{min-height:48px;padding:12px 20px;border-radius:24px;background:var(--accent);color:var(--on);font-weight:700;font-size:15px}
 .main[disabled]{opacity:.65;cursor:default}
-.trap,.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.trap{display:none}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:560px){.panel{inset:0;width:auto;height:var(--vh,100dvh);border-radius:0;animation-duration:.16s}.open span{display:none}.open{padding:0;justify-content:center}
 .top{padding-top:calc(10px + env(safe-area-inset-top))}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -263,7 +263,7 @@ export function mountSiteChat(config, hooks = {}) {
     }
     if (m.kind === "maybe") {
       track("chat_maybe");
-      return add({ bot: "I have a ready answer for these. Is it one of them?", chips: m.items.map((i) => i.id) });
+      return add({ bot: m.items.length > 1 ? "I have a ready answer for these. Is it one of them?" : "I am not sure I got that. Is this your question?", chips: m.items.map((i) => i.id) });
     }
     if (m.kind === "hello") return add({ bot: "Hello! Pick a topic or type your question.", chips: starters() });
     if (m.kind === "thanks") return add({ bot: "You're welcome. Anything else?" });
@@ -414,7 +414,7 @@ export function mountSiteChat(config, hooks = {}) {
   }
 
   // ---------- staying out of the way ----------
-  const CONTROLS = ["form button,form input:not([type=hidden]),form select,form textarea,[data-chat-avoid]", ...(config.avoid || [])].join(",");
+  const CONTROLS = ["form button,form input:not([type=hidden]),form select,form textarea,form label,[data-chat-avoid]", ...(config.avoid || [])].join(",");
   let frame = 0;
   function place() {
     frame = 0;
