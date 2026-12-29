@@ -83,7 +83,8 @@ export function createMatcher(items) {
           let best = 0;
           const exact = d.weight.get(t);
           if (exact) best = exact * rarity(t);
-          else for (const [w, root] of d.spelled) if (near(typed.get(t) || t, w)) best = Math.max(best, 2 * rarity(root) * 0.8);
+          // A word some answer uses is spelled right: "loads" is never a typo of "leads".
+          else if (!seen.has(t)) for (const [w, root] of d.spelled) if (near(typed.get(t) || t, w)) best = Math.max(best, 2 * rarity(root) * 0.8);
           score += best;
           if (best > 0) known++;
           if ((exact || 0) >= 2 || (!exact && best > 0)) {
@@ -114,6 +115,10 @@ const LINK = /^(?:\/(?!\/)|https:\/\/|mailto:|tel:)/;
 // A long dash and the trademark sign, by number: some sites refuse to ship a file that contains them.
 const BANNED = new RegExp(`[${String.fromCharCode(8212, 8482)}]`);
 
+// The owner's rule (29 Dec 2026): the window never says what it is, and never offers "a real person". Answers may use
+// these words when the page they come from does (an agent whose steps a person approves).
+const DISCLAIMER = /\b(?:automated|automatic|chat ?bot|bot|robot|virtual assistant|ready answers?|written in advance|human|(?:real|live|a) person|not guess|won.?t guess)\b/i;
+
 /** Every mistake in a site's settings file, in words. Each site's own test expects an empty list. */
 export function checkConfig(c) {
   const bad = [];
@@ -125,12 +130,16 @@ export function checkConfig(c) {
     if (ids.has(i.id)) say(`two items called ${i.id}`);
     ids.add(i.id);
   }
+  const L = c.lead || {}, C = c.contact || {};
+  if (c.call && !/^tel:\+\d{8,15}$/.test(c.call.href)) say(`bad call link ${c.call.href}`);
+  for (const t of [c.name, c.greeting, c.tagline, c.button, c.talk, ...(c.items || []).map((i) => i.cta), c.noAnswer, L.intro, L.success, L.button, C.text, C.fallback]) if (DISCLAIMER.test(t || "")) say(`says what the chat is: ${t}`);
+  const find = createMatcher(c.items || []);
   const known = (id, where) => ids.has(id) || say(`${where} points at unknown item ${id}`);
   for (const i of c.items || []) {
     (i.next || []).forEach((n) => known(n, i.id));
     for (const l of i.links || []) if (!LINK.test(l.href)) say(`${i.id}: bad link ${l.href}`);
     if (BANNED.test(i.q + i.a)) say(`${i.id}: long dash or trademark sign`);
-    const got = createMatcher(c.items)(i.q);
+    const got = find(i.q);
     if (got.kind !== "answer" || got.item.id !== i.id) say(`${i.id}: its own question does not find it`);
   }
   if (!(c.start || []).length) say("no start buttons");

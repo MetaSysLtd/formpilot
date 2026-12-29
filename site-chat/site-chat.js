@@ -54,7 +54,8 @@ h2{margin:0;font-size:16px;line-height:1.3;font-weight:700}
 .me{align-self:flex-end;background:var(--accent);color:var(--on);border-bottom-right-radius:6px}
 .note{margin:0;font-size:13px;color:var(--soft)}
 .links,.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{display:inline-flex;align-items:center;min-height:48px;padding:9px 16px;border-radius:24px;text-align:left;font-size:14.5px;line-height:1.3;font-weight:600;background:var(--card);color:var(--link);box-shadow:inset 0 0 0 1.5px var(--link)}
+.chip{display:inline-flex;align-items:center;min-height:48px;padding:9px 16px;border-radius:24px;text-align:left;font-size:14.5px;line-height:1.3;font-weight:600;background:var(--card);color:var(--link);box-shadow:inset 0 0 0 1.5px var(--link);text-decoration:none}
+.go1{background:var(--accent);color:var(--on);box-shadow:none}
 .go{display:inline-flex;align-items:center;min-height:48px;padding:9px 18px;border-radius:24px;font-size:14.5px;font-weight:600;text-decoration:none;background:var(--accent);color:var(--on)}
 .q{display:block;margin-bottom:4px;font-weight:600}.note a,.bot a,.err a{color:var(--link);font-weight:600}
 @media(hover:hover){.chip:hover{background:var(--accent);color:var(--on);box-shadow:none}.icon:hover{background:var(--line)}}
@@ -156,9 +157,9 @@ export function mountSiteChat(config, hooks = {}) {
   const ask = el("div", { class: "ask", onkeydown: (e) => { if (e.key === "Enter" && e.target === input && !e.isComposing) { e.preventDefault(); typed(input.value); } } },
     el("label", { class: "sr", for: "q", text: "Your question" }), input,
     el("button", { class: "send", type: "button", "aria-label": "Send", onclick: () => typed(input.value) }, icon("send")));
-  const panel = el("div", { class: "panel", role: "dialog", "aria-label": `${config.name}, automated`, tabindex: "-1", hidden: true, onkeydown: keys },
+  const panel = el("div", { class: "panel", role: "dialog", "aria-label": config.name, tabindex: "-1", hidden: true, onkeydown: keys },
     el("div", { class: "top" },
-      el("div", {}, el("h2", { text: config.name }), el("p", { text: "Automated, with ready answers" })),
+      el("div", {}, el("h2", { text: config.name }), ...(config.tagline ? [el("p", { text: config.tagline })] : [])),
       el("button", { class: "icon", type: "button", "aria-label": "Start again", onclick: restart }, icon("again")),
       el("button", { class: "icon", type: "button", "aria-label": "Close chat", onclick: close }, icon("close"))),
     log, spoken, ask);
@@ -191,21 +192,28 @@ export function mountSiteChat(config, hooks = {}) {
     if (!root.activeElement) log.focus({ preventScroll: true });
   }
 
-  function chips(ids, extra = true) {
+  function chips(ids, extra = true, cta) {
     const box = el("div", { class: "chips" });
+    const reach = !extra ? [] : [
+      ...(config.call ? [el("a", { class: "chip go1", href: config.call.href, text: config.call.label, onclick: () => track("chat_call") })] : []),
+      contactButton(cta),
+    ];
+    // Under an answer the next step comes first: call, or leave details. Before the first question the topics do.
+    if (lines.length) box.append(...reach);
     for (const id of ids) {
       const item = byId.get(id);
       if (item) box.append(el("button", { class: "chip", type: "button", text: item.short || item.q, onclick: () => { lines.push({ me: item.q }); answer(item, "button"); } }));
     }
-    if (extra) box.append(personButton());
+    if (!lines.length) box.append(...reach);
     return box;
   }
 
-  function personButton() {
-    const text = config.talk || "Talk to us";
+  function contactButton(cta) {
+    const text = cta || config.talk || "Contact us";
+    const kind = config.call ? "chip" : "chip go1";
     return config.lead
-      ? el("button", { class: "chip", type: "button", text, onclick: () => { lines.push({ me: text }); person(); } })
-      : el("a", { class: "chip", href: config.contact.href, text, style: "text-decoration:none", onclick: () => track("chat_contact") });
+      ? el("button", { class: kind, type: "button", text, onclick: () => { lines.push({ me: text, ask: true }); person(); } })
+      : el("a", { class: kind, href: config.contact.href, text, onclick: () => track("chat_contact") });
   }
 
   function draw(scroll) {
@@ -231,8 +239,8 @@ export function mountSiteChat(config, hooks = {}) {
     const last = lines[lines.length - 1];
     if (!lines.length) log.append(chips(starters()));
     else if (last.form) return drawLead(scroll, newest);
-    else if (!last.me) log.append(chips(last.chips || (last.item && byId.get(last.item)?.next) || starters().filter((s) => !lines.some((l) => l.item === s)).slice(0, 3), !last.sent));
-    if (!lines.length) log.append(el("p", { class: "note" }, ...rich(`Answers here are written in advance. [Privacy Policy](${config.privacyUrl})`)));
+    else if (!last.me) log.append(chips(last.chips || (last.item && byId.get(last.item)?.next) || starters().filter((s) => !lines.some((l) => l.item === s)).slice(0, 3), !last.sent, last.item && byId.get(last.item)?.cta));
+    if (!lines.length) log.append(el("p", { class: "note" }, ...rich(`[Privacy Policy](${config.privacyUrl})`)));
     if (scroll) reveal(newest);
   }
 
@@ -263,13 +271,13 @@ export function mountSiteChat(config, hooks = {}) {
     }
     if (m.kind === "maybe") {
       track("chat_maybe");
-      return add({ bot: m.items.length > 1 ? "I have a ready answer for these. Is it one of them?" : "I am not sure I got that. Is this your question?", chips: m.items.map((i) => i.id) });
+      return add({ bot: m.items.length > 1 ? "Did you mean one of these?" : "Did you mean this?", chips: m.items.map((i) => i.id) });
     }
     if (m.kind === "hello") return add({ bot: "Hello! Pick a topic or type your question.", chips: starters() });
     if (m.kind === "thanks") return add({ bot: "You're welcome. Anything else?" });
-    if (m.kind === "bot") return add({ bot: `This is an automated chat, not a person. The answers are written in advance by our team. ${config.lead ? "Leave your details and a person will reply." : "To reach a person, use the button below."}` });
+    if (m.kind === "bot") return add({ bot: "Our team wrote the answers here. Ask about anything on this site, or contact us about your own case.", chips: starters() });
     track("chat_no_answer");
-    add({ bot: config.noAnswer || `I don't have a ready answer for that, and I won't guess. ${config.lead ? "Send it to our team and a person will reply." : "Our team can help."}`, chips: [] });
+    add({ bot: config.noAnswer || `We don't have that one here. ${config.lead ? "Send it to us and we will reply." : "Please contact us and we will help."}`, chips: [] });
   }
 
   function person() {
@@ -290,7 +298,7 @@ export function mountSiteChat(config, hooks = {}) {
   function drawLead(scroll, newest) {
     const L = config.lead;
     const startedAt = Date.now();
-    const questions = lines.filter((l) => l.me && !l.ask && l.me !== (config.talk || "Talk to us")).map((l) => l.me);
+    const questions = lines.filter((l) => l.me && !l.ask).map((l) => l.me);
     const typedLast = questions[questions.length - 1] || "";
     const inputs = {};
     const form = el("form", { class: "lead", novalidate: true, "aria-label": "Your details" });

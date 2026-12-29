@@ -29,7 +29,10 @@ every push to `main` goes to them.
 - `match.js`, `site-chat.js` and the two `.d.ts` files are shared by all MetaSys sites. Change them only in the metasys-brain
   repo, `tools/site-chat`, then copy with `sync.mjs`. Never edit them here.
 - Answers must match the welcome page, the Help page and the terms, stay true in both editions (no Pro, prices or billing)
-  and give no health advice beyond the site's own words.
+  and give no health advice beyond the site's own words. Exercise facts come from `data.js` and `moves-*.js`: change an
+  exercise there, then check its answer here.
+- Keep at least 100 answers. Each one answers first, then leads to opening the app. Speak as "we": no line about bots,
+  ready answers or handing over to a person. Every new item needs a real visitor phrasing in the test.
 
 ## Do not break
 

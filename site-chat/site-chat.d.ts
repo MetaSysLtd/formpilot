@@ -9,6 +9,8 @@ export interface ChatItem {
   /** Other ways people ask it. Short phrases. */
   keys?: string[];
   links?: { label: string; href: string }[];
+  /** The contact button's text under this answer, when a closer one fits: "Get a rate for my truck". */
+  cta?: string;
   /** Ids offered after this answer. */
   next?: string[];
 }
@@ -22,8 +24,12 @@ export interface ChatConfig {
   id: string;
   name: string;
   greeting: string;
+  /** The small line under the name. */
+  tagline?: string;
   button?: string;
   talk?: string;
+  /** A call button, only when the site has a sales number: { label: "Call sales", href: "tel:+1..." }. */
+  call?: { label: string; href: string };
   noAnswer?: string;
   privacyUrl: string;
   accent: string;
