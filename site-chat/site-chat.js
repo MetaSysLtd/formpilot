@@ -210,7 +210,8 @@ export function mountSiteChat(config, hooks = {}) {
 
   function contactButton(cta) {
     const text = cta || config.talk || "Contact us";
-    const kind = config.call ? "chip" : "chip go1";
+    // One solid button at a time: a call or a lead wins; on a free tool site the tool under the answer does.
+    const kind = config.call || !(config.lead || cta) ? "chip" : "chip go1";
     return config.lead
       ? el("button", { class: kind, type: "button", text, onclick: () => { lines.push({ me: text, ask: true }); person(); } })
       : el("a", { class: kind, href: config.contact.href, text, onclick: () => track("chat_contact") });
