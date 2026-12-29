@@ -150,7 +150,7 @@ export default {
     {
       id: 'change-plan',
       q: 'How do I change my plan?',
-      a: 'Open the Plan tab. You can switch to another plan, build your own, or edit one you made. Your logged workouts stay.',
+      a: 'Open the Plan tab. You can build your own plan or edit one you made. Or change your answers and get a new plan. Your logged workouts stay.',
       keys: ['change plan', 'switch plan', 'edit plan', 'edit my plan', 'new plan', 'different plan', 'build my own plan', 'swap plan'],
       links: [{ label: 'Open the Plan tab', href: './#/plan' }],
       next: ['build-own', 'another', 'plan-back'],
