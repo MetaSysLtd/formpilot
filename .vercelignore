@@ -20,6 +20,7 @@
 /store/
 /tests/
 /tools/
+/site-chat/*.d.ts
 *.md
 
 # Local development only

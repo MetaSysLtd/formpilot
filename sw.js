@@ -4,13 +4,14 @@
    Offline, the app address (including the Android app's start URL /?source=twa) answers with the cached app shell, and the
    welcome and legal pages answer with their own cached copy. Any other page that is not cached is sent to the app address: the shell's
    relative links would break at a deeper address such as /nonsense/a. */
-const CACHE = 'formpilot-v30';
+const CACHE = 'formpilot-v31';
 // Vercel serves the app at ./ (cleanUrls turns /index.html into a redirect to /). A cached redirect
 // cannot answer a navigation, so only ./ is cached and used as the offline page.
 const VOICE = ['push', 'pull', 'up', 'squeeze', 'hold', 'lower', 'down', 'drive', 'back', 'reach', 'brace', 'rest', 'ten', 'go', 'switch', 'time', 'lastset', 'complete', 'coachon', 'pain'];
 const ASSETS = ['./', './style.css', './onboard.css', './workout.css', './config.js', './data.js', './moves-strength.js', './moves-upper.js', './moves-lower.js', './moves-cardio.js', './templates.js', './videos.js', './anim.js',
   './profile.js', './plans.js', './program.js', './personal.js', './support.js', './play.js', './ai.js', './account.js', './ads.js', './app.js', './manifest.webmanifest',
   './welcome.html', './privacy.html', './terms.html', './delete-account.html', './landing.css', './landing.js', './twa-web-only.js',
+  './site-chat/start.js', './site-chat/chat.config.js', './site-chat/site-chat.js', './site-chat/match.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon.svg', './icons/favicon-32.png', './icons/formpilot-mark.svg', './demos/goblet_squat.jpg', './demos/goblet_squat.mp4',
   './fonts/manrope-latin-600-normal.woff2', './fonts/manrope-latin-700-normal.woff2', './fonts/manrope-latin-800-normal.woff2',
   './fonts/inter-latin-400-normal.woff2', './fonts/inter-latin-500-normal.woff2', './fonts/inter-latin-600-normal.woff2',

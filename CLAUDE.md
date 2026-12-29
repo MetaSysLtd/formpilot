@@ -22,6 +22,15 @@ every push to `main` goes to them.
   in light and dark, in the server edition and in the static edition (`localStorage 'formpilot.forceStatic' = '1'`).
 
 
+## Site chat (welcome page only)
+
+- `site-chat/`: `chat.config.js` (questions and answers), `start.js` (loader). Only `welcome.html` loads it: never add it to
+  `index.html` or a workout screen. Test: `tests/site-chat.test.mjs`.
+- `match.js`, `site-chat.js` and the two `.d.ts` files are shared by all MetaSys sites. Change them only in the metasys-brain
+  repo, `tools/site-chat`, then copy with `sync.mjs`. Never edit them here.
+- Answers must match the welcome page, the Help page and the terms, stay true in both editions (no Pro, prices or billing)
+  and give no health advice beyond the site's own words.
+
 ## Do not break
 
 - `newHomeLive` in `config.js` stays `false` until the server is online (README, "Web address and going live"). After
